@@ -9,7 +9,7 @@ import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
 import { ProblemNote } from "./components/ui";
-import { I18n, resolveLanguage, translator } from "./i18n";
+import { describe, I18n, resolveLanguage, translator } from "./i18n";
 
 type Open =
   | { kind: "signIn"; account: Account | null }
@@ -58,7 +58,7 @@ export function App() {
   if (!state) return problem && <ProblemNote problem={problem} />;
 
   const { accounts, projects, agy } = state;
-  const ready = agy?.supported ?? false;
+  const ready = agy !== null && !agy.problem;
   const editing = open?.kind === "account" && accounts.find((a) => a.id === open.id);
 
   const addProject = () =>
@@ -73,8 +73,8 @@ export function App() {
         {!ready && (
           <div className="notice" role="status">
             <div>
-              <strong>{agy ? t("agyOutdated", { version: agy.version }) : t("agyMissing")}</strong>
-              <p>{agy ? t("agyOutdatedHint") : t("agyMissingHint")}</p>
+              <strong>{agy?.problem ? describe(t, agy.problem) : t("agyMissing")}</strong>
+              <p>{agy?.problem ? t(agy.problem.code === "agy_outdated" ? "agyOutdatedHint" : "agyProblemHint") : t("agyMissingHint")}</p>
             </div>
             {!agy && (
               <button className="button" onClick={() => run(backend.openDownloadPage)}>

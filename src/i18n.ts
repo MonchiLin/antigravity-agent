@@ -29,8 +29,8 @@ const en = {
 
   agyMissing: "Antigravity CLI isn't installed",
   agyMissingHint: "Install agy, then check again. You can also choose its location in Settings.",
-  agyOutdated: "Antigravity CLI {version} is too old",
   agyOutdatedHint: "Run “agy update” in a terminal, then check again.",
+  agyProblemHint: "Your current sign-in wasn't used. Update this app or agy, then check again.",
   download: "Download",
   checkAgain: "Check again",
 
@@ -99,7 +99,8 @@ const en = {
   "error.timeout": "agy took too long to answer",
   "error.network": "Couldn't reach Google. Check your connection or proxy.",
   "error.agy_missing": "Antigravity CLI isn't installed",
-  "error.agy_outdated": "Update Antigravity CLI to continue",
+  "error.agy_outdated": "Antigravity CLI {detail} is too old",
+  "error.agy_shared": "Antigravity CLI {detail} can't keep accounts apart, so it wasn't started",
   "error.agy_failed": "agy reported an error",
   "error.blocked": "Google has suspended Antigravity access for this account",
   "error.region": "Antigravity isn't available in this location",
@@ -157,8 +158,8 @@ const zhCN: Record<Key, string> = {
 
   agyMissing: "没有找到 Antigravity CLI",
   agyMissingHint: "安装 agy 后重新检测，也可以在设置里指定它的位置。",
-  agyOutdated: "Antigravity CLI {version} 版本过低",
   agyOutdatedHint: "在终端运行“agy update”，然后重新检测。",
+  agyProblemHint: "没有使用你现有的登录。请更新本软件或 agy，然后重新检测。",
   download: "去下载",
   checkAgain: "重新检测",
 
@@ -227,7 +228,8 @@ const zhCN: Record<Key, string> = {
   "error.timeout": "agy 响应超时",
   "error.network": "连不上 Google，请检查网络或代理。",
   "error.agy_missing": "没有找到 Antigravity CLI",
-  "error.agy_outdated": "请先更新 Antigravity CLI",
+  "error.agy_outdated": "Antigravity CLI {detail} 版本过低",
+  "error.agy_shared": "Antigravity CLI {detail} 不支持账号独立登录，已停止使用",
   "error.agy_failed": "agy 返回了错误",
   "error.blocked": "Google 已停用这个账号的 Antigravity 权限",
   "error.region": "当前地区不能使用 Antigravity",
@@ -283,8 +285,8 @@ const zhTW: Record<Key, string> = {
 
   agyMissing: "找不到 Antigravity CLI",
   agyMissingHint: "安裝 agy 後重新偵測，也可以在設定裡指定它的位置。",
-  agyOutdated: "Antigravity CLI {version} 版本過舊",
   agyOutdatedHint: "在終端機執行「agy update」，然後重新偵測。",
+  agyProblemHint: "沒有使用你現有的登入。請更新本軟體或 agy，然後重新偵測。",
   download: "前往下載",
   checkAgain: "重新偵測",
 
@@ -353,7 +355,8 @@ const zhTW: Record<Key, string> = {
   "error.timeout": "agy 回應逾時",
   "error.network": "無法連線到 Google，請檢查網路或代理。",
   "error.agy_missing": "找不到 Antigravity CLI",
-  "error.agy_outdated": "請先更新 Antigravity CLI",
+  "error.agy_outdated": "Antigravity CLI {detail} 版本過舊",
+  "error.agy_shared": "Antigravity CLI {detail} 不支援帳號獨立登入，已停止使用",
   "error.agy_failed": "agy 回報了錯誤",
   "error.blocked": "Google 已停用這個帳號的 Antigravity 權限",
   "error.region": "目前地區無法使用 Antigravity",
@@ -410,7 +413,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "agy_outdated"]);
+const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

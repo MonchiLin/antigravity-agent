@@ -94,10 +94,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 fn on_menu(app: &AppHandle, id: &str) {
     if let Some(project) = id.strip_prefix("project:") {
-        // The window explains what is missing when the project can't open.
-        if launch::open_project(app, project).is_err() {
-            show_window(app);
-        }
+        let (app, project) = (app.clone(), project.to_owned());
+        tauri::async_runtime::spawn(async move {
+            // The window explains what is missing when the project can't open.
+            if launch::open_project(&app, &project).await.is_err() {
+                show_window(&app);
+            }
+        });
         return;
     }
     match id {
