@@ -143,6 +143,10 @@ select:disabled {
   color: var(--text);
 }
 
+.icon-button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
 /* The real list lies over the icon, so it opens and reads like any other. */
 .order {
   position: relative;

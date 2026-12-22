@@ -200,6 +200,8 @@ pub struct Settings {
     pub switch_mode: Mode,
     /// The accounts that may take over from each other.
     pub switch_accounts: Vec<String>,
+    /// Leave out addresses and user names, for screenshots.
+    pub hide_private: bool,
     /// Notify when quota runs low and when it is back.
     pub quota_alerts: bool,
     pub refresh_minutes: u64,
@@ -215,6 +217,7 @@ impl Default for Settings {
             close_to_tray: true,
             refresh_minutes: 15,
             quota_alerts: true,
+            hide_private: false,
             account_order: AccountOrder::Manual,
             project_order: ProjectOrder::Manual,
             switch_mode: Mode::Off,

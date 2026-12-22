@@ -10,6 +10,7 @@ import {
 import { useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
+import { usePrivate } from "../privacy";
 import { Grip, HelpLink, Menu, ProblemNote } from "./ui";
 
 /** The tightest limit decides whether the account can still be used. */
@@ -59,6 +60,7 @@ export function AccountCard({
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
   const card = useRef<HTMLElement>(null);
+  const shown = usePrivate();
   const details = useId();
   const low = tightest(quota);
 
@@ -166,8 +168,8 @@ export function AccountCard({
         <p className="muted">{refreshing ? t("checking") : t("quotaUnknown")}</p>
       )}
       <div className="details" id={details} hidden={!expanded}>
-        {account.email && <p title={account.email}>{account.email}</p>}
-        {account.note && <p className="note">{account.note}</p>}
+        {account.email && <p title={shown(account.email)}>{shown(account.email)}</p>}
+        {account.note && <p className="note">{shown(account.note)}</p>}
         {!signedOut &&
           quota?.groups.map((group) => (
             <div className="group" key={group.name}>
@@ -187,7 +189,7 @@ export function AccountCard({
       </div>
       {appAccount?.kind === "different" && (
         <p className="problem" role="alert">
-          {t("appDifferent", { email: appAccount.email })}
+          {t("appDifferent", { email: shown(appAccount.email) })}
         </p>
       )}
       {appAccount?.kind === "stopped" && (
