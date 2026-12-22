@@ -198,6 +198,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         unexplained,
         recovery,
         suggestions: switch::suggestions(&data),
+        resumable: switch::resumable(&store, &data),
         accounts: data.accounts,
         projects: data.projects,
         settings: data.settings,

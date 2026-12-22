@@ -1,4 +1,4 @@
-import { AppWindow, Copy, FolderOpen, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
+import { AppWindow, Copy, FolderOpen, History, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useContext, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
@@ -10,6 +10,7 @@ export function ProjectRow({
   accounts,
   ready,
   canOpenApp,
+  resumable,
   suggestion,
   reorder,
   run,
@@ -20,6 +21,8 @@ export function ProjectRow({
   accounts: Account[];
   ready: boolean;
   canOpenApp: boolean;
+  /** There is a conversation to go on with. */
+  resumable: boolean;
   /** Has quota left while this project's account doesn't. */
   suggestion: Account | undefined;
   /** Missing when the list isn't in the user's own order. */
@@ -37,10 +40,11 @@ export function ProjectRow({
   const row = useRef<HTMLLIElement>(null);
   const account = accounts.find((a) => a.id === project.accountId);
 
-  const open = async () => {
+  const open = () => launch(() => backend.openProject(project.id));
+  const launch = async (start: () => Promise<void>) => {
     setOpening(true);
     await run(async () => {
-      await backend.openProject(project.id);
+      await start();
       notify({ text: t("projectOpened", { name: project.name }) });
     });
     setOpening(false);
@@ -120,6 +124,12 @@ export function ProjectRow({
             icon: <SquareTerminal />,
             disabled: !ready || !account || opening,
             onSelect: open,
+          },
+          resumable && {
+            label: t("resume"),
+            icon: <History />,
+            disabled: !ready || opening,
+            onSelect: () => launch(() => backend.resumeProject(project.id)),
           },
           canOpenApp && {
             label: t("openAccountApp"),

@@ -16,7 +16,7 @@ use tauri::AppHandle;
 
 use crate::lang::pick;
 use crate::model::{now, Account, Data, Problem, Project, Quota, Result};
-use crate::store::{store, update};
+use crate::store::{store, update, Store};
 use crate::{accounts, agy, alerts, launch};
 
 /// Below this an account counts as used up.
@@ -230,7 +230,7 @@ pub fn tell(app: &AppHandle, project: &Project, target: &Account) {
 }
 
 /// The conversation agy last had in this folder, from its own list.
-fn last_conversation(home: &Path, folder: &Path) -> Option<String> {
+pub fn last_conversation(home: &Path, folder: &Path) -> Option<String> {
     let list = fs::read(home.join(DATA).join("cache/last_conversations.json")).ok()?;
     let list: HashMap<String, String> = serde_json::from_slice(&list).ok()?;
     let wanted =
@@ -366,6 +366,47 @@ pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
         }
     }
     launch::open_project_at(app, project_id, None).await
+}
+
+/// Opens the project where the last conversation in it ended.
+pub async fn resume(app: &AppHandle, project_id: &str) -> Result<()> {
+    let project = {
+        let store = store(app);
+        let data = store.data();
+        data.projects
+            .iter()
+            .find(|p| p.id == project_id)
+            .cloned()
+            .ok_or_else(|| Problem::new("project_missing"))?
+    };
+    let account = project
+        .account_id
+        .as_deref()
+        .ok_or_else(|| Problem::new("account_required"))?;
+    let home = store(app).account_home(account);
+    let id = last_conversation(&home, Path::new(&project.path))
+        .filter(|id| file(&home, id).is_file())
+        .ok_or_else(|| Problem::new("no_conversation"))?;
+    // Two terminals in one conversation would get in each other's way.
+    if state(app, &home, &id).await? != State::Closed {
+        return Err(Problem::new("conversation_open"));
+    }
+    launch::open_project_at(app, project_id, Some(&id)).await
+}
+
+/// Projects that have a conversation to go on with.
+pub fn resumable(store: &Store, data: &Data) -> Vec<String> {
+    data.projects
+        .iter()
+        .filter(|project| {
+            project.account_id.as_deref().is_some_and(|account| {
+                let home = store.account_home(account);
+                last_conversation(&home, Path::new(&project.path))
+                    .is_some_and(|id| file(&home, &id).is_file())
+            })
+        })
+        .map(|project| project.id.clone())
+        .collect()
 }
 
 /// Only accounts that still exist can take part.
