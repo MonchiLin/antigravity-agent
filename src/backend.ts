@@ -67,6 +67,7 @@ export type Project = {
   args: string;
 };
 
+export type Editor = { id: string; label: string };
 export type Model = { id: string; name: string };
 export type PermissionMode = "plan" | "accept-edits" | "auto";
 
@@ -179,6 +180,9 @@ export const backend = {
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
+  /** The code editors on this computer. */
+  listEditors: () => invoke<Editor[]>("list_editors"),
+  openInEditor: (id: string, editor: string) => invoke<void>("open_in_editor", { id, editor }),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
   /** Takes the ID of a project or an account. */
   openFolder: (id: string) => invoke<void>("open_folder", { id }),
