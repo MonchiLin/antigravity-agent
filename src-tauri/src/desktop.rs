@@ -92,6 +92,8 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
     if !is_running(&home) {
         // Unreadable settings are left for the app itself to deal with.
         let _ = share::stop_updates(&app_data);
+        // An old cache makes the first start slower at worst, so the app opens anyway.
+        let _ = clear_old_caches(&binary, &app_data);
     }
     share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
     start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
@@ -125,6 +127,54 @@ fn start(binary: &Path, home: &Path, env: &[(&'static str, OsString)]) -> io::Re
     // Collect the exit status so no zombie process is left behind.
     std::thread::spawn(move || child.wait());
     Ok(())
+}
+
+/// Folders the app fills again by itself. They hold no sign-in, setting or
+/// conversation; those are in other folders, which must never be added here.
+const CACHES: &[&str] = &[
+    "Cache",
+    "Code Cache",
+    "GPUCache",
+    "GPUPersistentCache",
+    "GrShaderCache",
+    "GraphiteDawnCache",
+    "ShaderCache",
+    "DawnCache",
+    "DawnGraphiteCache",
+    "DawnWebGPUCache",
+];
+/// Holds which installation of the app the caches belong to.
+const CACHES_OF: &str = ".caches-of";
+
+/// Caches made by another version of the app can keep a window blank, so they
+/// go once after every update. Must not run while the window is open.
+fn clear_old_caches(binary: &Path, app_data: &Path) -> io::Result<()> {
+    let meta = fs::metadata(resources(binary).join("app.asar"))?;
+    let changed = meta
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let current = format!("{} {}", meta.len(), changed.as_secs());
+    let note = app_data.join(CACHES_OF);
+    if fs::read_to_string(&note).is_ok_and(|seen| seen == current) {
+        return Ok(());
+    }
+    // Pages kept apart from the main window have caches of their own.
+    let mut places = vec![app_data.to_owned()];
+    if let Ok(parts) = fs::read_dir(app_data.join("Partitions")) {
+        places.extend(parts.flatten().map(|part| part.path()));
+    }
+    for cache in places
+        .iter()
+        .flat_map(|place| CACHES.iter().map(|name| place.join(name)))
+    {
+        match fs::remove_dir_all(&cache) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    fs::create_dir_all(app_data)?;
+    fs::write(note, current)
 }
 
 /// Whether the account's window is open, judged by the lock its app holds on
@@ -189,17 +239,21 @@ pub fn remove_window_data(home: &Path) -> io::Result<()> {
     }
 }
 
-fn keeps_sign_in_in_files(binary: &Path) -> io::Result<bool> {
+/// The app's own files, next to its program.
+fn resources(binary: &Path) -> PathBuf {
     let dir = binary.parent().unwrap_or(Path::new(""));
-    let resources = if cfg!(target_os = "macos") {
+    if cfg!(target_os = "macos") {
         dir.join("../Resources")
     } else {
         dir.join("resources")
-    };
+    }
+}
+
+fn keeps_sign_in_in_files(binary: &Path) -> io::Result<bool> {
     let name = if cfg!(windows) {
         "language_server.exe"
     } else {
         "language_server"
     };
-    agy::keeps_accounts_apart(&resources.join("bin").join(name))
+    agy::keeps_accounts_apart(&resources(binary).join("bin").join(name))
 }
