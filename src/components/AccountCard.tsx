@@ -5,6 +5,7 @@ import {
   FileText,
   FolderOpen,
   MessagesSquare,
+  MonitorUp,
   Pause,
   Pencil,
   Play,
@@ -164,6 +165,16 @@ export function AccountCard({
               icon: <FolderOpen />,
               onSelect: () => run(() => backend.openFolder(account.id)),
             },
+            canOpenApp &&
+              !account.paused && {
+                label: t("makeShortcut"),
+                icon: <MonitorUp />,
+                onSelect: () =>
+                  run(async () => {
+                    await backend.createShortcut(account.id);
+                    notify({ text: t("shortcutMade", { name: account.name }) });
+                  }),
+              },
             canOpenApp && { label: t("appLogs"), icon: <FileText />, onSelect: openLogs },
           ]}
         />
