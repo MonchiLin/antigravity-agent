@@ -143,6 +143,32 @@ select:disabled {
   color: var(--text);
 }
 
+/* The real list lies over the icon, so it opens and reads like any other. */
+.order {
+  position: relative;
+}
+
+.order[data-active] {
+  color: var(--accent);
+}
+
+.order:hover {
+  background: var(--raised);
+}
+
+.order:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.order select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  opacity: 0;
+}
+
 input:not([type="checkbox"]),
 textarea,
 select {
