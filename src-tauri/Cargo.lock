@@ -51,6 +51,7 @@ dependencies = [
  "libc",
  "memchr",
  "notify-rust",
+ "os_info",
  "rusqlite",
  "serde",
  "serde_json",
