@@ -67,6 +67,14 @@ pub struct Account {
     /// Names of the user's MCP servers that were copied into the account.
     #[serde(default)]
     pub shared_mcp: Vec<String>,
+    /// Used for commits instead of the user's own name and address.
+    #[serde(default)]
+    pub git_name: String,
+    #[serde(default)]
+    pub git_email: String,
+    /// The private key Git connects with. Only the path is kept.
+    #[serde(default)]
+    pub ssh_key: Option<String>,
     pub created_at: u64,
     /// The plan as agy names it, such as "Google AI Pro".
     #[serde(default)]
@@ -97,6 +105,9 @@ pub struct AccountEdit {
     pub share_skills: bool,
     pub share_plugins: bool,
     pub shared_mcp: Vec<String>,
+    pub git_name: String,
+    pub git_email: String,
+    pub ssh_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

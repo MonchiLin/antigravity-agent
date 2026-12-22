@@ -42,7 +42,7 @@ Good to know:
 - Google's terms don't allow Antigravity tokens to be used directly in third-party software. Use this computer's sign-in copies a token. Only Google's own apps use it, but your account may still be at risk. To avoid that, choose Sign in with Google.
 - Sign-ins are stored as files, so any program that can read your user folder can read them. Don't sync the account folders to cloud storage.
 - Keeping accounts apart relies on Antigravity's `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` switch. Google doesn't document it, and it may change.
-- `agy` and the desktop app opened from here use the account's own home folder. Git, npm, Cargo, Go and Gradle use your settings by default. Turn on SSH keys in the account's settings if you need them.
+- `agy` and the desktop app opened from here use the account's own home folder. Git, npm, Cargo, Go and Gradle use your settings by default. Turn on SSH keys in the account's settings if you need them. An account can also have its own Git name, email and SSH key.
 
 ## Switching accounts when quota runs out
 

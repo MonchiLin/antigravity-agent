@@ -96,6 +96,13 @@ const en = {
 
   shareDev: "Use my Git and tool settings",
   shareDevHint: "Git identity, npm, Cargo, Go and Gradle work the same as in your own terminal.",
+  gitIdentity: "Git identity",
+  gitIdentityHint: "For commits made with this account. Leave empty to use your own. What a repository sets for itself still wins.",
+  gitName: "Name in commits",
+  gitEmail: "Email in commits",
+  sshKey: "SSH key for Git",
+  sshKeyOwn: "Your own settings",
+  clear: "Clear",
   shareSkills: "Use my Skills",
   shareSkillsHint: "Adds the Skills from your own Antigravity. Takes effect the next time it opens.",
   sharePlugins: "Use my plugins",
@@ -175,6 +182,9 @@ const en = {
   "error.folder_missing": "Folder not found: {detail}",
   "error.ssh_missing": "You don't have an .ssh folder",
   "error.ssh_exists": "This account already has its own .ssh folder",
+  "error.ssh_key_missing": "The SSH key chosen for this account is gone: {detail}",
+  "error.ssh_key_invalid": "That file isn't an SSH private key: {detail}",
+  "error.git_invalid": "Names and addresses for Git can't contain < or >",
   "error.app_missing": "Antigravity isn't installed",
   "error.app_outdated": "Update Antigravity to open it with a separate account",
   "error.app_failed": "Couldn't open Antigravity",
@@ -287,6 +297,13 @@ const zhCN: Record<Key, string> = {
 
   shareDev: "使用我的 Git 和开发工具配置",
   shareDevHint: "Git 身份、npm、Cargo、Go 和 Gradle 与你平时的终端一致。",
+  gitIdentity: "Git 身份",
+  gitIdentityHint: "用这个账号提交时使用，留空则沿用你自己的。仓库自己设置的身份优先。",
+  gitName: "提交姓名",
+  gitEmail: "提交邮箱",
+  sshKey: "Git 使用的 SSH 密钥",
+  sshKeyOwn: "沿用你自己的设置",
+  clear: "清除",
   shareSkills: "使用我的 Skills",
   shareSkillsHint: "加上你平时用的 Antigravity 里的 Skills，下次打开时生效。",
   sharePlugins: "使用我的插件",
@@ -366,6 +383,9 @@ const zhCN: Record<Key, string> = {
   "error.folder_missing": "找不到文件夹：{detail}",
   "error.ssh_missing": "你的电脑上没有 .ssh 文件夹",
   "error.ssh_exists": "这个账号已有自己的 .ssh 文件夹",
+  "error.ssh_key_missing": "找不到为这个账号选择的 SSH 密钥：{detail}",
+  "error.ssh_key_invalid": "这个文件不是 SSH 私钥：{detail}",
+  "error.git_invalid": "Git 姓名和邮箱不能包含 < 或 >",
   "error.app_missing": "没有找到 Antigravity",
   "error.app_outdated": "请先更新 Antigravity，旧版不支持账号独立登录",
   "error.app_failed": "无法打开 Antigravity",
@@ -476,6 +496,13 @@ const zhTW: Record<Key, string> = {
 
   shareDev: "使用我的 Git 和開發工具設定",
   shareDevHint: "Git 身分、npm、Cargo、Go 和 Gradle 與你平時的終端機一致。",
+  gitIdentity: "Git 身分",
+  gitIdentityHint: "用這個帳號提交時使用，留空則沿用你自己的。儲存庫自己設定的身分優先。",
+  gitName: "提交姓名",
+  gitEmail: "提交信箱",
+  sshKey: "Git 使用的 SSH 金鑰",
+  sshKeyOwn: "沿用你自己的設定",
+  clear: "清除",
   shareSkills: "使用我的 Skills",
   shareSkillsHint: "加上你平時用的 Antigravity 裡的 Skills，下次開啟時生效。",
   sharePlugins: "使用我的外掛",
@@ -555,6 +582,9 @@ const zhTW: Record<Key, string> = {
   "error.folder_missing": "找不到資料夾：{detail}",
   "error.ssh_missing": "你的電腦上沒有 .ssh 資料夾",
   "error.ssh_exists": "這個帳號已有自己的 .ssh 資料夾",
+  "error.ssh_key_missing": "找不到為這個帳號選擇的 SSH 金鑰：{detail}",
+  "error.ssh_key_invalid": "這個檔案不是 SSH 私鑰：{detail}",
+  "error.git_invalid": "Git 姓名和信箱不能包含 < 或 >",
   "error.app_missing": "找不到 Antigravity",
   "error.app_outdated": "請先更新 Antigravity，舊版不支援帳號獨立登入",
   "error.app_failed": "無法開啟 Antigravity",
@@ -599,7 +629,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "switch_open", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

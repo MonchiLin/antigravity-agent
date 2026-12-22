@@ -43,7 +43,7 @@ macOS 提示无法打开时，参考 [macOS 安装说明](docs/macos.md)。
 - Google 的条款禁止在第三方软件中直接使用 Antigravity 的 token。“使用本机登录”会复制 token，虽然只交给官方客户端使用，仍可能有账号风险。介意的话请用“登录 Google”。
 - 登录信息以文件形式保存，能读取你用户目录的程序也能读到它。不要把账号文件夹同步到网盘。
 - 账号隔离用到了 Antigravity 的 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` 开关。官方文档没有介绍它，以后可能会变。
-- 在这里打开的 `agy` 和桌面 App 使用账号自己的用户目录。Git、npm、Cargo、Go 和 Gradle 默认沿用你的配置；SSH 密钥需要在账号设置里开启。
+- 在这里打开的 `agy` 和桌面 App 使用账号自己的用户目录。Git、npm、Cargo、Go 和 Gradle 默认沿用你的配置；SSH 密钥需要在账号设置里开启。也可以给账号单独设置 Git 姓名、邮箱和 SSH 密钥。
 
 ## 额度不足时换账号
 

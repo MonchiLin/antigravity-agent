@@ -13,7 +13,7 @@ use tauri::AppHandle;
 use crate::hub::AppAccount;
 use crate::model::{Problem, Result};
 use crate::store::{publish, store};
-use crate::{accounts, agy, hub, share};
+use crate::{accounts, agy, git, hub, share};
 
 /// The app's own window data, kept inside the account's home.
 const USER_DATA: &str = "antigravity-app";
@@ -77,7 +77,7 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
         let binary =
             find(custom.as_deref(), &store.real_home).ok_or_else(|| Problem::new("app_missing"))?;
         let home = store.account_home(&account.id);
-        let env = agy::environment(&home, &store.real_home, account.share_dev_config);
+        let env = git::environment(&home, &store.real_home, &account)?;
         (binary, home, env)
     };
     // An older app would ignore the switch and use the computer's own sign-in.
