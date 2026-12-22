@@ -536,6 +536,8 @@ dialog {
 dialog[open],
 dialog form {
   display: grid;
+  /* Long paths and addresses must not make the window scroll sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
