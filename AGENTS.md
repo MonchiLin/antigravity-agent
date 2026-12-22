@@ -30,6 +30,16 @@ cd src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 - issue 逐个建，准备开始做时才建，不批量创建。还没开始的任务写在 [docs/roadmap.md](docs/roadmap.md)。
 - 安全漏洞不提公开 issue，按 [SECURITY.md](SECURITY.md) 处理。
 
+## 发布
+
+由维护者决定何时发布。
+
+1. 更新 `package.json` 和 `src-tauri/Cargo.toml` 里的版本号，运行 `npm install` 和 `cargo check` 更新锁文件。试用版用 `2.0.0-beta.1` 这样的版本号。
+2. 合并后推送同名标签，例如 `v2.0.0-beta.1`。GitHub 会生成草稿，带 `-` 的版本标为预发布。
+3. 检查安装包和说明后，手动发布草稿。预发布版不会推送给已安装的用户。
+
+只想试构建时，手动运行 Release 工作流，它不会创建 Release。
+
 ## 文档
 
 | 位置 | 写什么 |
