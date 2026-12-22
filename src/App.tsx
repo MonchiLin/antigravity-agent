@@ -9,7 +9,7 @@ import { AccountDialog } from "./components/AccountDialog";
 import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
-import { type Notice, NoticeBar, OrderMenu, ProblemNote } from "./components/ui";
+import { type Notice, NoticeBar, Notify, OrderMenu, ProblemNote } from "./components/ui";
 import { describe, I18n, type Key, resolveLanguage, translator } from "./i18n";
 import { Privacy } from "./privacy";
 import { shortcut, useShortcuts } from "./shortcuts";
@@ -223,12 +223,19 @@ export function App() {
   for (let n = 1; n <= 9; n++) {
     const project = shownProjects[n - 1];
     actions.current[`Mod+${n}`] =
-      ready && project?.accountId ? () => run(() => backend.openProject(project.id)) : undefined;
+      ready && project?.accountId
+        ? () =>
+            run(async () => {
+              await backend.openProject(project.id);
+              setNotice({ text: t("projectOpened", { name: project.name }) });
+            })
+        : undefined;
   }
 
   return (
     <I18n value={i18n}>
       <Privacy value={hidePrivate}>
+      <Notify value={setNotice}>
       <div className="app">
         <button
           className="button skip"
@@ -503,7 +510,6 @@ export function App() {
                         })
                       }
                       onCopy={copy}
-                      onNotice={(text) => setNotice({ text })}
                     />
                   ))}
                 </ul>
@@ -532,6 +538,7 @@ export function App() {
         />
       )}
       {open?.kind === "settings" && <SettingsDialog state={state} onClose={close} />}
+      </Notify>
       </Privacy>
     </I18n>
   );
