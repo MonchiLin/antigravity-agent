@@ -10,7 +10,7 @@ import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
 import { type Notice, NoticeBar, OrderMenu, ProblemNote } from "./components/ui";
-import { describe, I18n, resolveLanguage, translator } from "./i18n";
+import { describe, I18n, type Key, resolveLanguage, translator } from "./i18n";
 import { Privacy } from "./privacy";
 import { shortcut, useShortcuts } from "./shortcuts";
 
@@ -31,6 +31,24 @@ const byAccount = {
   quota: (a: Account, b: Account) => left(b) - left(a),
   recent: (a: Account, b: Account) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0),
 };
+
+/** With fewer accounts than this, counting them is no help. */
+const OVERVIEW_FROM = 4;
+/** The same limit as for the first notification. */
+const LOW = 0.25;
+type Group = "ready" | "low" | "attention";
+const groups: [Group, Key][] = [
+  ["ready", "groupReady"],
+  ["low", "groupLow"],
+  ["attention", "groupAttention"],
+];
+
+function groupOf(account: Account): Group {
+  // A connection that is down says nothing about the account.
+  if (account.problem && !["network", "timeout"].includes(account.problem.code)) return "attention";
+  const lowest = tightest(account.quota)?.bucket.remaining;
+  return lowest !== undefined && lowest < LOW ? "low" : "ready";
+}
 
 /** Every word has to appear somewhere, in any order. */
 function matches(text: string, ...fields: (string | null | undefined)[]) {
@@ -54,6 +72,7 @@ export function App() {
   const [now, setNow] = useState(Date.now);
   const [expanded, setExpanded] = useState(savedExpanded);
   const [search, setSearch] = useState("");
+  const [group, setGroup] = useState<Group | null>(null);
   const [dropping, setDropping] = useState(false);
   const searchField = useRef<HTMLInputElement>(null);
 
@@ -142,7 +161,15 @@ export function App() {
   // The field goes away with its text when enough entries are removed.
   const wanted = searchable ? search.trim() : "";
   const { accountOrder, projectOrder, hidePrivate } = state.settings;
-  const shownAccounts = accounts.filter((a) => matches(wanted, a.name, a.email, a.note));
+  const overview = accounts.length >= OVERVIEW_FROM;
+  const members = new Map(
+    groups.map(([id]) => [id, accounts.filter((a) => groupOf(a) === id).length]),
+  );
+  // A group that has become empty would leave nothing to click to get back.
+  const chosen = overview && group && members.get(group) ? group : null;
+  const shownAccounts = accounts.filter(
+    (a) => matches(wanted, a.name, a.email, a.note) && (!chosen || groupOf(a) === chosen),
+  );
   if (accountOrder !== "manual") shownAccounts.sort(byAccount[accountOrder]);
   const shownProjects = projects.filter((p) =>
     matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name),
@@ -308,6 +335,25 @@ export function App() {
                 <SettingsIcon />
               </button>
             </header>
+            {overview && (
+              <div className="overview" role="group" aria-label={t("overview")}>
+                {groups.map(([id, label]) => {
+                  const n = members.get(id) ?? 0;
+                  return (
+                    n > 0 && (
+                      <button
+                        key={id}
+                        data-group={id}
+                        aria-pressed={chosen === id}
+                        onClick={() => setGroup(chosen === id ? null : id)}
+                      >
+                        {t(label, { n })}
+                      </button>
+                    )
+                  );
+                })}
+              </div>
+            )}
             <div className="scroll">
               {accounts.length === 0 && (
                 <div className="empty">
@@ -335,7 +381,7 @@ export function App() {
                   run={run}
                   reorder={
                     // Positions in a filtered or sorted list say nothing about the real order.
-                    accounts.length > 1 && !wanted && accountOrder === "manual"
+                    accounts.length > 1 && !wanted && !chosen && accountOrder === "manual"
                       ? {
                           onMove: (step) => {
                             const to = index + step;
