@@ -20,6 +20,7 @@ pub struct Store {
     pub agy: Mutex<Option<AgyInfo>>,
     pub refreshing: Mutex<HashSet<String>>,
     pub attempts: Mutex<HashMap<String, u64>>,
+    pub plan_checks: Mutex<HashMap<String, u64>>,
     pub app_accounts: Mutex<HashMap<String, AppAccount>>,
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
 }
@@ -44,6 +45,7 @@ impl Store {
             agy: Mutex::default(),
             refreshing: Mutex::default(),
             attempts: Mutex::default(),
+            plan_checks: Mutex::default(),
             app_accounts: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
         };
