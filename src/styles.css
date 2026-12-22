@@ -310,9 +310,9 @@ select option {
 
 .account {
   display: grid;
-  gap: 10px;
-  padding: 12px 12px 12px 14px;
-  margin-bottom: 12px;
+  gap: 6px;
+  padding: 7px 10px 10px 14px;
+  margin-bottom: 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
@@ -320,7 +320,7 @@ select option {
 
 .account > header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
 }
 
 .account > header > div {
@@ -355,11 +355,32 @@ select option {
   white-space: nowrap;
 }
 
-.account > header .note {
-  padding-top: 4px;
+.details {
+  display: grid;
+  gap: 10px;
+}
+
+.details[hidden] {
+  display: none;
+}
+
+.details > p {
+  font-size: 12px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.details > .note {
   color: var(--text);
   white-space: pre-line;
-  overflow-wrap: anywhere;
+}
+
+.chevron {
+  transition: rotate 0.15s;
+}
+
+[aria-expanded="true"] > .chevron {
+  rotate: 180deg;
 }
 
 .account[data-drop] {
@@ -378,14 +399,6 @@ select option {
   background: none;
   color: var(--soft);
   cursor: grab;
-}
-
-.account > header p {
-  padding-left: 18px;
-  font-size: 12px;
-  color: var(--soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .account > .button {
@@ -414,9 +427,18 @@ select option {
 .meter > div {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.meter span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meter strong {
+  flex: none;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
