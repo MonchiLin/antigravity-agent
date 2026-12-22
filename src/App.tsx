@@ -8,7 +8,7 @@ import { AccountDialog } from "./components/AccountDialog";
 import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
-import { ProblemNote } from "./components/ui";
+import { type Notice, NoticeBar, ProblemNote } from "./components/ui";
 import { describe, I18n, resolveLanguage, translator } from "./i18n";
 
 type Open =
@@ -68,6 +68,8 @@ export function App() {
     }
   }, []);
   const close = useCallback(() => setOpen(null), []);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
 
   if (!state) return problem && <ProblemNote problem={problem} />;
 
@@ -206,6 +208,12 @@ export function App() {
                       accounts={accounts}
                       ready={ready}
                       run={run}
+                      onRemoved={(removed) =>
+                        setNotice({
+                          text: t("projectRemoved", { name: removed.project.name }),
+                          undo: () => run(() => backend.restoreProject(removed)),
+                        })
+                      }
                     />
                   ))}
                 </ul>
@@ -214,6 +222,8 @@ export function App() {
           </section>
         </div>
       </div>
+
+      <NoticeBar notice={notice} onClose={closeNotice} />
 
       {open?.kind === "signIn" && <SignInDialog account={open.account} onClose={close} />}
       {editing && (

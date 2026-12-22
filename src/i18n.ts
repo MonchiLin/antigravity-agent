@@ -24,6 +24,7 @@ const en = {
   save: "Save",
   close: "Close",
   remove: "Remove",
+  undo: "Undo",
   tryAgain: "Try again",
   details: "Details",
 
@@ -34,6 +35,7 @@ const en = {
   chooseAccount: "Choose account",
   accountFor: "Account for {name}",
   removeProject: "Remove {name} from the list",
+  projectRemoved: "Removed {name} from the list",
   editAccount: "Edit {name}",
   moveAccount: "Move {name}",
   moveHint: "Drag to reorder, or press the up and down arrow keys",
@@ -179,6 +181,7 @@ const zhCN: Record<Key, string> = {
   save: "保存",
   close: "关闭",
   remove: "移除",
+  undo: "撤销",
   tryAgain: "重试",
   details: "详情",
 
@@ -189,6 +192,7 @@ const zhCN: Record<Key, string> = {
   chooseAccount: "选择账号",
   accountFor: "{name} 使用的账号",
   removeProject: "从列表移除 {name}",
+  projectRemoved: "已从列表移除 {name}",
   editAccount: "编辑 {name}",
   moveAccount: "移动 {name}",
   moveHint: "拖动调整顺序，也可以按上下方向键",
@@ -332,6 +336,7 @@ const zhTW: Record<Key, string> = {
   save: "儲存",
   close: "關閉",
   remove: "移除",
+  undo: "復原",
   tryAgain: "重試",
   details: "詳細資訊",
 
@@ -342,6 +347,7 @@ const zhTW: Record<Key, string> = {
   chooseAccount: "選擇帳號",
   accountFor: "{name} 使用的帳號",
   removeProject: "從清單移除 {name}",
+  projectRemoved: "已從清單移除 {name}",
   editAccount: "編輯 {name}",
   moveAccount: "移動 {name}",
   moveHint: "拖曳調整順序，也可以按上下方向鍵",

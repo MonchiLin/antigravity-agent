@@ -132,6 +132,13 @@ pub struct Project {
     pub last_opened_at: Option<u64>,
 }
 
+/// A project taken off the list, with what is needed to put it back.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct RemovedProject {
+    pub index: usize,
+    pub project: Project,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {

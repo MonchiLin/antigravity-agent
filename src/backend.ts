@@ -52,6 +52,9 @@ export type Project = {
   lastOpenedAt: number | null;
 };
 
+/** Passed back unchanged to undo a removal. */
+export type RemovedProject = { index: number; project: Project };
+
 export type Settings = {
   language: string | null;
   terminal: string | null;
@@ -95,7 +98,8 @@ export const backend = {
   addProject: (path: string) => invoke<string>("add_project", { path }),
   assignProject: (id: string, accountId: string) =>
     invoke<void>("assign_project", { id, accountId }),
-  removeProject: (id: string) => invoke<void>("remove_project", { id }),
+  removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),
+  restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
   openProject: (id: string) => invoke<void>("open_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
