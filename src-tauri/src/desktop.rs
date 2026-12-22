@@ -1,0 +1,181 @@
+//! Opens the Antigravity desktop app with an account's own home and data.
+
+use std::ffi::OsString;
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use tauri::AppHandle;
+
+use crate::model::{Problem, Result};
+use crate::store::store;
+use crate::{accounts, agy};
+
+/// The app's own window data, kept inside the account's home.
+const USER_DATA: &str = "antigravity-app";
+const FILE_STORAGE: &str = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";
+/// The app and agy use the same sign-in format under different file names.
+/// The unified pair comes first, because agy prefers it.
+const SIGN_INS: [(&str, &str); 2] = [
+    (
+        "antigravity-oauth-token-unified",
+        "jetski-standalone-oauth-token-unified",
+    ),
+    ("antigravity-oauth-token", "jetski-standalone-oauth-token"),
+];
+const UNIFIED_SESSION: &str = "jetski-standalone-oauth-token-unified-session";
+
+pub fn find(custom: Option<&str>, real_home: &Path) -> Option<PathBuf> {
+    if let Some(path) = custom {
+        return Some(PathBuf::from(path)).filter(|p| p.is_file());
+    }
+    candidates(real_home).into_iter().find(|p| p.is_file())
+}
+
+#[cfg(windows)]
+fn candidates(real_home: &Path) -> Vec<PathBuf> {
+    vec![real_home.join("AppData/Local/Programs/antigravity/Antigravity.exe")]
+}
+
+#[cfg(target_os = "macos")]
+fn candidates(real_home: &Path) -> Vec<PathBuf> {
+    let app = "Applications/Antigravity.app/Contents/MacOS/Antigravity";
+    vec![Path::new("/").join(app), real_home.join(app)]
+}
+
+#[cfg(target_os = "linux")]
+fn candidates(_real_home: &Path) -> Vec<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("antigravity"))
+        // The app needs its bundled files, so follow links to where it lives.
+        .filter_map(|file| file.canonicalize().ok())
+        .collect()
+}
+
+pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
+    let account = accounts::find(app, account_id)?;
+    let (binary, home, env) = {
+        let store = store(app);
+        let custom = store.data().settings.app_path.clone();
+        let binary =
+            find(custom.as_deref(), &store.real_home).ok_or_else(|| Problem::new("app_missing"))?;
+        let home = store.account_home(&account.id);
+        let env = agy::environment(&home, &store.real_home, account.share_dev_config);
+        (binary, home, env)
+    };
+    // An older app would ignore the switch and use the computer's own sign-in.
+    match keeps_sign_in_in_files(&binary) {
+        Ok(true) => {}
+        Ok(false) => return Err(Problem::new("app_outdated")),
+        Err(e) => return Err(Problem::with("app_failed", e)),
+    }
+    share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
+    start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))
+}
+
+fn start(binary: &Path, home: &Path, env: &[(&'static str, OsString)]) -> io::Result<()> {
+    let user_data = home.join(USER_DATA);
+    fs::create_dir_all(&user_data)?;
+    // Without this folder the app takes the account for an upgrade from 1.x and
+    // offers to install the separate IDE before it starts.
+    fs::create_dir_all(home.join(".gemini/antigravity-ide"))?;
+    let mut command = Command::new(binary);
+    // The app allows one instance per data folder, so opening an account twice
+    // brings its window to the front.
+    command
+        .arg(format!("--user-data-dir={}", user_data.display()))
+        .envs(env.iter().map(|(key, value)| (key, value)))
+        .env("ANTIGRAVITY_USER_DATA_DIR", &user_data)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = binary.parent() {
+        command.current_dir(dir);
+    }
+    for key in agy::UNSET {
+        command.env_remove(key);
+    }
+    let mut child = command.spawn()?;
+    // Collect the exit status so no zombie process is left behind.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// Copies the account's agy sign-in to where the app looks, unless the app
+/// already has one of its own.
+fn share_sign_in(home: &Path) -> io::Result<()> {
+    let gemini = home.join(".gemini");
+    if SIGN_INS.iter().any(|(_, app)| gemini.join(app).exists()) {
+        return Ok(());
+    }
+    for (index, (cli, app)) in SIGN_INS.iter().enumerate() {
+        let source = gemini.join("antigravity-cli").join(cli);
+        if source.is_file() {
+            // Keeps the source's permissions, which agy limits to the user.
+            fs::copy(source, gemini.join(app))?;
+            if index == 0 {
+                fs::write(gemini.join(UNIFIED_SESSION), "")?;
+            }
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+/// Makes the app take over agy's sign-in again the next time it opens.
+pub fn forget_sign_in(home: &Path) {
+    let gemini = home.join(".gemini");
+    for name in SIGN_INS
+        .iter()
+        .map(|(_, app)| *app)
+        .chain([UNIFIED_SESSION])
+    {
+        let _ = fs::remove_file(gemini.join(name));
+    }
+}
+
+/// The window data can hold cookies, so it is deleted instead of recycled.
+pub fn remove_window_data(home: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(home.join(USER_DATA)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn keeps_sign_in_in_files(binary: &Path) -> io::Result<bool> {
+    let dir = binary.parent().unwrap_or(Path::new(""));
+    let resources = if cfg!(target_os = "macos") {
+        dir.join("../Resources")
+    } else {
+        dir.join("resources")
+    };
+    let name = if cfg!(windows) {
+        "language_server.exe"
+    } else {
+        "language_server"
+    };
+    contains(
+        fs::File::open(resources.join("bin").join(name))?,
+        FILE_STORAGE.as_bytes(),
+    )
+}
+
+fn contains(mut reader: impl Read, text: &[u8]) -> io::Result<bool> {
+    let mut buffer = vec![0; 1024 * 1024];
+    let mut kept = 0;
+    loop {
+        let read = reader.read(&mut buffer[kept..])?;
+        if read == 0 {
+            return Ok(false);
+        }
+        let end = kept + read;
+        if buffer[..end].windows(text.len()).any(|w| w == text) {
+            return Ok(true);
+        }
+        // The text may be split across two reads.
+        kept = end.min(text.len() - 1);
+        buffer.copy_within(end - kept..end, 0);
+    }
+}

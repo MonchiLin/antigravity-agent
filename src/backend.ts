@@ -1,0 +1,84 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type Problem = { code: string; detail: string | null };
+
+export type Bucket = {
+  id: string;
+  name: string;
+  window: string;
+  remaining: number;
+  resetsAt: string | null;
+};
+
+export type Quota = {
+  groups: { name: string; buckets: Bucket[] }[];
+  updatedAt: number;
+};
+
+export type Account = {
+  id: string;
+  name: string;
+  email: string | null;
+  color: number;
+  shareDevConfig: boolean;
+  shareSsh: boolean;
+  quota: Quota | null;
+  problem: Problem | null;
+};
+
+export type Project = {
+  id: string;
+  name: string;
+  path: string;
+  accountId: string | null;
+  lastOpenedAt: number | null;
+};
+
+export type Settings = {
+  language: string | null;
+  terminal: string | null;
+  agyPath: string | null;
+  appPath: string | null;
+  closeToTray: boolean;
+  refreshMinutes: number;
+};
+
+export type State = {
+  accounts: Account[];
+  projects: Project[];
+  settings: Settings;
+  agy: { path: string; version: string; supported: boolean } | null;
+  app: string | null;
+  terminals: { id: string; label: string }[];
+  refreshing: string[];
+};
+
+export const backend = {
+  state: () => invoke<State>("get_state"),
+  startSignIn: (accountId: string | null, name: string) =>
+    invoke<{ sessionId: string; url: string }>("start_sign_in", { accountId, name }),
+  importLocalSignIn: (name: string) => invoke<string>("import_local_sign_in", { name }),
+  openSignInPage: () => invoke<void>("open_sign_in_page"),
+  finishSignIn: (sessionId: string, code: string) =>
+    invoke<string>("finish_sign_in", { sessionId, code }),
+  cancelSignIn: () => invoke<void>("cancel_sign_in"),
+  editAccount: (account: Pick<Account, "id" | "name" | "shareDevConfig" | "shareSsh">) =>
+    invoke<void>("edit_account", { ...account }),
+  removeAccount: (id: string) => invoke<void>("remove_account", { id }),
+  refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
+  refreshAll: () => invoke<void>("refresh_all"),
+  addProject: (path: string) => invoke<string>("add_project", { path }),
+  assignProject: (id: string, accountId: string) =>
+    invoke<void>("assign_project", { id, accountId }),
+  removeProject: (id: string) => invoke<void>("remove_project", { id }),
+  openProject: (id: string) => invoke<void>("open_project", { id }),
+  openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
+  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  detectAgy: () => invoke<void>("detect_agy"),
+  openDownloadPage: () => invoke<void>("open_download_page"),
+};
+
+export function toProblem(error: unknown): Problem {
+  if (typeof error === "object" && error !== null && "code" in error) return error as Problem;
+  return { code: "unknown", detail: error instanceof Error ? error.message : String(error) };
+}

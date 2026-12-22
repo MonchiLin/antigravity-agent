@@ -1,109 +1,70 @@
-> [!CAUTION]
-> Support for Antigravity 1.16.5 is now available in the latest stable release, [download address](https://github.com/MonchiLin/antigravity-agent/releases). Please see [Version Note](Antigravity_1_5_6.md) for related changes.
-
-<div align="center">
-
 # Antigravity Agent
 
-**Effortlessly manage your Antigravity multi-accounts**
+English | [简体中文](../README.md)
 
-[![Windows](https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](../../releases)
-[![macOS](https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](../../releases)
-[![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](../../releases)
+Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, each kept separate. Work projects open with your work account and personal projects with your personal one.
 
-[![Download](https://img.shields.io/badge/Downloads-View_Releases-2ea44f?style=for-the-badge&logo=github)](../../releases)
-
-<br />
-
-<table>
-<tr>
-<td><img src="../screenshots/dashboard.png" alt="Antigravity Agent Dashboard" width="400" /></td>
-<td><img src="../screenshots/vscode-extension_dashboard.png" alt="VSCode Extension" width="400" /></td>
-</tr>
-</table>
-
-<br />
-
-
-
-</div>
-
----
-
-> [!WARNING]
-> This software is distributed exclusively through the official [GitHub Releases](https://github.com/MonchiLin/antigravity-agent/releases) channel.  
-> As it involves sensitive account information, please do not download from other sources to ensure your data security.
-
----
-
-> [!TIP]
-> **Antigravity Extension is now available!** Starting from version 1.6.0, you can install the [Antigravity Extension](https://open-vsx.org/extension/MonchiLin/antigravity-agent) to switch accounts and view real-time conversation and model quota information directly in your editor. Just keep Antigravity Agent running in the background.
+![Accounts, quota and projects](screenshot.png)
 
 ## Features
 
-<table>
-<tr>
-<td width="50%">
+- **Separate accounts**: each account has its own sign-in, settings and conversations. They can run at the same time, and the Antigravity you already use stays as it is.
+- **Desktop app for each account**: select Open Antigravity on an account to open a separate window signed in to it.
+- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal.
+- **Quota in one place**: see what each account has left and when it resets, in the window or the tray menu.
 
-### Quick Switch
-Switch between multiple accounts with one click, no need to log in repeatedly
+## Get started
 
-</td>
-<td width="50%">
+1. Install [Antigravity CLI](https://antigravity.google/download) (`agy`) 1.5.28 or later. It handles sign-in and quota. Install the desktop app too if you want to use it.
+2. Download Antigravity Agent from [Releases](https://github.com/MonchiLin/antigravity-agent/releases).
+3. Select Add account, then use the sign-in `agy` already has on this computer or sign in to another Google account in your browser.
+4. Select Open Antigravity on an account to use the desktop app. To use `agy` in a terminal, add a project folder, choose its account, and select Open.
 
-### Auto Record
-Automatically identify and save the current account
+If macOS won't open the app, see [Installing on macOS](macos.md).
 
-</td>
-</tr>
-<tr>
-<td width="50%">
+## How sign-ins are stored
 
-### Secure Backup
-Export account configurations with password encryption, supports cross-device migration
+- **Sign in with Google**: the official `agy` handles it and writes the sign-in to that account's folder. This app doesn't read it.
+- **Use this computer's sign-in**: when you select it, the app reads agy's current sign-in once and copies it unchanged to that account's folder. The two are then used separately, and removing the account here deletes only the copy.
 
-</td>
-<td width="50%">
+Sign-ins are never uploaded, and quota comes from the official `agy usage` command. The first time you open the desktop app with an account, it gets a copy of that account's `agy` sign-in.
 
-### VSCode Extension
-Switch accounts and view model quota directly in the editor
+Account folders are in:
 
-</td>
-</tr>
-</table>
+| System | Location |
+|---|---|
+| Windows | `%LOCALAPPDATA%\com.antigravity-agent.app\accounts` |
+| macOS | `~/Library/Application Support/com.antigravity-agent.app/accounts` |
+| Linux | `~/.local/share/com.antigravity-agent.app/accounts` |
 
----
+Good to know:
 
-## Usage Guide
+- Google's terms don't allow Antigravity tokens to be used directly in third-party software. Use this computer's sign-in copies a token. Only Google's own apps use it, but your account may still be at risk. To avoid that, choose Sign in with Google.
+- Sign-ins are stored as files, so any program that can read your user folder can read them. Don't sync the account folders to cloud storage.
+- Keeping accounts apart relies on Antigravity's `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` switch. Google doesn't document it, and it may change.
+- `agy` and the desktop app opened from here use the account's own home folder. Git, npm, Cargo, Go and Gradle use your settings by default. Turn on SSH keys in the account's settings if you need them.
 
-<details>
-<summary><b>Add New Account</b></summary>
+This project isn't affiliated with Google. It has no proxy, account pool or automatic rotation. Follow the [Antigravity terms](https://antigravity.google/terms).
 
-<br />
+## Upgrading from 1.x
 
-1. Click the **Login New Account** button
-2. After confirmation, the current account data will be cleared
-3. Log in to the new account in the automatically opened Antigravity, and the account information will be saved automatically
+Version 2.0 runs each account separately. After upgrading:
 
-</details>
+- Sign in to your accounts again. Data from 1.x isn't imported or deleted. It is in the `.antigravity-agent` folder in your user folder and contains sign-ins, so delete it once you no longer need it.
+- It no longer replaces the sign-in on your computer. It opens a separate Antigravity for each account. The editor extension is gone.
+- 1.x is no longer maintained. Upgrade once 2.0 is released.
 
----
+## Development
 
-## Roadmap
+See the [architecture](architecture.md) and [contribution rules](../AGENTS.md), both in Chinese.
 
-| Status | Plan |
-|:------:|------|
-| - | Account Hierarchy |
-| - | Dark Theme |
-| - | Development Process Standardization |
-| - | Version Changelog |
+You need Node.js, Rust and [Tauri's system dependencies](https://tauri.app/start/prerequisites/).
 
----
+```sh
+npm install
+npm run tauri dev
+```
 
-## FAQ
+## License
 
-- **Can't install on macOS?**  
-  As an unsigned app, macOS may block it from running. Please see the [macOS Installation Guide](macos-installation.en.md).
-
-- **How to install on Linux?**  
-  We recommend using the Flatpak version for the best experience. Please see the [Flatpak Installation Guide](flatpak-install.en.md).
+[MIT](../LICENSE)

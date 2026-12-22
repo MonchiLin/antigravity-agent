@@ -1,0 +1,28 @@
+name: 问题反馈 / Bug report
+description: 软件的行为和预期不一致 / Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 写出操作步骤和看到的提示，可以附截图。请遮住邮箱，不要贴登录文件。 / Steps and messages. Hide email addresses and never paste sign-in files.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 软件版本 / App version
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: agy 或 Antigravity 版本 / agy or Antigravity version
+  - type: dropdown
+    id: system
+    attributes:
+      label: 系统 / System
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true

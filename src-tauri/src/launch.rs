@@ -1,0 +1,234 @@
+//! Opens a terminal that runs agy with an account's own home directory.
+
+use std::ffi::OsString;
+use std::path::Path;
+use std::process::Command;
+
+use tauri::AppHandle;
+
+use crate::model::{now, Problem, Result, Terminal};
+use crate::store::{store, update};
+use crate::{accounts, agy};
+
+pub fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
+    let (project, terminal) = {
+        let store = store(app);
+        let data = store.data();
+        let project = data
+            .projects
+            .iter()
+            .find(|p| p.id == project_id)
+            .cloned()
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        (project, data.settings.terminal.clone())
+    };
+    let account_id = project
+        .account_id
+        .ok_or_else(|| Problem::new("account_required"))?;
+    let account = accounts::find(app, &account_id)?;
+    let folder = Path::new(&project.path);
+    if !folder.is_dir() {
+        return Err(Problem::with("folder_missing", &project.path));
+    }
+    let binary = agy::binary(app)?;
+    let (home, env) = {
+        let store = store(app);
+        let home = store.account_home(&account.id);
+        let env = agy::environment(&home, &store.real_home, account.share_dev_config);
+        (home, env)
+    };
+    let terminals = terminals();
+    let terminal = terminal
+        .filter(|id| terminals.iter().any(|t| t.id == id))
+        .or_else(|| terminals.first().map(|t| t.id.to_owned()))
+        .ok_or_else(|| Problem::new("terminal_missing"))?;
+    let title = format!("{} · {}", project.name, account.name);
+    open(&terminal, &title, &binary, &home, folder, &env)
+        .map_err(|e| Problem::with("terminal_failed", e))?;
+    update(app, |data| {
+        if let Some(project) = data.projects.iter_mut().find(|p| p.id == project_id) {
+            project.last_opened_at = Some(now());
+        }
+        Ok(())
+    })
+}
+
+#[cfg(windows)]
+pub fn terminals() -> Vec<Terminal> {
+    let mut found = Vec::new();
+    if windows_terminal().is_some() {
+        found.push(Terminal {
+            id: "wt",
+            label: "Windows Terminal",
+        });
+    }
+    found.push(Terminal {
+        id: "console",
+        label: "PowerShell",
+    });
+    found
+}
+
+#[cfg(windows)]
+fn windows_terminal() -> Option<std::path::PathBuf> {
+    let path = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+        .join("Microsoft/WindowsApps/wt.exe");
+    // This is an app alias: opening it fails, but its metadata is readable.
+    std::fs::symlink_metadata(&path).is_ok().then_some(path)
+}
+
+#[cfg(windows)]
+fn open(
+    terminal: &str,
+    title: &str,
+    binary: &Path,
+    _home: &Path,
+    folder: &Path,
+    env: &[(&'static str, OsString)],
+) -> std::io::Result<()> {
+    use base64::Engine;
+    use std::os::windows::process::CommandExt;
+
+    // Environment variables are set inside the shell: Windows Terminal may open
+    // the tab in a process that is already running and has its own environment.
+    let mut script = String::new();
+    for key in agy::UNSET {
+        script += &format!("Remove-Item Env:{key} -ErrorAction SilentlyContinue\n");
+    }
+    for (key, value) in env {
+        script += &format!(
+            "$env:{key} = {}\n",
+            powershell_quote(&value.to_string_lossy())
+        );
+    }
+    script += &format!("$Host.UI.RawUI.WindowTitle = {}\n", powershell_quote(title));
+    script += &format!(
+        "Set-Location -LiteralPath {}\n",
+        powershell_quote(&folder.to_string_lossy())
+    );
+    script += &format!("& {}\n", powershell_quote(&binary.to_string_lossy()));
+    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
+    let shell = ["-NoLogo", "-NoExit", "-EncodedCommand", &encoded];
+
+    let mut command = match windows_terminal().filter(|_| terminal == "wt") {
+        Some(wt) => {
+            let mut command = Command::new(wt);
+            // Windows Terminal splits its arguments at semicolons.
+            command.args([
+                "new-tab",
+                "--title",
+                &title.replace(';', ","),
+                "powershell.exe",
+            ]);
+            command
+        }
+        None => {
+            let mut command = Command::new("powershell.exe");
+            command.creation_flags(0x0000_0010); // CREATE_NEW_CONSOLE
+            command
+        }
+    };
+    command.args(shell).spawn().map(drop)
+}
+
+/// PowerShell also treats typographic quotes as string delimiters.
+#[cfg(windows)]
+fn powershell_quote(text: &str) -> String {
+    let mut quoted = String::from("'");
+    for c in text.chars() {
+        if matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+            quoted.push(c);
+        }
+        quoted.push(c);
+    }
+    quoted.push('\'');
+    quoted
+}
+
+#[cfg(target_os = "macos")]
+pub fn terminals() -> Vec<Terminal> {
+    let mut found = vec![Terminal {
+        id: "Terminal",
+        label: "Terminal",
+    }];
+    if Path::new("/Applications/iTerm.app").exists() {
+        found.push(Terminal {
+            id: "iTerm",
+            label: "iTerm",
+        });
+    }
+    found
+}
+
+#[cfg(target_os = "linux")]
+const LINUX_TERMINALS: &[(&str, &str, &[&str])] = &[
+    ("gnome-terminal", "GNOME Terminal", &["--"]),
+    ("ptyxis", "Ptyxis", &["--"]),
+    ("konsole", "Konsole", &["-e"]),
+    ("xfce4-terminal", "Xfce Terminal", &["-x"]),
+    ("kitty", "kitty", &[]),
+    ("alacritty", "Alacritty", &["-e"]),
+    ("foot", "foot", &[]),
+    ("x-terminal-emulator", "System default", &["-e"]),
+    ("xterm", "xterm", &["-e"]),
+];
+
+#[cfg(target_os = "linux")]
+pub fn terminals() -> Vec<Terminal> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let dirs: Vec<_> = std::env::split_paths(&path).collect();
+    LINUX_TERMINALS
+        .iter()
+        .filter(|(id, _, _)| dirs.iter().any(|dir| dir.join(id).is_file()))
+        .map(|(id, label, _)| Terminal { id, label })
+        .collect()
+}
+
+#[cfg(unix)]
+fn open(
+    terminal: &str,
+    title: &str,
+    binary: &Path,
+    home: &Path,
+    folder: &Path,
+    env: &[(&'static str, OsString)],
+) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let quote = |text: &str| format!("'{}'", text.replace('\'', r"'\''"));
+    let mut script = String::from("#!/bin/sh\n");
+    for key in agy::UNSET {
+        script += &format!("unset {key}\n");
+    }
+    for (key, value) in env {
+        script += &format!("export {key}={}\n", quote(&value.to_string_lossy()));
+    }
+    script += &format!("printf '\\033]0;%s\\007' {}\n", quote(title));
+    script += &format!("cd {} || exit 1\n", quote(&folder.to_string_lossy()));
+    script += &format!("{}\n", quote(&binary.to_string_lossy()));
+    // Leave a shell open so errors stay readable.
+    script += "exec \"${SHELL:-/bin/sh}\"\n";
+    let file = home.join("open.command");
+    std::fs::write(&file, script)?;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700))?;
+
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = Command::new("open");
+        command.args(["-a", terminal]);
+        command
+    };
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut command = Command::new(terminal);
+        if let Some((_, _, args)) = LINUX_TERMINALS.iter().find(|(id, _, _)| *id == terminal) {
+            command.args(*args);
+        }
+        command
+    };
+    let mut child = command.arg(file).spawn()?;
+    // Collect the exit status so no zombie process is left behind.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}

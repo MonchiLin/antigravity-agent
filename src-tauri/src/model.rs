@@ -1,0 +1,158 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default()
+}
+
+/// An error the interface can translate. `code` is stable; `detail` is raw text
+/// from the system or from agy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Problem {
+    pub code: String,
+    pub detail: Option<String>,
+}
+
+pub type Result<T> = std::result::Result<T, Problem>;
+
+impl Problem {
+    pub fn new(code: &str) -> Self {
+        Self {
+            code: code.into(),
+            detail: None,
+        }
+    }
+
+    pub fn with(code: &str, detail: impl ToString) -> Self {
+        Self {
+            code: code.into(),
+            detail: Some(detail.to_string()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub id: String,
+    pub name: String,
+    pub email: Option<String>,
+    pub color: u8,
+    /// Point git, cargo, npm and similar tools at the user's real configuration.
+    pub share_dev_config: bool,
+    /// Link the real `~/.ssh` into the account's home.
+    pub share_ssh: bool,
+    pub created_at: u64,
+    #[serde(default)]
+    pub quota: Option<Quota>,
+    #[serde(default)]
+    pub problem: Option<Problem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Quota {
+    pub groups: Vec<QuotaGroup>,
+    pub updated_at: u64,
+}
+
+impl Quota {
+    /// The tightest limit decides whether the account can still be used.
+    pub fn lowest(&self) -> Option<f64> {
+        self.groups
+            .iter()
+            .flat_map(|g| &g.buckets)
+            .map(|b| b.remaining)
+            .min_by(f64::total_cmp)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuotaGroup {
+    pub name: String,
+    pub buckets: Vec<QuotaBucket>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotaBucket {
+    pub id: String,
+    pub name: String,
+    pub window: String,
+    pub remaining: f64,
+    pub resets_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub account_id: Option<String>,
+    pub last_opened_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub language: Option<String>,
+    pub terminal: Option<String>,
+    pub agy_path: Option<String>,
+    pub app_path: Option<String>,
+    pub close_to_tray: bool,
+    /// Minutes between quota checks. Zero turns them off.
+    pub refresh_minutes: u64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: None,
+            terminal: None,
+            agy_path: None,
+            app_path: None,
+            close_to_tray: true,
+            refresh_minutes: 15,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Data {
+    pub version: u32,
+    pub accounts: Vec<Account>,
+    pub projects: Vec<Project>,
+    pub settings: Settings,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AgyInfo {
+    pub path: String,
+    pub version: String,
+    pub supported: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Terminal {
+    pub id: &'static str,
+    pub label: &'static str,
+}
+
+/// Everything the interface renders, sent as a whole after each change.
+#[derive(Debug, Clone, Serialize)]
+pub struct Snapshot {
+    pub accounts: Vec<Account>,
+    pub projects: Vec<Project>,
+    pub settings: Settings,
+    pub agy: Option<AgyInfo>,
+    /// Where the Antigravity desktop app is installed.
+    pub app: Option<String>,
+    pub terminals: Vec<Terminal>,
+    pub refreshing: Vec<String>,
+}

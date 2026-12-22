@@ -1,104 +1,190 @@
-import "./lib/dayjs-setup"
-import React, { useEffect, useState } from 'react';
-import { useDevToolsShortcut } from './hooks/use-devTools-shortcut.ts';
-import { useAntigravityAccount } from './modules/use-antigravity-account.ts';
-import { DATABASE_EVENTS, useDbMonitoringStore } from './modules/db-monitoring-store';
-import { useAntigravityIsRunning } from './hooks/use-antigravity-is-running.ts';
-import { Toaster } from 'react-hot-toast';
-import AppDock from './components/app/AppDock.tsx';
-import { AppContent } from "@/components/app/AppContent.tsx";
-import { AppLoader } from "@/components/app/AppLoader.tsx";
-import { PlatformCommands } from "@/commands/PlatformCommands.ts";
-import { useAppSettings } from "@/modules/use-app-settings.ts";
-import { useTranslation } from 'react-i18next';
+import { listen } from "@tauri-apps/api/event";
+import { open as pickPath } from "@tauri-apps/plugin-dialog";
+import { FolderPlus, Plus, RefreshCw, Settings as SettingsIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { type Account, backend, type Problem, type State, toProblem } from "./backend";
+import { AccountCard } from "./components/AccountCard";
+import { AccountDialog } from "./components/AccountDialog";
+import { ProjectRow } from "./components/ProjectRow";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { SignInDialog } from "./components/SignInDialog";
+import { ProblemNote } from "./components/ui";
+import { I18n, resolveLanguage, translator } from "./i18n";
 
-function App() {
-  // ========== 应用状态 ==========
-  const [isDetecting, setIsDetecting] = useState(true);
-  const { t } = useTranslation('common');
+type Open =
+  | { kind: "signIn"; account: Account | null }
+  | { kind: "account"; id: string }
+  | { kind: "settings" }
+  | null;
 
-  // ========== Hook 集成 ==========
-  useDevToolsShortcut();
-  const appSettings = useAppSettings();
-
-  // 用户管理
-  const antigravityAccount = useAntigravityAccount();
-
-  // 监听数据库变化事件
-  const dbMonitoringActions = useDbMonitoringStore();
+export function App() {
+  const [state, setState] = useState<State | null>(null);
+  const [open, setOpen] = useState<Open>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    // 初始化监控（自动启动）
-    dbMonitoringActions.start();
-
-    // 添加事件监听器
-    const unlisten = dbMonitoringActions.addListener(DATABASE_EVENTS.DATA_CHANGED, antigravityAccount.insertOrUpdateCurrentAccount);
-
-    // 组件卸载时移除监听器
+    const stop = listen<State>("state", (event) => setState(event.payload));
+    // Ask only after listening, so no change slips in between.
+    stop.then(backend.state).then(setState, (error) => setProblem(toProblem(error)));
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => {
-      unlisten()
-      dbMonitoringActions.stop()
+      clearInterval(timer);
+      stop.then((unlisten) => unlisten());
     };
   }, []);
 
-  // 启动 Antigravity 进程状态自动检查
-  const antigravityIsRunning = useAntigravityIsRunning();
+  const savedLanguage = state?.settings.language ?? null;
+  const i18n = useMemo(() => {
+    const language = resolveLanguage(savedLanguage);
+    return { language, t: translator(language) };
+  }, [savedLanguage]);
+  const { t, language } = i18n;
 
   useEffect(() => {
-    antigravityIsRunning.start();
-    antigravityAccount.insertOrUpdateCurrentAccount()
+    document.documentElement.lang = language;
+  }, [language]);
 
-    return () => antigravityIsRunning.stop();
-  }, []);
-
-  // ========== 初始化启动流程 ==========
-  const initializeApp = async () => {
+  const run = useCallback(async (action: () => Promise<unknown>) => {
+    setProblem(null);
     try {
-      await appSettings.hydrate();
-    } catch (e) {
-
-    }
-    try {
-      await PlatformCommands.detectInstallation()
+      await action();
     } catch (error) {
-
-    } finally {
-      setIsDetecting(false);
+      setProblem(toProblem(error));
     }
-  };
-
-  // 组件启动时执行初始化
-  useEffect(() => {
-    initializeApp();
   }, []);
+  const close = useCallback(() => setOpen(null), []);
 
-  // ========== 渲染逻辑 ==========
-  if (isDetecting) {
-    return (
-      <div
-        className="flex items-center justify-center min-h-screen from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 mx-auto mb-6 text-blue-500"></div>
-          <h2 className="text-2xl font-semibold mb-2 text-gray-800 dark:text-gray-100">
-            {t('app.detecting')}
-          </h2>
-          <p className="text-gray-500 dark:text-gray-400">
-            {t('app.detectingSubtitle')}
-          </p>
+  if (!state) return problem && <ProblemNote problem={problem} />;
+
+  const { accounts, projects, agy } = state;
+  const ready = agy?.supported ?? false;
+  const editing = open?.kind === "account" && accounts.find((a) => a.id === open.id);
+
+  const addProject = () =>
+    run(async () => {
+      const path = await pickPath({ directory: true });
+      if (path) await backend.addProject(path);
+    });
+
+  return (
+    <I18n value={i18n}>
+      <div className="app">
+        {!ready && (
+          <div className="notice" role="status">
+            <div>
+              <strong>{agy ? t("agyOutdated", { version: agy.version }) : t("agyMissing")}</strong>
+              <p>{agy ? t("agyOutdatedHint") : t("agyMissingHint")}</p>
+            </div>
+            {!agy && (
+              <button className="button" onClick={() => run(backend.openDownloadPage)}>
+                {t("download")}
+              </button>
+            )}
+            <button className="button" onClick={() => run(backend.detectAgy)}>
+              {t("checkAgain")}
+            </button>
+          </div>
+        )}
+        {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
+
+        <div className="columns">
+          <section className="accounts" aria-labelledby="accounts-title">
+            <header>
+              <h1 id="accounts-title">{t("accounts")}</h1>
+              {accounts.length > 0 && (
+                <button
+                  className="icon-button"
+                  title={t("refreshAll")}
+                  aria-label={t("refreshAll")}
+                  disabled={!ready || state.refreshing.length > 0}
+                  onClick={() => run(backend.refreshAll)}
+                >
+                  <RefreshCw className={state.refreshing.length > 0 ? "spin" : undefined} />
+                </button>
+              )}
+              <button
+                className="icon-button"
+                title={t("settings")}
+                aria-label={t("settings")}
+                onClick={() => setOpen({ kind: "settings" })}
+              >
+                <SettingsIcon />
+              </button>
+            </header>
+            <div className="scroll">
+              {accounts.length === 0 && (
+                <div className="empty">
+                  <h2>{t("noAccounts")}</h2>
+                  <p>{t("noAccountsHint")}</p>
+                </div>
+              )}
+              {accounts.map((account) => (
+                <AccountCard
+                  key={account.id}
+                  account={account}
+                  refreshing={state.refreshing.includes(account.id)}
+                  now={now}
+                  canOpenApp={state.app !== null}
+                  run={run}
+                  onEdit={() => setOpen({ kind: "account", id: account.id })}
+                  onSignIn={() => setOpen({ kind: "signIn", account })}
+                />
+              ))}
+            </div>
+            <footer>
+              <button
+                className={accounts.length === 0 ? "button primary" : "button"}
+                disabled={!ready}
+                onClick={() => setOpen({ kind: "signIn", account: null })}
+              >
+                <Plus />
+                {t("addAccount")}
+              </button>
+            </footer>
+          </section>
+
+          <section className="projects" aria-labelledby="projects-title">
+            <header>
+              <h1 id="projects-title">{t("projects")}</h1>
+              <button className="button" onClick={addProject}>
+                <FolderPlus />
+                {t("addProject")}
+              </button>
+            </header>
+            <div className="scroll">
+              {projects.length === 0 ? (
+                <div className="empty">
+                  <h2>{t("noProjects")}</h2>
+                  <p>{t("noProjectsHint")}</p>
+                </div>
+              ) : (
+                <ul>
+                  {projects.map((project) => (
+                    <ProjectRow
+                      key={project.id}
+                      project={project}
+                      accounts={accounts}
+                      ready={ready}
+                      run={run}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         </div>
       </div>
-    );
-  }
 
-  return <>
-    <AppDock />
-    <AppContent />
-    <Toaster
-      position="bottom-right"
-      reverseOrder={false}
-    />
-    <AppLoader />
-  </>;
+      {open?.kind === "signIn" && <SignInDialog account={open.account} onClose={close} />}
+      {editing && (
+        <AccountDialog
+          account={editing}
+          onClose={close}
+          onSignIn={() => setOpen({ kind: "signIn", account: editing })}
+        />
+      )}
+      {open?.kind === "settings" && <SettingsDialog state={state} onClose={close} />}
+    </I18n>
+  );
 }
-
-export default App;

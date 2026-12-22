@@ -1,27 +1,4 @@
-# 设置所有文本文件默认使用 LF 换行符
-* text=auto
-
-# 明确指定特定文件类型使用 LF 换行符
-*.rs text eol=lf
-*.ts text eol=lf
-*.tsx text eol=lf
-*.js text eol=lf
-*.jsx text eol=lf
-*.json text eol=lf
-*.md text eol=lf
-*.txt text eol=lf
-*.yml text eol=lf
-*.yaml text eol=lf
-*.toml text eol=lf
-*.css text eol=lf
-*.html text eol=lf
-*.svg text eol=lf
-
-# Rust specific
-Cargo.toml text eol=lf
-Cargo.lock text eol=lf
-
-# 确保脚本文件使用 LF
-*.sh text eol=lf
-*.ps1 text eol=lf
-*.bat text eol=lf
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

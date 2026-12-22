@@ -1,0 +1,228 @@
+mod accounts;
+mod agy;
+mod desktop;
+mod launch;
+mod local;
+mod model;
+mod signin;
+mod store;
+mod tray;
+
+use std::path::Path;
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager, WindowEvent};
+use tauri_plugin_opener::OpenerExt;
+use uuid::Uuid;
+
+use model::{Problem, Project, Result, Settings, Snapshot};
+use store::{publish, snapshot, store, update, Store};
+
+const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
+
+#[tauri::command]
+fn get_state(app: AppHandle) -> Snapshot {
+    snapshot(&app)
+}
+
+#[tauri::command]
+async fn start_sign_in(
+    app: AppHandle,
+    account_id: Option<String>,
+    name: String,
+) -> Result<signin::Started> {
+    signin::start(&app, account_id, name).await
+}
+
+#[tauri::command]
+async fn import_local_sign_in(app: AppHandle, name: String) -> Result<String> {
+    local::import(&app, &name).await
+}
+
+#[tauri::command]
+async fn open_sign_in_page(app: AppHandle) -> Result<()> {
+    signin::open_browser(&app).await
+}
+
+#[tauri::command]
+async fn finish_sign_in(app: AppHandle, session_id: String, code: String) -> Result<String> {
+    signin::finish(&app, &session_id, &code).await
+}
+
+#[tauri::command]
+async fn cancel_sign_in(app: AppHandle) {
+    signin::cancel(&app).await
+}
+
+#[tauri::command]
+async fn edit_account(
+    app: AppHandle,
+    id: String,
+    name: String,
+    share_dev_config: bool,
+    share_ssh: bool,
+) -> Result<()> {
+    accounts::edit(&app, &id, &name, share_dev_config, share_ssh)
+}
+
+#[tauri::command]
+async fn remove_account(app: AppHandle, id: String) -> Result<()> {
+    accounts::remove(&app, &id).await
+}
+
+#[tauri::command]
+async fn refresh_account(app: AppHandle, id: String) -> Result<()> {
+    accounts::refresh(&app, &id).await
+}
+
+#[tauri::command]
+async fn refresh_all(app: AppHandle) {
+    accounts::refresh_all(&app).await
+}
+
+#[tauri::command]
+async fn add_project(app: AppHandle, path: String) -> Result<String> {
+    if !Path::new(&path).is_dir() {
+        return Err(Problem::with("folder_missing", &path));
+    }
+    update(&app, |data| {
+        if let Some(existing) = data.projects.iter().find(|p| p.path == path) {
+            return Ok(existing.id.clone());
+        }
+        let name = Path::new(&path)
+            .file_name()
+            .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+        // With a single account there is nothing to choose.
+        let account_id = match data.accounts.as_slice() {
+            [only] => Some(only.id.clone()),
+            _ => None,
+        };
+        let project = Project {
+            id: Uuid::new_v4().to_string(),
+            name,
+            path,
+            account_id,
+            last_opened_at: None,
+        };
+        let id = project.id.clone();
+        data.projects.insert(0, project);
+        Ok(id)
+    })
+}
+
+#[tauri::command]
+async fn assign_project(app: AppHandle, id: String, account_id: String) -> Result<()> {
+    accounts::find(&app, &account_id)?;
+    update(&app, |data| {
+        let project = data
+            .projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        project.account_id = Some(account_id);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn remove_project(app: AppHandle, id: String) -> Result<()> {
+    update(&app, |data| {
+        data.projects.retain(|p| p.id != id);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn open_project(app: AppHandle, id: String) -> Result<()> {
+    launch::open_project(&app, &id)
+}
+
+#[tauri::command]
+async fn open_app(app: AppHandle, account_id: String) -> Result<()> {
+    desktop::open(&app, &account_id)
+}
+
+#[tauri::command]
+async fn save_settings(app: AppHandle, settings: Settings) -> Result<()> {
+    let path_changed = store(&app).data().settings.agy_path != settings.agy_path;
+    update(&app, |data| {
+        data.settings = settings;
+        Ok(())
+    })?;
+    if path_changed {
+        agy::detect(&app).await;
+        publish(&app);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn detect_agy(app: AppHandle) {
+    agy::detect(&app).await;
+    publish(&app);
+}
+
+#[tauri::command]
+fn open_download_page(app: AppHandle) -> Result<()> {
+    app.opener()
+        .open_url(DOWNLOAD_PAGE, None::<&str>)
+        .map_err(|e| Problem::with("browser", e))
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // Must stay first so a second start only brings up the open window.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_window(app)
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let store = Store::open(app.path().app_local_data_dir()?, app.path().home_dir()?)?;
+            app.manage(store);
+            let handle = app.handle().clone();
+            tray::create(&handle)?;
+            tray::show_window(&handle);
+            tauri::async_runtime::spawn(async move {
+                agy::detect(&handle).await;
+                publish(&handle);
+                loop {
+                    accounts::refresh_due(&handle).await;
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                }
+            });
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if store(window.app_handle()).data().settings.close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_state,
+            start_sign_in,
+            import_local_sign_in,
+            open_sign_in_page,
+            finish_sign_in,
+            cancel_sign_in,
+            edit_account,
+            remove_account,
+            refresh_account,
+            refresh_all,
+            add_project,
+            assign_project,
+            remove_project,
+            open_project,
+            open_app,
+            save_settings,
+            detect_agy,
+            open_download_page,
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to start Antigravity Agent");
+}
