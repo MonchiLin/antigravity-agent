@@ -115,6 +115,7 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
     update(app, |data| {
         let account = find_mut(data, id)?;
         account.name = name;
+        account.color = edit.color.min(COLORS - 1);
         account.note = edit.note.trim().to_owned();
         account.share_dev_config = edit.share_dev_config;
         account.share_ssh = edit.share_ssh;

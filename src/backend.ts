@@ -38,7 +38,7 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey"
+  "name" | "color" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey"
 >;
 
 /** One of the user's own MCP servers. Its values never reach the interface. */

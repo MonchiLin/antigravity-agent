@@ -1135,6 +1135,40 @@ fieldset > .check {
   padding-left: 2px;
 }
 
+.colors {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.colors legend {
+  float: left;
+  margin-right: 8px;
+}
+
+.colors input {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--account);
+}
+
+/* A ring, so that the choice doesn't depend on telling colours apart. */
+.colors input:checked {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--text);
+}
+
+.colors input:focus-visible {
+  outline-offset: 5px;
+}
+
 .check {
   display: flex;
   align-items: flex-start;
