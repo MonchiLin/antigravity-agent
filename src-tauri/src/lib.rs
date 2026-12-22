@@ -373,6 +373,27 @@ async fn dialog_open(app: AppHandle, open: bool) {
 }
 
 #[tauri::command]
+async fn list_conversations(app: AppHandle, id: String) -> Result<Vec<agy::Conversation>> {
+    let home = store(&app).account_home(&accounts::find(&app, &id)?.id);
+    agy::conversations(&app, &home).await
+}
+
+/// Deletes the chosen conversations, except those that were opened meanwhile.
+#[tauri::command]
+async fn delete_conversations(app: AppHandle, id: String, ids: Vec<String>) -> Result<()> {
+    let home = store(&app).account_home(&accounts::find(&app, &id)?.id);
+    let ids: Vec<String> = agy::conversations(&app, &home)
+        .await?
+        .into_iter()
+        .filter(|c| !c.open && ids.contains(&c.id))
+        .map(|c| c.id)
+        .collect();
+    agy::delete_conversations(&app, &home, &ids).await?;
+    publish(&app);
+    Ok(())
+}
+
+#[tauri::command]
 async fn report(app: AppHandle) -> String {
     report::text(&app)
 }
@@ -511,6 +532,8 @@ pub fn run() {
             save_settings,
             detect_agy,
             report,
+            list_conversations,
+            delete_conversations,
             explained,
             dialog_open,
             starts_at_login,

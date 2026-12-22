@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::AppHandle;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -509,17 +509,82 @@ pub async fn stop_server(app: &AppHandle, home: &Path) {
     let _ = run(app, home, &["server", "stop"], 15).await;
 }
 
+/// One saved conversation, as agy lists it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Conversation {
+    pub id: String,
+    pub title: String,
+    /// In agy's words, such as "480.0 KB".
+    pub size: String,
+    pub bytes: f64,
+    /// Day of the last change, such as "2026-12-23".
+    pub day: String,
+    pub open: bool,
+}
+
+pub async fn conversations(app: &AppHandle, home: &Path) -> Result<Vec<Conversation>> {
+    let output = run(app, home, &["conversations", "list", "--limit", "0"], 60).await?;
+    if !output.success {
+        return Err(classify(&output.text));
+    }
+    // The title comes last and may contain anything, so the columns before it are
+    // taken off one by one: ID, size, unit, date, time, status.
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            let mut rest = line;
+            let mut next = || {
+                let text = rest.trim_start();
+                let end = text.find(char::is_whitespace).unwrap_or(text.len());
+                rest = &text[end..];
+                &text[..end]
+            };
+            let id = uuid::Uuid::parse_str(next()).ok()?.to_string();
+            let (amount, unit, day) = (next(), next(), next());
+            next();
+            let status = next();
+            let scale = match unit {
+                "B" => 1.0,
+                "KB" => 1024.0,
+                "MB" => 1024.0 * 1024.0,
+                "GB" => 1024.0 * 1024.0 * 1024.0,
+                _ => return None,
+            };
+            Some(Conversation {
+                id,
+                size: format!("{amount} {unit}"),
+                bytes: amount.parse::<f64>().ok()? * scale,
+                day: day.to_owned(),
+                open: status != "idle",
+                title: rest.trim().to_owned(),
+            })
+        })
+        .collect())
+}
+
+/// Deletes exactly these conversations, with agy's own command.
+pub async fn delete_conversations(app: &AppHandle, home: &Path, ids: &[String]) -> Result<()> {
+    // A command line has room for only so many.
+    for ids in ids.chunks(100) {
+        let mut args = vec!["conversations", "clean", "--yes"];
+        args.extend(ids.iter().map(String::as_str));
+        let output = run(app, home, &args, 120).await?;
+        if !output.success {
+            return Err(classify(&output.text));
+        }
+    }
+    Ok(())
+}
+
 /// Whether some agy has this conversation open, from agy's own list.
 pub async fn is_open(app: &AppHandle, home: &Path, conversation: &str) -> Result<bool> {
-    let output = run(app, home, &["conversations", "list", "--limit", "0"], 30).await?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    let line = text
-        .lines()
-        .find(|line| line.split_whitespace().next() == Some(conversation))
-        .ok_or_else(|| classify(&output.text))?;
-    // The title comes last and may contain anything, so only the columns before
-    // it are read: ID, size, unit, date, time, status.
-    Ok(line.split_whitespace().nth(5) != Some("idle"))
+    conversations(app, home)
+        .await?
+        .iter()
+        .find(|c| c.id == conversation)
+        .map(|c| c.open)
+        .ok_or_else(|| Problem::new("agy_failed"))
 }
 
 /// Turn agy's messages into something the interface can explain.

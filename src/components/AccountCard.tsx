@@ -4,6 +4,7 @@ import {
   Copy,
   FileText,
   FolderOpen,
+  MessagesSquare,
   Pencil,
   RefreshCw,
 } from "lucide-react";
@@ -38,6 +39,7 @@ export function AccountCard({
   run,
   reorder,
   onEdit,
+  onConversations,
   onSignIn,
   onCopy,
 }: {
@@ -56,6 +58,7 @@ export function AccountCard({
   /** Missing when there is nothing to reorder. */
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   onEdit: () => void;
+  onConversations: () => void;
   onSignIn: () => void;
   onCopy: (text: string, done: string) => void;
 }) {
@@ -147,6 +150,7 @@ export function AccountCard({
               icon: <Copy />,
               onSelect: () => onCopy(account.email ?? "", t("emailCopied")),
             },
+            { label: t("conversations"), icon: <MessagesSquare />, onSelect: onConversations },
             {
               label: t("accountFolder"),
               icon: <FolderOpen />,

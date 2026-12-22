@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Account, backend, type Problem, type Project, type Settings, type State, toProblem, ZOOMS } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
 import { AccountDialog } from "./components/AccountDialog";
+import { ConversationsDialog } from "./components/ConversationsDialog";
 import { Guide, type Step } from "./components/Guide";
 import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -18,6 +19,7 @@ import { shortcut, useShortcuts } from "./shortcuts";
 type Open =
   | { kind: "signIn"; account: Account | null }
   | { kind: "account"; id: string }
+  | { kind: "conversations"; id: string }
   | { kind: "settings" }
   | null;
 
@@ -200,6 +202,8 @@ export function App() {
       await backend.openProject(project.id);
       setNotice({ text: t("projectOpened", { name: project.name }) });
     });
+
+  const talking = open?.kind === "conversations" && accounts.find((a) => a.id === open.id);
 
   const addProject = () =>
     run(async () => {
@@ -448,6 +452,7 @@ export function App() {
                       : undefined
                   }
                   onEdit={() => setOpen({ kind: "account", id: account.id })}
+                  onConversations={() => setOpen({ kind: "conversations", id: account.id })}
                   onSignIn={() => setOpen({ kind: "signIn", account })}
                   onCopy={copy}
                 />
@@ -588,6 +593,7 @@ export function App() {
           onSignIn={() => setOpen({ kind: "signIn", account: editing })}
         />
       )}
+      {talking && <ConversationsDialog account={talking} onClose={close} />}
       {open?.kind === "settings" && <SettingsDialog state={state} onClose={close} />}
       </Notify>
       </Privacy>

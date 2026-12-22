@@ -83,6 +83,17 @@ export type Settings = {
   switchAccounts: string[];
 };
 
+/** One of an account's saved conversations in agy. */
+export type Conversation = {
+  id: string;
+  title: string;
+  size: string;
+  bytes: number;
+  /** Day of the last change, as "2026-12-23". */
+  day: string;
+  open: boolean;
+};
+
 /** Which Google account an open desktop app turned out to use. */
 export type AppAccount =
   | { kind: "checking" | "match" | "unknown" | "stopped" }
@@ -156,6 +167,9 @@ export const backend = {
   startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
   explained: () => invoke<void>("explained"),
   dialogOpen: (open: boolean) => invoke<void>("dialog_open", { open }),
+  listConversations: (id: string) => invoke<Conversation[]>("list_conversations", { id }),
+  deleteConversations: (id: string, ids: string[]) =>
+    invoke<void>("delete_conversations", { id, ids }),
   /** Facts for a bug report, without anything private. */
   report: () => invoke<string>("report"),
   detectAgy: () => invoke<void>("detect_agy"),
