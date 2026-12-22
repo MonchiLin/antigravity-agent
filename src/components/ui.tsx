@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Problem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
 
@@ -60,6 +60,68 @@ export function ProblemNote({ problem, onDismiss }: { problem: Problem; onDismis
         <button className="icon-button" aria-label={t("close")} onClick={onDismiss}>
           <X />
         </button>
+      )}
+    </div>
+  );
+}
+
+export type Notice = { text: string; undo?: () => void };
+
+const NOTICE_TIME = 8_000;
+
+/** A short message at the bottom. It waits while the pointer or the keyboard is on it. */
+export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
+  const { t } = useI18n();
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!notice || held) return;
+    const timer = setTimeout(onClose, NOTICE_TIME);
+    return () => clearTimeout(timer);
+  }, [notice, held, onClose]);
+  useEffect(() => {
+    const undo = notice?.undo;
+    if (!undo) return;
+    const onKey = (event: KeyboardEvent) => {
+      const typing = (event.target as Element).closest("input, textarea");
+      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey || typing) return;
+      event.preventDefault();
+      undo();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [notice, onClose]);
+  // It is gone together with whatever was holding it.
+  useEffect(() => {
+    if (!notice) setHeld(false);
+  }, [notice]);
+  return (
+    // Always present, because screen readers only announce changes inside a known region.
+    <div className="notices" role="status">
+      {notice && (
+        <div
+          className="toast"
+          onPointerEnter={() => setHeld(true)}
+          onPointerLeave={() => setHeld(false)}
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
+        >
+          <span>{notice.text}</span>
+          {notice.undo && (
+            <button
+              className="button"
+              onClick={() => {
+                notice.undo?.();
+                onClose();
+              }}
+            >
+              {t("undo")}
+            </button>
+          )}
+          <button className="icon-button" aria-label={t("close")} onClick={onClose}>
+            <X />
+          </button>
+        </div>
       )}
     </div>
   );

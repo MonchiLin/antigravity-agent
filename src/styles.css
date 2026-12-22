@@ -301,6 +301,34 @@ select option {
   padding-inline: 20px;
 }
 
+.notices {
+  position: fixed;
+  inset: auto 20px 20px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--soft);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 6px 24px rgb(5 18 21 / 0.2);
+  pointer-events: auto;
+}
+
+.toast > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Each account keeps one colour here and next to its projects. */
 
 [data-color="0"] {

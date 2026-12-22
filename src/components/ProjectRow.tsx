@@ -1,6 +1,6 @@
 import { SquareTerminal, X } from "lucide-react";
 import { useState } from "react";
-import { type Account, backend, type Project } from "../backend";
+import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
 
 export function ProjectRow({
@@ -8,11 +8,13 @@ export function ProjectRow({
   accounts,
   ready,
   run,
+  onRemoved,
 }: {
   project: Project;
   accounts: Account[];
   ready: boolean;
   run: (action: () => Promise<unknown>) => Promise<void>;
+  onRemoved: (removed: RemovedProject) => void;
 }) {
   const { t } = useI18n();
   const [opening, setOpening] = useState(false);
@@ -57,7 +59,7 @@ export function ProjectRow({
         className="icon-button"
         title={t("removeProject", { name: project.name })}
         aria-label={t("removeProject", { name: project.name })}
-        onClick={() => run(() => backend.removeProject(project.id))}
+        onClick={() => run(async () => onRemoved(await backend.removeProject(project.id)))}
       >
         <X />
       </button>

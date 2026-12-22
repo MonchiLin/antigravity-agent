@@ -17,7 +17,7 @@ use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
-use model::{AccountEdit, Problem, Project, Result, Settings, Snapshot};
+use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
 use store::{publish, snapshot, store, update, Store};
 
 const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
@@ -137,9 +137,36 @@ async fn assign_project(app: AppHandle, id: String, account_id: String) -> Resul
 }
 
 #[tauri::command]
-async fn remove_project(app: AppHandle, id: String) -> Result<()> {
+async fn remove_project(app: AppHandle, id: String) -> Result<RemovedProject> {
     update(&app, |data| {
-        data.projects.retain(|p| p.id != id);
+        let index = data
+            .projects
+            .iter()
+            .position(|p| p.id == id)
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        let project = data.projects.remove(index);
+        Ok(RemovedProject { index, project })
+    })
+}
+
+/// Undoes `remove_project`.
+#[tauri::command]
+async fn restore_project(app: AppHandle, removed: RemovedProject) -> Result<()> {
+    update(&app, |data| {
+        let RemovedProject { index, mut project } = removed;
+        // The folder may have been added again in the meantime.
+        if data.projects.iter().any(|p| p.path == project.path) {
+            return Ok(());
+        }
+        if !data
+            .accounts
+            .iter()
+            .any(|a| Some(&a.id) == project.account_id.as_ref())
+        {
+            project.account_id = None;
+        }
+        data.projects
+            .insert(index.min(data.projects.len()), project);
         Ok(())
     })
 }
@@ -231,6 +258,7 @@ pub fn run() {
             add_project,
             assign_project,
             remove_project,
+            restore_project,
             open_project,
             open_app,
             save_settings,
