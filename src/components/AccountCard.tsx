@@ -5,7 +5,9 @@ import {
   FileText,
   FolderOpen,
   MessagesSquare,
+  Pause,
   Pencil,
+  Play,
   RefreshCw,
 } from "lucide-react";
 import { useContext, useId, useRef, useState } from "react";
@@ -102,6 +104,7 @@ export function AccountCard({
       ref={card}
       className="account"
       data-color={account.color}
+      data-paused={account.paused || undefined}
       data-item="account"
       data-id={account.id}
     >
@@ -122,7 +125,7 @@ export function AccountCard({
             )}
           </h2>
         </div>
-        {canOpenApp && !signedOut && (
+        {canOpenApp && !signedOut && !account.paused && (
           <button
             className="icon-button"
             title={t("openApp")}
@@ -139,6 +142,11 @@ export function AccountCard({
           items={[
             { label: t("edit"), icon: <Pencil />, onSelect: onEdit },
             {
+              label: t(account.paused ? "unpause" : "pause"),
+              icon: account.paused ? <Play /> : <Pause />,
+              onSelect: () => run(() => backend.pauseAccount(account.id, !account.paused)),
+            },
+            !account.paused && {
               label: t("refreshAll"),
               icon: <RefreshCw />,
               disabled: refreshing,
@@ -171,25 +179,39 @@ export function AccountCard({
         </button>
       </header>
 
-      {problem && <ProblemNote problem={problem} />}
-      <HelpLink
-        problem={problem}
-        accountId={account.id}
-        onProblem={(problem) => run(() => Promise.reject(problem))}
-      />
-      {signedOut && (
-        <button className="button" onClick={onSignIn}>
-          {t("signInAgain")}
-        </button>
-      )}
-      {!signedOut && !expanded && low && <Meter bucket={low.bucket} group={low.group} now={now} />}
-      {!expanded && !signedOut && quota && (stale || !low) && (
-        <p className={stale && refreshMinutes > 0 ? "stale" : "muted"}>
-          {low ? checkedAgo : `${t("wasReset")} · ${checkedAgo}`}
-        </p>
-      )}
-      {!problem && !quota && (
-        <p className="muted">{refreshing ? t("checking") : t("quotaUnknown")}</p>
+      {account.paused ? (
+        <div className="running">
+          <p className="muted">{t("pausedHint")}</p>
+          <button
+            className="button small"
+            onClick={() => run(() => backend.pauseAccount(account.id, false))}
+          >
+            {t("unpause")}
+          </button>
+        </div>
+      ) : (
+        <>
+          {problem && <ProblemNote problem={problem} />}
+          <HelpLink
+            problem={problem}
+            accountId={account.id}
+            onProblem={(problem) => run(() => Promise.reject(problem))}
+          />
+          {signedOut && (
+            <button className="button" onClick={onSignIn}>
+              {t("signInAgain")}
+            </button>
+          )}
+          {!signedOut && !expanded && low && <Meter bucket={low.bucket} group={low.group} now={now} />}
+          {!expanded && !signedOut && quota && (stale || !low) && (
+            <p className={stale && refreshMinutes > 0 ? "stale" : "muted"}>
+              {low ? checkedAgo : `${t("wasReset")} · ${checkedAgo}`}
+            </p>
+          )}
+          {!problem && !quota && (
+            <p className="muted">{refreshing ? t("checking") : t("quotaUnknown")}</p>
+          )}
+        </>
       )}
       <div className="details" id={details} hidden={!expanded}>
         {account.email && <p title={shown(account.email)}>{shown(account.email)}</p>}

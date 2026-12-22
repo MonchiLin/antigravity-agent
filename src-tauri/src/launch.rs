@@ -30,7 +30,7 @@ pub async fn open_project_at(
     let account_id = project
         .account_id
         .ok_or_else(|| Problem::new("account_required"))?;
-    let account = accounts::find(app, &account_id)?;
+    let account = accounts::usable(app, &account_id)?;
     let folder = Path::new(&project.path);
     if !folder.is_dir() {
         return Err(Problem::with("folder_missing", &project.path));

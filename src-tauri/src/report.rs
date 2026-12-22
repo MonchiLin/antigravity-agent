@@ -97,6 +97,9 @@ pub fn text(app: &AppHandle) -> String {
 }
 
 fn describe(account: &Account) -> String {
+    if account.paused {
+        return "paused".into();
+    }
     let mut parts = vec![account
         .plan
         .as_ref()

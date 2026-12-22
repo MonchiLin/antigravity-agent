@@ -638,6 +638,11 @@ select option {
   rotate: 180deg;
 }
 
+.account[data-paused] h2,
+.account[data-paused] h2::before {
+  opacity: 0.6;
+}
+
 .account[data-drop],
 .project[data-drop] {
   outline: 2px solid var(--accent);
