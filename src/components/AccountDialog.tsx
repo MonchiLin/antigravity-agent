@@ -15,6 +15,7 @@ export function AccountDialog({
   const { t } = useI18n();
   const [edit, setEdit] = useState<AccountEdit>({
     name: account.name,
+    note: account.note,
     shareDevConfig: account.shareDevConfig,
     shareSsh: account.shareSsh,
     shareSkills: account.shareSkills,
@@ -80,6 +81,16 @@ export function AccountDialog({
             maxLength={40}
             value={edit.name}
             onChange={(event) => change({ name: event.target.value })}
+          />
+        </label>
+        <label className="field">
+          {t("note")}
+          <textarea
+            rows={2}
+            maxLength={200}
+            value={edit.note}
+            placeholder={t("notePlaceholder")}
+            onChange={(event) => change({ note: event.target.value })}
           />
         </label>
         <Check

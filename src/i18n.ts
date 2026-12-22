@@ -29,6 +29,8 @@ const en = {
   accountFor: "Account for {name}",
   removeProject: "Remove {name} from the list",
   editAccount: "Edit {name}",
+  moveAccount: "Move {name}",
+  moveHint: "Drag to reorder, or press the up and down arrow keys",
   refreshAccount: "Refresh quota for {name}",
 
   agyMissing: "Antigravity CLI isn't installed",
@@ -50,6 +52,8 @@ const en = {
 
   name: "Name",
   namePlaceholder: "Work",
+  note: "Note",
+  notePlaceholder: "Anything that helps you tell accounts apart",
   signInIntro: "Name the account, then choose how to sign in.",
   useLocal: "Use this computer's sign-in",
   useLocalHint: "Copies the sign-in your agy uses now. The copy stays on this account if you switch agy to another one.",
@@ -174,6 +178,8 @@ const zhCN: Record<Key, string> = {
   accountFor: "{name} 使用的账号",
   removeProject: "从列表移除 {name}",
   editAccount: "编辑 {name}",
+  moveAccount: "移动 {name}",
+  moveHint: "拖动调整顺序，也可以按上下方向键",
   refreshAccount: "刷新 {name} 的额度",
 
   agyMissing: "没有找到 Antigravity CLI",
@@ -195,6 +201,8 @@ const zhCN: Record<Key, string> = {
 
   name: "名称",
   namePlaceholder: "工作",
+  note: "备注",
+  notePlaceholder: "写点能帮你区分账号的内容",
   signInIntro: "给账号起个名字，再选择登录方式。",
   useLocal: "使用本机登录",
   useLocalHint: "复制 agy 当前的登录。之后 agy 换了账号，这里也不会变。",
@@ -317,6 +325,8 @@ const zhTW: Record<Key, string> = {
   accountFor: "{name} 使用的帳號",
   removeProject: "從清單移除 {name}",
   editAccount: "編輯 {name}",
+  moveAccount: "移動 {name}",
+  moveHint: "拖曳調整順序，也可以按上下方向鍵",
   refreshAccount: "重新整理 {name} 的額度",
 
   agyMissing: "找不到 Antigravity CLI",
@@ -338,6 +348,8 @@ const zhTW: Record<Key, string> = {
 
   name: "名稱",
   namePlaceholder: "工作",
+  note: "備註",
+  notePlaceholder: "寫點能幫你區分帳號的內容",
   signInIntro: "為帳號取個名稱，再選擇登入方式。",
   useLocal: "使用本機登入",
   useLocalHint: "複製 agy 目前的登入。之後 agy 換了帳號，這裡也不會變。",
