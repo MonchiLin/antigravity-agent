@@ -3,6 +3,7 @@ import { type FormEvent, useContext, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
+import { tightest } from "./AccountCard";
 import { Dialog, Grip, Menu, Notify } from "./ui";
 
 export function ProjectRow({
@@ -34,6 +35,19 @@ export function ProjectRow({
   const { t } = useI18n();
   const shown = usePrivate();
   const notify = useContext(Notify);
+  // The list is closed most of the time and then only has room for the name.
+  const [choosing, setChoosing] = useState(false);
+  const left = (a: Account) =>
+    a.paused || a.problem ? undefined : tightest(a.quota)?.bucket.remaining;
+  const most = Math.max(...accounts.map((a) => left(a) ?? 0));
+  const compared = accounts.filter((a) => left(a) !== undefined).length > 1;
+  const label = (a: Account) => {
+    const remaining = left(a);
+    if (a.paused) return `${a.name} (${t("paused")})`;
+    if (!choosing || remaining === undefined) return a.name;
+    const values = { name: a.name, percent: Math.floor(remaining * 100) };
+    return t(compared && remaining === most ? "mostLeft" : "someLeft", values);
+  };
   const [opening, setOpening] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -96,8 +110,14 @@ export function ProjectRow({
         <select
           aria-label={t("accountFor", { name: project.name })}
           value={account?.id ?? ""}
+          onPointerDown={() => setChoosing(true)}
+          onKeyDown={() => setChoosing(true)}
+          onBlur={() => setChoosing(false)}
           disabled={accounts.length === 0}
-          onChange={(event) => run(() => backend.assignProject(project.id, event.target.value))}
+          onChange={(event) => {
+            setChoosing(false);
+            run(() => backend.assignProject(project.id, event.target.value));
+          }}
         >
           {!account && (
             <option value="" disabled>
@@ -107,7 +127,7 @@ export function ProjectRow({
           {accounts.map((a) => (
             // Stays listed for the project that uses it.
             <option key={a.id} value={a.id} disabled={a.paused && a.id !== project.accountId}>
-              {a.paused ? `${a.name} (${t("paused")})` : a.name}
+              {label(a)}
             </option>
           ))}
         </select>
