@@ -23,6 +23,8 @@ pub struct Store {
     pub real_home: PathBuf,
     data: Mutex<Data>,
     pub agy: Mutex<Option<AgyInfo>>,
+    /// Looking for agy, which can take a while the first time it runs.
+    pub detecting: AtomicBool,
     /// Google's installer or `agy update` is running.
     pub installing: AtomicBool,
     pub refreshing: Mutex<HashSet<String>>,
@@ -60,6 +62,7 @@ impl Store {
             data: Mutex::new(data),
             agy: Mutex::default(),
             installing: AtomicBool::default(),
+            detecting: AtomicBool::default(),
             refreshing: Mutex::default(),
             attempts: Mutex::default(),
             plan_checks: Mutex::default(),
@@ -202,6 +205,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         app,
         terminals: launch::terminals(),
         refreshing,
+        detecting: store.detecting.load(Ordering::SeqCst),
         installing: store.installing.load(Ordering::SeqCst),
         app_accounts,
         running,

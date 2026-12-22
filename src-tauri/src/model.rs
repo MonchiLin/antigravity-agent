@@ -321,6 +321,8 @@ pub struct Snapshot {
     pub unexplained: Option<Problem>,
     /// The account each project could move to, by project.
     pub suggestions: HashMap<String, String>,
+    /// Still looking for agy.
+    pub detecting: bool,
     /// agy is being installed or updated.
     pub installing: bool,
     /// For accounts whose desktop app was opened from here.

@@ -207,15 +207,19 @@ export function App() {
       if (path) await backend.addProject(path);
     });
 
+  // An agy that is known already stays usable while it is checked again.
+  const checking = state.detecting && !state.installing && !ready;
+  const busyWith = checking ? t("detectingAgy") : null;
   const first = projects.find((p) => p.accountId) ?? projects[0];
   const steps: Step[] = [
     {
       title: t("guideAgy"),
-      hint: t("guideAgyHint"),
+      hint: t(checking ? "detectingAgyHint" : "guideAgyHint"),
       done: ready,
       action: {
-        label: t(state.installing ? "installingAgy" : agy ? "updateAgy" : "installAgy"),
-        disabled: state.installing,
+        label:
+          busyWith ?? t(state.installing ? "installingAgy" : agy ? "updateAgy" : "installAgy"),
+        disabled: state.installing || state.detecting,
         onClick: () => run(backend.installAgy),
       },
     },
@@ -302,12 +306,12 @@ export function App() {
         {!ready && !(guided && !agy && !problem) && (
           <div className="notice" role="status">
             <div>
-              <strong>{agy?.problem ? describe(t, agy.problem) : t("agyMissing")}</strong>
-              <p>{state.installing ? t("installingAgyHint") : agy?.problem ? t(agy.problem.code === "agy_outdated" ? "agyOutdatedHint" : "agyProblemHint") : t("agyMissingHint")}</p>
+              <strong>{busyWith ?? (agy?.problem ? describe(t, agy.problem) : t("agyMissing"))}</strong>
+              <p>{checking ? t("detectingAgyHint") : state.installing ? t("installingAgyHint") : agy?.problem ? t(agy.problem.code === "agy_outdated" ? "agyOutdatedHint" : "agyProblemHint") : t("agyMissingHint")}</p>
             </div>
             <button
               className="button primary"
-              disabled={state.installing}
+              disabled={state.installing || state.detecting}
               onClick={() => run(backend.installAgy)}
             >
               {state.installing
@@ -319,7 +323,7 @@ export function App() {
                 {t("download")}
               </button>
             )}
-            <button className="button" disabled={state.installing} onClick={() => run(backend.detectAgy)}>
+            <button className="button" disabled={state.installing || state.detecting} onClick={() => run(backend.detectAgy)}>
               {t("checkAgain")}
             </button>
           </div>
