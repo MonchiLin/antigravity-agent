@@ -510,6 +510,11 @@ select option {
   gap: 8px;
 }
 
+.stale {
+  font-size: 12px;
+  color: light-dark(#8a5300, #f0b13c);
+}
+
 .chevron {
   transition: rotate 0.15s;
 }

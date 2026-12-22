@@ -17,6 +17,8 @@ import { Grip, HelpLink, Menu, ProblemNote } from "./ui";
 export function tightest(quota: Quota | null) {
   return quota?.groups
     .flatMap((group) => group.buckets.map((bucket) => ({ group: group.name, bucket })))
+    // After its reset the old number says nothing any more.
+    .filter(({ bucket }) => !bucket.resetsAt || Date.parse(bucket.resetsAt) > Date.now())
     .reduce<{ group: string; bucket: Bucket } | undefined>(
       (low, next) => (low && low.bucket.remaining <= next.bucket.remaining ? low : next),
       undefined,
@@ -26,6 +28,7 @@ export function tightest(quota: Quota | null) {
 export function AccountCard({
   account,
   refreshing,
+  refreshMinutes,
   now,
   appAccount,
   canOpenApp,
@@ -40,6 +43,8 @@ export function AccountCard({
 }: {
   account: Account;
   refreshing: boolean;
+  /** Time between automatic checks, or 0 without them. */
+  refreshMinutes: number;
   now: number;
   appAccount: AppAccount | undefined;
   canOpenApp: boolean;
@@ -63,6 +68,12 @@ export function AccountCard({
   const shown = usePrivate();
   const details = useId();
   const low = tightest(quota);
+  const age = quota ? now / 1000 - quota.updatedAt : 0;
+  // Two checks in a row are missing. Without automatic checks an hour is worth a
+  // mention, but nothing is wrong.
+  const stale = age > (refreshMinutes > 0 ? 2 * refreshMinutes + 5 : 60) * 60;
+  const checkedAgo =
+    age < 60 ? t("justNow") : t("updated", { time: ago(language, quota?.updatedAt ?? 0, now) });
 
 
   const openApp = async () => {
@@ -164,6 +175,11 @@ export function AccountCard({
         </button>
       )}
       {!signedOut && !expanded && low && <Meter bucket={low.bucket} group={low.group} now={now} />}
+      {!expanded && !signedOut && quota && (stale || !low) && (
+        <p className={stale && refreshMinutes > 0 ? "stale" : "muted"}>
+          {low ? checkedAgo : `${t("wasReset")} · ${checkedAgo}`}
+        </p>
+      )}
       {!problem && !quota && (
         <p className="muted">{refreshing ? t("checking") : t("quotaUnknown")}</p>
       )}
@@ -180,11 +196,7 @@ export function AccountCard({
             </div>
           ))}
         {quota && !signedOut && (
-          <p className="muted">
-            {now / 1000 - quota.updatedAt < 60
-              ? t("justNow")
-              : t("updated", { time: ago(language, quota.updatedAt, now) })}
-          </p>
+          <p className={stale && refreshMinutes > 0 ? "stale" : "muted"}>{checkedAgo}</p>
         )}
       </div>
       {appAccount?.kind === "different" && (
@@ -232,6 +244,17 @@ function Meter({ bucket, group, now }: { bucket: Bucket; group?: string; now: nu
   const label = group ?? window;
   const left = t("left", { percent });
   const until = bucket.resetsAt ? Date.parse(bucket.resetsAt) - now : Number.NaN;
+  // After its reset the old number says nothing any more.
+  if (until <= 0) {
+    return (
+      <div className="meter">
+        <div>
+          <span title={group}>{label}</span>
+          <span className="muted">{t("wasReset")}</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="meter" data-level={percent < 10 ? "low" : percent < 30 ? "medium" : "high"}>
       <div>
@@ -241,10 +264,12 @@ function Meter({ bucket, group, now }: { bucket: Bucket; group?: string; now: nu
       <progress max={100} value={percent} aria-label={group ? `${group} · ${window}` : window} />
       {/* A closed card only makes room for this when the account is about to run out. */}
       {!Number.isNaN(until) && percent < (group ? 10 : 100) && (
-        <small>{until > 0 ? t("resetsIn", {
-                time: duration(language, until),
-                at: moment(language, now + until, now),
-              }) : t("resetDue")}</small>
+        <small>
+          {t("resetsIn", {
+            time: duration(language, until),
+            at: moment(language, now + until, now),
+          })}
+        </small>
       )}
     </div>
   );

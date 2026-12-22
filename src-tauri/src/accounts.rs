@@ -3,7 +3,7 @@ use std::path::Path;
 
 use tauri::AppHandle;
 
-use crate::model::{now, Account, AccountEdit, Data, Problem, Result};
+use crate::model::{now, Account, AccountEdit, Data, Problem, Quota, Result};
 use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
 use crate::{agy, alerts, desktop, git, switch};
@@ -350,7 +350,16 @@ pub async fn refresh_due(app: &AppHandle) {
             .filter(|a| {
                 let checked = a.quota.as_ref().map_or(0, |q| q.updated_at);
                 let tried = attempts.get(&a.id).copied().unwrap_or(0);
-                now().saturating_sub(checked.max(tried)) >= minutes * 60
+                // Right after waking up there is often no connection yet.
+                let offline = a
+                    .problem
+                    .as_ref()
+                    .is_some_and(|p| ["network", "timeout"].contains(&p.code.as_str()));
+                let wait = if offline { minutes.min(2) } else { minutes };
+                // A limit that has just reset is worth another look at once.
+                let reset = a.quota.as_ref().is_some_and(Quota::has_reset);
+                let wait = if reset { wait.min(2) } else { wait };
+                now().saturating_sub(checked.max(tried)) >= wait * 60
             })
             .map(|a| a.id.clone())
             .collect()
