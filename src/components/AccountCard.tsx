@@ -102,7 +102,9 @@ export function AccountCard({
         )}
         <div>
           <h2>
-            {account.name}
+            <span className="name" title={account.name}>
+              {account.name}
+            </span>
             {account.plan && (
               // agy calls the free plan by the name of its quota.
               <span className="plan">
