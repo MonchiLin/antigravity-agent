@@ -2,6 +2,7 @@ use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::lang::pick;
 use crate::store::store;
 use crate::{accounts, launch};
 
@@ -41,11 +42,14 @@ pub fn rebuild(app: &AppHandle) {
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let data = store(app).data().clone();
-    let [show, refresh, quit] = match data.settings.language.as_deref() {
-        Some("zh-CN") => ["打开主窗口", "刷新额度", "退出"],
-        Some("zh-TW") => ["開啟主視窗", "重新整理額度", "結束"],
-        _ => ["Open window", "Refresh quota", "Quit"],
-    };
+    let [show, refresh, quit] = pick(
+        app,
+        [
+            ["Open window", "Refresh quota", "Quit"],
+            ["打开主窗口", "刷新额度", "退出"],
+            ["開啟主視窗", "重新整理額度", "結束"],
+        ],
+    );
     let mut builder = MenuBuilder::new(app);
     for account in &data.accounts {
         let left = match (

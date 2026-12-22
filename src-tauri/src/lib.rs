@@ -1,7 +1,9 @@
 mod accounts;
 mod agy;
+mod alerts;
 mod desktop;
 mod hub;
+mod lang;
 mod launch;
 mod local;
 mod model;
