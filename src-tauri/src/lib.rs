@@ -26,6 +26,7 @@ use uuid::Uuid;
 use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
 use store::{publish, snapshot, store, update, Store};
 
+const ZOOM: (u32, u32) = (75, 150);
 const WINDOW_STATE: StateFlags = StateFlags::SIZE
     .union(StateFlags::POSITION)
     .union(StateFlags::MAXIMIZED);
@@ -316,14 +317,25 @@ async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
     desktop::close(&app, &account_id).await
 }
 
+/// Lets the browser engine do it, so that every size and every breakpoint in the
+/// interface follows.
+fn zoom(app: &AppHandle) {
+    let percent = store(app).data().settings.zoom;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_zoom(f64::from(percent.clamp(ZOOM.0, ZOOM.1)) / 100.0);
+    }
+}
+
 #[tauri::command]
 async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     switch::check(&app, &mut settings.switch_accounts);
+    settings.zoom = settings.zoom.clamp(ZOOM.0, ZOOM.1);
     let path_changed = store(&app).data().settings.agy_path != settings.agy_path;
     update(&app, |data| {
         data.settings = settings;
         Ok(())
     })?;
+    zoom(&app);
     if path_changed {
         agy::detect(&app).await;
         publish(&app);
@@ -431,6 +443,7 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(3));
             });
             tray::create(&handle)?;
+            zoom(&handle);
             if !std::env::args().any(|arg| arg == IN_TRAY) {
                 tray::show_window(&handle);
             }

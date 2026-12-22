@@ -3,7 +3,7 @@ import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useEffect, useState } from "react";
-import { backend, type Problem, type Settings, type State, toProblem } from "../backend";
+import { backend, type Problem, type Settings, type State, toProblem, ZOOMS } from "../backend";
 import { languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { shortcut } from "../shortcuts";
@@ -74,6 +74,19 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
           {languages.map(({ id, label }) => (
             <option key={id} value={id}>
               {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="row">
+        {t("zoom")}
+        <select
+          value={settings.zoom}
+          onChange={(event) => change({ zoom: Number(event.target.value) })}
+        >
+          {ZOOMS.map((zoom) => (
+            <option key={zoom} value={zoom}>
+              {zoom}%
             </option>
           ))}
         </select>
@@ -230,6 +243,9 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
               ["Mod+1", "openFirstProjects"],
               ["Mod+Z", "undoRemove"],
               ["Mod+,", "settings"],
+              ["Mod+=", "zoomIn"],
+              ["Mod+-", "zoomOut"],
+              ["Mod+0", "zoomReset"],
             ] as const
           ).map(([keys, label]) => (
             <div key={keys}>
