@@ -22,6 +22,7 @@ export function AccountCard({
   now,
   appAccount,
   canOpenApp,
+  running,
   expanded,
   onExpand,
   run,
@@ -34,6 +35,8 @@ export function AccountCard({
   now: number;
   appAccount: AppAccount | undefined;
   canOpenApp: boolean;
+  /** Its desktop app is open. */
+  running: boolean;
   expanded: boolean;
   onExpand: (expanded: boolean) => void;
   run: (action: () => Promise<unknown>) => Promise<void>;
@@ -46,6 +49,7 @@ export function AccountCard({
   const { quota, problem } = account;
   const signedOut = problem?.code === "signed_out";
   const [opening, setOpening] = useState(false);
+  const [closing, setClosing] = useState(false);
   const details = useId();
   const low = tightest(quota);
   const card = useRef<HTMLElement>(null);
@@ -55,6 +59,12 @@ export function AccountCard({
     setOpening(true);
     await run(() => backend.openApp(account.id));
     setOpening(false);
+  };
+
+  const closeApp = async () => {
+    setClosing(true);
+    await run(() => backend.closeApp(account.id));
+    setClosing(false);
   };
 
   return (
@@ -181,16 +191,27 @@ export function AccountCard({
           </button>
         </div>
       </div>
-      {appAccount?.kind === "different" ? (
+      {appAccount?.kind === "different" && (
         <p className="problem" role="alert">
           {t("appDifferent", { email: appAccount.email })}
         </p>
-      ) : (
-        appAccount && (
+      )}
+      {(running || appAccount) && (
+        <div className="running">
           <p className="muted" role="status">
-            {t(({ checking: "appChecking", match: "appMatch", unknown: "appUnknown" } as const)[appAccount.kind])}
+            {t(appAccount?.kind === "checking" ? "appChecking" : appAccount?.kind === "unknown" ? "appUnknown" : "appMatch")}
           </p>
-        )
+          {running && (
+            <button
+              className="button small"
+              aria-label={t("closeAppFor", { name: account.name })}
+              disabled={closing}
+              onClick={closeApp}
+            >
+              {t("close")}
+            </button>
+          )}
+        </div>
       )}
     </article>
   );

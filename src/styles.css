@@ -95,6 +95,12 @@ select {
   white-space: nowrap;
 }
 
+.button.small {
+  min-height: 26px;
+  padding: 1px 10px;
+  font-size: 12px;
+}
+
 .button:hover:enabled {
   background: var(--raised);
   border-color: var(--soft);
@@ -432,6 +438,13 @@ select option {
 .details > .note {
   color: var(--text);
   white-space: pre-line;
+}
+
+.running {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .chevron {

@@ -182,6 +182,11 @@ async fn open_app(app: AppHandle, account_id: String) -> Result<()> {
 }
 
 #[tauri::command]
+async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
+    desktop::close(&app, &account_id).await
+}
+
+#[tauri::command]
 async fn save_settings(app: AppHandle, settings: Settings) -> Result<()> {
     let path_changed = store(&app).data().settings.agy_path != settings.agy_path;
     update(&app, |data| {
@@ -227,6 +232,11 @@ pub fn run() {
             let store = Store::open(app.path().app_local_data_dir()?, app.path().home_dir()?)?;
             app.manage(store);
             let handle = app.handle().clone();
+            let windows = handle.clone();
+            std::thread::spawn(move || loop {
+                desktop::look_for_windows(&windows);
+                std::thread::sleep(Duration::from_secs(3));
+            });
             tray::create(&handle)?;
             tray::show_window(&handle);
             tauri::async_runtime::spawn(async move {
@@ -266,6 +276,7 @@ pub fn run() {
             restore_project,
             open_project,
             open_app,
+            close_app,
             save_settings,
             detect_agy,
             install_agy,

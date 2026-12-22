@@ -79,6 +79,8 @@ export type State = {
   refreshing: string[];
   installing: boolean;
   appAccounts: Record<string, AppAccount>;
+  /** Accounts whose desktop app is open. */
+  running: string[];
 };
 
 export const backend = {
@@ -103,6 +105,7 @@ export const backend = {
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
   openProject: (id: string) => invoke<void>("open_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
+  closeApp: (accountId: string) => invoke<void>("close_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   detectAgy: () => invoke<void>("detect_agy"),
   /** Installs agy, or updates it when it is already there. */

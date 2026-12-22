@@ -13,6 +13,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
+use crate::desktop;
 use crate::store::{publish, store};
 
 const STATUS: &str = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
@@ -63,7 +64,13 @@ pub fn check(app: &AppHandle, id: &str, home: PathBuf) {
                 return set(&app, &id, result);
             }
         }
-        set(&app, &id, AppAccount::Unknown);
+        if desktop::is_running(&home) {
+            set(&app, &id, AppAccount::Unknown);
+        } else {
+            // Closed again before it could be asked.
+            store(&app).app_accounts.lock().unwrap().remove(&id);
+            publish(&app);
+        }
     });
 }
 
