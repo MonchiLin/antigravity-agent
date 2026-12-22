@@ -221,6 +221,39 @@ select option {
   flex: 1;
 }
 
+.search {
+  position: relative;
+  flex: 0 1 260px;
+  min-width: 90px;
+  margin-right: 6px;
+}
+
+.search > svg {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  color: var(--soft);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  padding-inline: 31px;
+  text-overflow: ellipsis;
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search .icon-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+}
+
 .scroll {
   flex: 0 1 auto;
   overflow-y: auto;

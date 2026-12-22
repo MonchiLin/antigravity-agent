@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { FolderPlus, Plus, RefreshCw, Settings as SettingsIcon, X } from "lucide-react";
+import { FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Account, backend, type Problem, type State, toProblem } from "./backend";
 import { AccountCard } from "./components/AccountCard";
@@ -18,6 +18,14 @@ type Open =
   | null;
 
 const EXPANDED = "expandedAccounts";
+/** With fewer accounts and projects than this, everything is visible anyway. */
+const SEARCH_FROM = 9;
+
+/** Every word has to appear somewhere, in any order. */
+function matches(text: string, ...fields: (string | null | undefined)[]) {
+  const all = fields.join("\n").toLowerCase();
+  return text.toLowerCase().split(/\s+/).every((word) => all.includes(word));
+}
 
 function savedExpanded(): string[] {
   try {
@@ -34,6 +42,7 @@ export function App() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [now, setNow] = useState(Date.now);
   const [expanded, setExpanded] = useState(savedExpanded);
+  const [search, setSearch] = useState("");
 
   useEffect(() => localStorage.setItem(EXPANDED, JSON.stringify(expanded)), [expanded]);
 
@@ -76,6 +85,19 @@ export function App() {
   const { accounts, projects, agy } = state;
   const ready = agy !== null && !agy.problem;
   const editing = open?.kind === "account" && accounts.find((a) => a.id === open.id);
+
+  const searchable = accounts.length + projects.length >= SEARCH_FROM;
+  // The field goes away with its text when enough entries are removed.
+  const wanted = searchable ? search.trim() : "";
+  const shownAccounts = accounts.filter((a) => matches(wanted, a.name, a.email, a.note));
+  const shownProjects = projects.filter((p) =>
+    matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name),
+  );
+  const noResults = (
+    <div className="empty">
+      <p>{t("noResults", { text: wanted })}</p>
+    </div>
+  );
 
   const addProject = () =>
     run(async () => {
@@ -168,7 +190,8 @@ export function App() {
                   <p>{t("noAccountsHint")}</p>
                 </div>
               )}
-              {accounts.map((account, index) => (
+              {accounts.length > 0 && shownAccounts.length === 0 && noResults}
+              {shownAccounts.map((account, index) => (
                 <AccountCard
                   key={account.id}
                   account={account}
@@ -185,7 +208,8 @@ export function App() {
                   }
                   run={run}
                   reorder={
-                    accounts.length > 1
+                    // Positions in a filtered list say nothing about the real order.
+                    accounts.length > 1 && !wanted
                       ? {
                           onMove: (step) => {
                             const to = index + step;
@@ -216,6 +240,31 @@ export function App() {
           <section className="projects" aria-labelledby="projects-title">
             <header>
               <h1 id="projects-title" tabIndex={-1}>{t("projects")}</h1>
+              {searchable && (
+                <div className="search">
+                  <Search />
+                  <input
+                    type="search"
+                    aria-label={t("search")}
+                    placeholder={t("search")}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    onKeyDown={(event) => event.key === "Escape" && setSearch("")}
+                  />
+                  {search && (
+                    <button
+                      className="icon-button"
+                      aria-label={t("clearSearch")}
+                      onClick={(event) => {
+                        setSearch("");
+                        event.currentTarget.parentElement?.querySelector("input")?.focus();
+                      }}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </div>
+              )}
               <button className="button" onClick={addProject}>
                 <FolderPlus />
                 {t("addProject")}
@@ -227,9 +276,11 @@ export function App() {
                   <h2>{t("noProjects")}</h2>
                   <p>{t("noProjectsHint")}</p>
                 </div>
+              ) : shownProjects.length === 0 ? (
+                noResults
               ) : (
                 <ul>
-                  {projects.map((project) => (
+                  {shownProjects.map((project) => (
                     <ProjectRow
                       key={project.id}
                       project={project}
