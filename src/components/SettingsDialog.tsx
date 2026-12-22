@@ -5,10 +5,12 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useEffect, useState } from "react";
 import { backend, type Problem, type Settings, type State, toProblem } from "../backend";
 import { languages, useI18n } from "../i18n";
+import { usePrivate } from "../privacy";
 import { Check, Dialog, ProblemNote } from "./ui";
 
 export function SettingsDialog({ state, onClose }: { state: State; onClose: () => void }) {
   const { t } = useI18n();
+  const shown = usePrivate();
   const { settings, agy, app, terminals } = state;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [agyCurrent, setAgyCurrent] = useState(false);
@@ -129,7 +131,9 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
       <div className="row">
         <div>
           {t("agyLocation")}
-          <small title={agy?.path}>{agy ? `${agy.version} · ${agy.path}` : t("notFound")}</small>
+          <small title={shown(agy?.path ?? "")}>
+            {agy ? `${agy.version} · ${shown(agy.path)}` : t("notFound")}
+          </small>
           <small aria-live="polite">{agyCurrent && agy && t("upToDate")}</small>
         </div>
         <button className="button" disabled={state.installing} onClick={installAgy}>
@@ -149,7 +153,7 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
       <div className="row">
         <div>
           Antigravity
-          <small title={app ?? undefined}>{app ?? t("notFound")}</small>
+          <small title={shown(app ?? "")}>{app ? shown(app) : t("notFound")}</small>
         </div>
         {settings.appPath && (
           <button className="button" onClick={() => change({ appPath: null })}>

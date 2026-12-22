@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
+import { Eye, EyeOff, FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Account, backend, type Problem, type Settings, type State, toProblem } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
@@ -11,6 +11,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
 import { type Notice, NoticeBar, OrderMenu, ProblemNote } from "./components/ui";
 import { describe, I18n, resolveLanguage, translator } from "./i18n";
+import { Privacy } from "./privacy";
 
 type Open =
   | { kind: "signIn"; account: Account | null }
@@ -121,7 +122,7 @@ export function App() {
   const searchable = accounts.length + projects.length >= SEARCH_FROM;
   // The field goes away with its text when enough entries are removed.
   const wanted = searchable ? search.trim() : "";
-  const { accountOrder, projectOrder } = state.settings;
+  const { accountOrder, projectOrder, hidePrivate } = state.settings;
   const shownAccounts = accounts.filter((a) => matches(wanted, a.name, a.email, a.note));
   if (accountOrder !== "manual") shownAccounts.sort(byAccount[accountOrder]);
   const shownProjects = projects.filter((p) =>
@@ -155,6 +156,7 @@ export function App() {
 
   return (
     <I18n value={i18n}>
+      <Privacy value={hidePrivate}>
       <div className="app">
         <button
           className="button skip"
@@ -231,6 +233,19 @@ export function App() {
                   onClick={() => run(backend.refreshAll)}
                 >
                   <RefreshCw className={state.refreshing.length > 0 ? "spin" : undefined} />
+                </button>
+              )}
+              {accounts.length > 0 && (
+                <button
+                  className="icon-button"
+                  title={t(hidePrivate ? "showPrivate" : "hidePrivate")}
+                  aria-label={t("hidePrivate")}
+                  aria-pressed={hidePrivate}
+                  onClick={() =>
+                    run(() => backend.saveSettings({ ...state.settings, hidePrivate: !hidePrivate }))
+                  }
+                >
+                  {hidePrivate ? <EyeOff /> : <Eye />}
                 </button>
               )}
               <button
@@ -416,6 +431,7 @@ export function App() {
         />
       )}
       {open?.kind === "settings" && <SettingsDialog state={state} onClose={close} />}
+      </Privacy>
     </I18n>
   );
 }

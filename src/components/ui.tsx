@@ -10,6 +10,7 @@ import {
 } from "react";
 import { backend, type Problem, toProblem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
+import { usePrivate } from "../privacy";
 
 export function Dialog({
   title,
@@ -55,15 +56,16 @@ export function Dialog({
 
 export function ProblemNote({ problem, onDismiss }: { problem: Problem; onDismiss?: () => void }) {
   const { t } = useI18n();
+  const shown = usePrivate();
   const detail = detailOf(problem);
   return (
     <div className="problem" role="alert">
       <div>
-        <p>{describe(t, problem)}</p>
+        <p>{shown(describe(t, problem))}</p>
         {detail && (
           <details>
             <summary>{t("details")}</summary>
-            <code>{detail}</code>
+            <code>{shown(detail)}</code>
           </details>
         )}
       </div>

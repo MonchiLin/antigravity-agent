@@ -1,7 +1,8 @@
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useContext, useEffect, useState } from "react";
 import { type Account, type AccountEdit, backend, type McpServer, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
+import { Privacy, usePrivate } from "../privacy";
 import { Check, Dialog, ProblemNote } from "./ui";
 
 export function AccountDialog({
@@ -14,6 +15,8 @@ export function AccountDialog({
   onSignIn: () => void;
 }) {
   const { t } = useI18n();
+  const shown = usePrivate();
+  const hidden = useContext(Privacy);
   const [edit, setEdit] = useState<AccountEdit>({
     name: account.name,
     note: account.note,
@@ -81,7 +84,7 @@ export function AccountDialog({
   };
 
   return (
-    <Dialog title={account.email ?? account.name} busy={busy} onClose={onClose}>
+    <Dialog title={account.email ? shown(account.email) : account.name} busy={busy} onClose={onClose}>
       {problem && <ProblemNote problem={problem} />}
       <form onSubmit={save}>
         <label className="field">
@@ -122,7 +125,9 @@ export function AccountDialog({
           <input
             aria-label={t("gitEmail")}
             placeholder={t("gitEmail")}
-            type="email"
+            // Typed text can't be replaced, so it is shown as dots instead.
+            type={hidden ? "password" : "email"}
+            autoComplete="off"
             maxLength={200}
             value={edit.gitEmail}
             onChange={(event) => change({ gitEmail: event.target.value })}
@@ -130,7 +135,9 @@ export function AccountDialog({
           <div className="row">
             <div>
               {t("sshKey")}
-              <small title={edit.sshKey ?? undefined}>{edit.sshKey ?? t("sshKeyOwn")}</small>
+              <small title={shown(edit.sshKey ?? "")}>
+                {edit.sshKey ? shown(edit.sshKey) : t("sshKeyOwn")}
+              </small>
             </div>
             {edit.sshKey && (
               <button type="button" className="button" onClick={() => change({ sshKey: null })}>

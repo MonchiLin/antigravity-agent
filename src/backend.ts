@@ -69,6 +69,7 @@ export type Settings = {
   closeToTray: boolean;
   refreshMinutes: number;
   quotaAlerts: boolean;
+  hidePrivate: boolean;
   accountOrder: "manual" | "quota" | "recent";
   projectOrder: "manual" | "recent" | "name";
   /** What to do when a project's account is used up. */

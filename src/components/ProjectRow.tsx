@@ -2,6 +2,7 @@ import { AppWindow, Copy, FolderOpen, Pencil, Pin, PinOff, SquareTerminal, X } f
 import { type FormEvent, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
+import { usePrivate } from "../privacy";
 import { Dialog, Grip, Menu } from "./ui";
 
 export function ProjectRow({
@@ -30,6 +31,7 @@ export function ProjectRow({
   onNotice: (text: string) => void;
 }) {
   const { t } = useI18n();
+  const shown = usePrivate();
   const [opening, setOpening] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -70,7 +72,7 @@ export function ProjectRow({
           {project.pinned && <Pin aria-label={t("pinned")} />}
           {project.name}
         </h2>
-        <p title={project.path}>{project.path}</p>
+        <p title={shown(project.path)}>{shown(project.path)}</p>
         {suggestion && account && (
           <div className="suggestion">
             <span>{t("switchLow", { name: account.name })}</span>
