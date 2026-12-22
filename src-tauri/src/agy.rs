@@ -386,9 +386,109 @@ pub fn classify(text: &str) -> Problem {
         .rev()
         .map(str::trim)
         .find(|line| !line.is_empty())
-        .map(|line| line.chars().take(400).collect());
+        .map(|line| hide_private(line).chars().take(400).collect());
     Problem {
         code: code.into(),
         detail,
     }
+}
+
+/// People paste error details into public issues, so anything that could be a
+/// sign-in or an email address is replaced. Hiding too much is fine here.
+fn hide_private(line: &str) -> String {
+    let mut shown = String::new();
+    let mut hide_next = false;
+    for word in line.split_whitespace() {
+        // Splits "key=value", JSON and quoted text, and keeps the separators.
+        let mut rest = word;
+        if !shown.is_empty() {
+            shown.push(' ');
+        }
+        if let Some(start) = word.find("://") {
+            // Keep where it was going, but none of the parameters.
+            let scheme = word[..start].rfind(|c: char| !c.is_ascii_alphanumeric());
+            let from = scheme.map_or(0, |i| i + 1);
+            let end = word.find(['?', '#']).unwrap_or(word.len());
+            shown.push_str(&word[..from]);
+            shown.push_str(&hide_parts(&word[from..end], &mut hide_next));
+            if end < word.len() {
+                shown.push_str("?…");
+            }
+            hide_next = false;
+            continue;
+        }
+        while !rest.is_empty() {
+            let end = rest.find(is_separator).unwrap_or(rest.len());
+            shown.push_str(&hide_part(&rest[..end], &mut hide_next));
+            // "name=value" and "name":"value" without a space are always
+            // hidden, whatever the value looks like.
+            let joined = rest[end..].starts_with(['=', ':', '"']);
+            if hide_next && joined && end < rest.len() {
+                let value = rest[end..].find(|c| !is_separator(c));
+                if let Some(value) = value.map(|i| end + i) {
+                    let stop = rest[value..]
+                        .find([',', ';', '&', '"', '\'', '}', ')'])
+                        .map_or(rest.len(), |i| value + i);
+                    shown.push_str(&rest[end..value]);
+                    shown.push_str("[hidden]");
+                    hide_next = false;
+                    rest = &rest[stop..];
+                    continue;
+                }
+            }
+            let after = rest[end..]
+                .find(|c| !is_separator(c))
+                .map_or(rest.len(), |i| end + i);
+            shown.push_str(&rest[end..after]);
+            rest = &rest[after..];
+        }
+    }
+    shown
+}
+
+fn is_separator(c: char) -> bool {
+    "=:,;&\"'(){}[]<>".contains(c)
+}
+
+fn hide_parts(url: &str, hide_next: &mut bool) -> String {
+    url.split('/')
+        .map(|part| hide_part(part, hide_next))
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn hide_part(part: &str, hide_next: &mut bool) -> String {
+    const SECRET_NAMES: &[&str] = &[
+        "access_token",
+        "refresh_token",
+        "id_token",
+        "client_secret",
+        "code",
+        "code_verifier",
+        "code_challenge",
+        "state",
+        "password",
+        "bearer",
+        "basic",
+    ];
+    if part.is_empty() {
+        return String::new();
+    }
+    let secret_name = SECRET_NAMES.contains(&part.to_ascii_lowercase().as_str());
+    let hidden = std::mem::replace(hide_next, secret_name) && !secret_name;
+    if part.contains('@') {
+        return "[email]".into();
+    }
+    // Google's tokens and codes: long, or with a known start.
+    let known = ["ya29.", "1//", "4/", "eyJ", "GOCSPX-"];
+    let long = part.len() >= 32 && part.chars().any(|c| c.is_ascii_digit());
+    if known.iter().any(|k| part.starts_with(k)) || long {
+        return "[hidden]".into();
+    }
+    // "code: value" hides the value, but "code 403" and "code = Unknown" stay
+    // readable because they help to find the cause.
+    if hidden && part.len() >= 8 && part.chars().any(|c| c.is_ascii_digit()) {
+        return "[hidden]".into();
+    }
+    part.to_owned()
 }
