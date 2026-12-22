@@ -421,15 +421,20 @@ select option {
 .grip {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 22px;
-  margin: 0 2px 0 -10px;
+  width: 26px;
+  height: 32px;
+  margin: 0 -2px 0 -14px;
   padding: 0;
   border: 0;
   border-radius: 4px;
   background: none;
   color: var(--soft);
   cursor: grab;
+}
+
+.grip:hover {
+  background: var(--raised);
+  color: var(--text);
 }
 
 .account > .button {
