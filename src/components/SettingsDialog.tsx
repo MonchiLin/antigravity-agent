@@ -1,15 +1,22 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { relaunch } from "@tauri-apps/plugin-process";
-import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useEffect, useState } from "react";
 import { backend, type Problem, type Settings, type State, toProblem, ZOOMS } from "../backend";
 import { languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { shortcut } from "../shortcuts";
+import type { Updates } from "../updates";
 import { Check, Dialog, ProblemNote } from "./ui";
 
-export function SettingsDialog({ state, onClose }: { state: State; onClose: () => void }) {
+export function SettingsDialog({
+  state,
+  updates,
+  onClose,
+}: {
+  state: State;
+  updates: Updates;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const shown = usePrivate();
   const { settings, agy, app, terminals } = state;
@@ -241,7 +248,12 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
           {t("choose")}
         </button>
       </div>
-      <Updates />
+      <UpdateRow {...updates} />
+      <Check
+        label={t("checkDaily")}
+        checked={settings.checkUpdates}
+        onChange={(checkUpdates) => change({ checkUpdates })}
+      />
       <Diagnostics onProblem={setProblem} />
       <details>
         <summary>{t("shortcuts")}</summary>
@@ -307,40 +319,17 @@ function Diagnostics({ onProblem }: { onProblem: (problem: Problem) => void }) {
   );
 }
 
-type UpdateState =
-  | { kind: "idle" | "checking" | "current" | "installing" | "failed" }
-  | { kind: "available"; update: Update };
-
-function Updates() {
+function UpdateRow({ state, look, install }: Updates) {
   const { t } = useI18n();
   const [version, setVersion] = useState("");
-  const [state, setState] = useState<UpdateState>({ kind: "idle" });
-
   useEffect(() => {
     getVersion().then(setVersion);
   }, []);
 
-  const look = async () => {
-    setState({ kind: "checking" });
-    try {
-      const update = await check();
-      setState(update ? { kind: "available", update } : { kind: "current" });
-    } catch {
-      setState({ kind: "failed" });
-    }
-  };
-
-  const install = async (update: Update) => {
-    setState({ kind: "installing" });
-    try {
-      await update.downloadAndInstall();
-      await relaunch();
-    } catch {
-      setState({ kind: "failed" });
-    }
-  };
-
-  const note = { current: t("upToDate"), failed: t("updateFailed") }[state.kind as string];
+  const note =
+    state.kind === "available" && state.failed
+      ? t("updateBroken")
+      : { current: t("upToDate"), failed: t("updateFailed") }[state.kind as string];
   return (
     <div className="row">
       <div>
