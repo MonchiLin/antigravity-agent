@@ -3,9 +3,10 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { Eye, EyeOff, FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Account, backend, type Problem, type Settings, type State, toProblem, ZOOMS } from "./backend";
+import { type Account, backend, type Problem, type Project, type Settings, type State, toProblem, ZOOMS } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
 import { AccountDialog } from "./components/AccountDialog";
+import { Guide, type Step } from "./components/Guide";
 import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
@@ -194,11 +195,53 @@ export function App() {
       setNotice({ text: done });
     });
 
+  const openProject = (project: Project) =>
+    run(async () => {
+      await backend.openProject(project.id);
+      setNotice({ text: t("projectOpened", { name: project.name }) });
+    });
+
   const addProject = () =>
     run(async () => {
       const path = await pickPath({ directory: true });
       if (path) await backend.addProject(path);
     });
+
+  const first = projects.find((p) => p.accountId) ?? projects[0];
+  const steps: Step[] = [
+    {
+      title: t("guideAgy"),
+      hint: t("guideAgyHint"),
+      done: ready,
+      action: {
+        label: t(state.installing ? "installingAgy" : agy ? "updateAgy" : "installAgy"),
+        disabled: state.installing,
+        onClick: () => run(backend.installAgy),
+      },
+    },
+    {
+      title: t("guideAccount"),
+      hint: t("guideAccountHint"),
+      done: accounts.length > 0,
+      action: {
+        label: t("addAccount"),
+        onClick: () => setOpen({ kind: "signIn", account: null }),
+      },
+    },
+    {
+      title: t("guideProject"),
+      hint: t("guideProjectHint"),
+      done: projects.length > 0,
+      action: { label: t("addProject"), onClick: addProject },
+    },
+    {
+      title: t("guideOpen"),
+      hint: t(first && !first.accountId ? "guideChoose" : "guideOpenHint"),
+      done: projects.some((p) => p.lastOpenedAt),
+      action: first?.accountId ? { label: t("open"), onClick: () => openProject(first) } : undefined,
+    },
+  ];
+  const guided = !state.settings.guideDone && steps.some((step) => !step.done);
 
   const zoomBy = (step: -1 | 0 | 1) => {
     const { zoom } = state.settings;
@@ -223,13 +266,7 @@ export function App() {
   for (let n = 1; n <= 9; n++) {
     const project = shownProjects[n - 1];
     actions.current[`Mod+${n}`] =
-      ready && project?.accountId
-        ? () =>
-            run(async () => {
-              await backend.openProject(project.id);
-              setNotice({ text: t("projectOpened", { name: project.name }) });
-            })
-        : undefined;
+      ready && project?.accountId ? () => openProject(project) : undefined;
   }
 
   return (
@@ -261,7 +298,8 @@ export function App() {
             </button>
           </div>
         )}
-        {!ready && (
+        {/* The guide installs agy too. The other ways are needed once that failed. */}
+        {!ready && !(guided && !agy && !problem) && (
           <div className="notice" role="status">
             <div>
               <strong>{agy?.problem ? describe(t, agy.problem) : t("agyMissing")}</strong>
@@ -471,7 +509,15 @@ export function App() {
               </button>
             </header>
             <div className="scroll">
-              {projects.length === 0 ? (
+              {guided && (
+                <Guide
+                  steps={steps}
+                  onHide={() =>
+                    run(() => backend.saveSettings({ ...state.settings, guideDone: true }))
+                  }
+                />
+              )}
+              {projects.length === 0 && guided ? null : projects.length === 0 ? (
                 <div className="empty">
                   <h2>{t("noProjects")}</h2>
                   <p>{t("noProjectsHint")}</p>

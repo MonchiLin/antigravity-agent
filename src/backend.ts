@@ -70,6 +70,7 @@ export type Settings = {
   refreshMinutes: number;
   quotaAlerts: boolean;
   hidePrivate: boolean;
+  guideDone: boolean;
   theme: "system" | "light" | "dark";
   /** Size of the interface in percent. */
   zoom: number;
