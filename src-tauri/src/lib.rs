@@ -202,6 +202,11 @@ async fn detect_agy(app: AppHandle) {
 }
 
 #[tauri::command]
+async fn install_agy(app: AppHandle) -> Result<()> {
+    agy::install(&app).await
+}
+
+#[tauri::command]
 fn open_download_page(app: AppHandle) -> Result<()> {
     app.opener()
         .open_url(DOWNLOAD_PAGE, None::<&str>)
@@ -263,6 +268,7 @@ pub fn run() {
             open_app,
             save_settings,
             detect_agy,
+            install_agy,
             open_download_page,
         ])
         .run(tauri::generate_context!())

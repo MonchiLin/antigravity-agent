@@ -202,6 +202,8 @@ pub struct Snapshot {
     pub app: Option<String>,
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
+    /// agy is being installed or updated.
+    pub installing: bool,
     /// For accounts whose desktop app was opened from here.
     pub app_accounts: HashMap<String, AppAccount>,
 }
