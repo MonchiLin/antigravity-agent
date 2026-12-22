@@ -8,6 +8,7 @@
 
 ```
 state.json                    账号、项目、设置和最近一次额度，不含登录信息
+state.backup.json             上一次保存的内容，state.json 损坏时用它恢复
 accounts/<账号 id>/           该账号的用户目录
   .gemini/antigravity-cli/    agy 的登录、设置和对话
   .gemini/                    桌面 App 的登录、设置和对话

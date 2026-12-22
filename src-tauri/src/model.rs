@@ -204,6 +204,17 @@ pub struct Data {
     pub settings: Settings,
 }
 
+/// What happened to damaged data.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Recovery {
+    /// The version before it was used.
+    Restored,
+    /// There was no usable version, so the lists are empty. The account folders
+    /// are still there.
+    Lost,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AgyInfo {
     pub path: String,
@@ -233,6 +244,7 @@ pub struct Snapshot {
     pub app: Option<String>,
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
+    pub recovery: Option<Recovery>,
     /// The account each project could move to, by project.
     pub suggestions: HashMap<String, String>,
     /// agy is being installed or updated.

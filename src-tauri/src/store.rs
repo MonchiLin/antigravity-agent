@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -7,15 +8,18 @@ use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::hub::AppAccount;
-use crate::model::{AgyInfo, Data, Problem, Result, Snapshot};
+use crate::model::{now, AgyInfo, Data, Problem, Recovery, Result, Snapshot};
 use crate::signin::Session;
 use crate::{desktop, launch, switch, tray};
 
 /// Marks a home created for a sign-in that has not finished yet.
 const PENDING: &str = ".pending-sign-in";
+const STATE: &str = "state.json";
+/// The version before the current one.
+const BACKUP: &str = "state.backup.json";
 
 pub struct Store {
-    root: PathBuf,
+    pub root: PathBuf,
     pub real_home: PathBuf,
     data: Mutex<Data>,
     pub agy: Mutex<Option<AgyInfo>>,
@@ -30,21 +34,14 @@ pub struct Store {
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
     /// Google's page for the problem that ended the last sign-in.
     pub sign_in_link: Mutex<Option<String>>,
+    /// Set when the saved data was damaged, until the user has seen it.
+    pub recovery: Mutex<Option<Recovery>>,
 }
 
 impl Store {
     pub fn open(root: PathBuf, real_home: PathBuf) -> std::io::Result<Self> {
         fs::create_dir_all(root.join("accounts"))?;
-        let file = root.join("state.json");
-        let data = match fs::read(&file) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-                // Keep the unreadable file so accounts can be recovered by hand.
-                let _ = fs::rename(&file, root.join("state.unreadable.json"));
-                Data::default()
-            }),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Data::default(),
-            Err(e) => return Err(e),
-        };
+        let (data, recovery) = load(&root)?;
         let store = Self {
             root,
             real_home,
@@ -58,7 +55,12 @@ impl Store {
             running: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
             sign_in_link: Mutex::default(),
+            recovery: Mutex::new(recovery),
         };
+        if recovery == Some(Recovery::Restored) {
+            // A failure shows up again with the next change.
+            let _ = store.save(&store.data());
+        }
         store.remove_abandoned_homes();
         Ok(store)
     }
@@ -105,10 +107,44 @@ impl Store {
     fn save(&self, data: &Data) -> Result<()> {
         let write = || -> std::io::Result<()> {
             let next = self.root.join("state.json.tmp");
-            fs::write(&next, serde_json::to_vec_pretty(data)?)?;
-            fs::rename(&next, self.root.join("state.json"))
+            let mut file = fs::File::create(&next)?;
+            file.write_all(&serde_json::to_vec_pretty(data)?)?;
+            // Otherwise a power cut can leave an empty file under the final name.
+            file.sync_all()?;
+            drop(file);
+            let current = self.root.join(STATE);
+            match fs::rename(&current, self.root.join(BACKUP)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+            fs::rename(&next, current)
         };
         write().map_err(|e| Problem::with("storage", e))
+    }
+}
+
+/// Reads the saved data, or the version before it when that is damaged.
+fn load(root: &Path) -> std::io::Result<(Data, Option<Recovery>)> {
+    let read = |name: &str| match fs::read(root.join(name)) {
+        Ok(bytes) => Ok(Some(serde_json::from_slice::<Data>(&bytes).ok())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    };
+    let current = read(STATE)?;
+    if let Some(Some(data)) = current {
+        return Ok((data, None));
+    }
+    if current.is_some() {
+        // Kept, so that accounts can still be recovered by hand.
+        let _ = fs::rename(
+            root.join(STATE),
+            root.join(format!("state.unreadable-{}.json", now())),
+        );
+    }
+    match read(BACKUP)? {
+        Some(Some(data)) => Ok((data, Some(Recovery::Restored))),
+        None if current.is_none() => Ok((Data::default(), None)),
+        _ => Ok((Data::default(), Some(Recovery::Lost))),
     }
 }
 
@@ -131,11 +167,13 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let data = store.data().clone();
     let agy = store.agy.lock().unwrap().clone();
     let app_accounts = store.app_accounts.lock().unwrap().clone();
+    let recovery = *store.recovery.lock().unwrap();
     let running = store.running.lock().unwrap().iter().cloned().collect();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
     Snapshot {
+        recovery,
         suggestions: switch::suggestions(&data),
         accounts: data.accounts,
         projects: data.projects,

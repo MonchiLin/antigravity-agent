@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { FolderPlus, Plus, RefreshCw, Settings as SettingsIcon } from "lucide-react";
+import { FolderPlus, Plus, RefreshCw, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Account, backend, type Problem, type State, toProblem } from "./backend";
 import { AccountCard } from "./components/AccountCard";
@@ -92,6 +92,24 @@ export function App() {
         >
           {t("skipToProjects")}
         </button>
+        {state.recovery && (
+          <div className="notice" role="alert">
+            <div>
+              <strong>{t(state.recovery === "lost" ? "dataLost" : "dataRestored")}</strong>
+              <p>{t(state.recovery === "lost" ? "dataLostHint" : "dataRestoredHint")}</p>
+            </div>
+            <button className="button" onClick={() => run(backend.openDataFolder)}>
+              {t("openFolder")}
+            </button>
+            <button
+              className="icon-button"
+              aria-label={t("close")}
+              onClick={() => run(backend.dismissRecovery)}
+            >
+              <X />
+            </button>
+          </div>
+        )}
         {!ready && (
           <div className="notice" role="status">
             <div>
