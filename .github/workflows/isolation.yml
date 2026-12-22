@@ -1,0 +1,43 @@
+name: Account isolation
+
+# Accounts are kept apart by a switch in agy that has no public documentation.
+# This finds out when a new version drops it. No account is used.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/isolation.yml, .github/scripts/check-isolation.mjs]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      # One after another, so that two systems can't both open an issue.
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: isolation
+        run: node .github/scripts/check-isolation.mjs
+      - name: Open an issue
+        if: failure() && steps.isolation.outputs.broken == 'true' && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 最新版 agy 的账号隔离检查失败
+          SUMMARY: ${{ steps.isolation.outputs.summary }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --state open --limit 500 --json title --jq '[.[] | select(.title == env.TITLE)] | length')
+          if [ "$open" -eq 0 ]; then
+            gh issue create --title "$TITLE" --label bug --body "$(printf '每天的自动检查发现，最新版 `agy` 可能不再把账号分开：\n\n%s\n\n[查看记录](%s)。确认前请不要升级 `agy`。' "$SUMMARY" "$RUN")"
+          fi
