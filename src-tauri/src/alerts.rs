@@ -8,7 +8,7 @@ use time::OffsetDateTime;
 
 use crate::lang::pick;
 use crate::model::{Account, Quota, QuotaBucket};
-use crate::tray;
+use crate::window;
 
 /// Remaining shares that are worth a notification, from the first to the last.
 pub const LEVELS: [f64; 2] = [0.25, 0.10];
@@ -217,7 +217,7 @@ pub fn notify(app: &AppHandle, title: String, body: String) {
         .title(&title)
         .text1(&body)
         .on_activated(move |_| {
-            tray::show_window(&app);
+            window::show(&app);
             Ok(())
         })
         .show();
@@ -241,7 +241,7 @@ pub fn notify(app: &AppHandle, title: String, body: String) {
         if let Ok(shown) = notification.show() {
             shown.wait_for_action(|action| {
                 if action == "default" {
-                    tray::show_window(&app);
+                    window::show(&app);
                 }
             });
         }

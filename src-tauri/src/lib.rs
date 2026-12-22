@@ -13,23 +13,20 @@ mod signin;
 mod store;
 mod switch;
 mod tray;
+mod window;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use uuid::Uuid;
 
-use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot, Theme};
+use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
 use store::{publish, snapshot, store, update, Store};
 
-const ZOOM: (u32, u32) = (75, 150);
-const WINDOW_STATE: StateFlags = StateFlags::SIZE
-    .union(StateFlags::POSITION)
-    .union(StateFlags::MAXIMIZED);
 /// Given when the system starts the app at login.
 const IN_TRAY: &str = "--in-tray";
 const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
@@ -317,39 +314,16 @@ async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
     desktop::close(&app, &account_id).await
 }
 
-/// Applies the size and the colours. The browser engine does both, so every
-/// breakpoint and every colour in the interface follows, and so does the title bar.
-fn appearance(app: &AppHandle) {
-    let (percent, theme) = {
-        let store = store(app);
-        let data = store.data();
-        (data.settings.zoom, data.settings.theme)
-    };
-    app.set_theme(match theme {
-        Theme::System => None,
-        Theme::Light => Some(tauri::Theme::Light),
-        Theme::Dark => Some(tauri::Theme::Dark),
-    });
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_zoom(f64::from(percent.clamp(ZOOM.0, ZOOM.1)) / 100.0);
-        // Seen until the page is there. The same as --ground in styles.css.
-        let _ = window.set_background_color(Some(match window.theme() {
-            Ok(tauri::Theme::Dark) => tauri::window::Color(12, 26, 29, 255),
-            _ => tauri::window::Color(238, 243, 243, 255),
-        }));
-    }
-}
-
 #[tauri::command]
 async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     switch::check(&app, &mut settings.switch_accounts);
-    settings.zoom = settings.zoom.clamp(ZOOM.0, ZOOM.1);
+    settings.zoom = settings.zoom.clamp(window::ZOOM.0, window::ZOOM.1);
     let path_changed = store(&app).data().settings.agy_path != settings.agy_path;
     update(&app, |data| {
         data.settings = settings;
         Ok(())
     })?;
-    appearance(&app);
+    window::apply_appearance(&app);
     if path_changed {
         agy::detect(&app).await;
         publish(&app);
@@ -376,6 +350,19 @@ async fn start_at_login(app: AppHandle, on: bool) -> Result<()> {
         launch.disable()
     }
     .map_err(|e| Problem::with("login_item_failed", e))
+}
+
+/// The user has seen what went wrong outside of the window.
+#[tauri::command]
+async fn explained(app: AppHandle) {
+    store(&app).unexplained.lock().unwrap().take();
+    publish(&app);
+}
+
+/// The window isn't taken down while something in it is half done.
+#[tauri::command]
+async fn dialog_open(app: AppHandle, open: bool) {
+    store(&app).dialog_open.store(open, Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -434,7 +421,7 @@ pub fn run() {
     tauri::Builder::default()
         // Must stay first so a second start only brings up the open window.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            tray::show_window(app)
+            window::show(app)
         }))
         .plugin(tauri_plugin_autostart::Builder::new().arg(IN_TRAY).build())
         .plugin(tauri_plugin_dialog::init())
@@ -444,7 +431,9 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 // Whether it is shown depends on how the app was started.
-                .with_state_flags(WINDOW_STATE)
+                .with_state_flags(window::STATE)
+                // Done when the window is made, which can happen more than once.
+                .skip_initial_state("main")
                 .build(),
         )
         .setup(|app| {
@@ -457,9 +446,8 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(3));
             });
             tray::create(&handle)?;
-            appearance(&handle);
             if !std::env::args().any(|arg| arg == IN_TRAY) {
-                tray::show_window(&handle);
+                window::show(&handle);
             }
             tauri::async_runtime::spawn(async move {
                 agy::detect(&handle).await;
@@ -476,10 +464,7 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if store(window.app_handle()).data().settings.close_to_tray {
                     api.prevent_close();
-                    // The app may later be ended together with the computer, when
-                    // there is no time left to save.
-                    let _ = window.app_handle().save_window_state(WINDOW_STATE);
-                    let _ = window.hide();
+                    window::hide(window.app_handle());
                 }
             }
         })
@@ -512,6 +497,8 @@ pub fn run() {
             copy_text,
             save_settings,
             detect_agy,
+            explained,
+            dialog_open,
             starts_at_login,
             start_at_login,
             install_agy,
@@ -520,6 +507,15 @@ pub fn run() {
             open_data_folder,
             dismiss_recovery,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start Antigravity Agent");
+        .build(tauri::generate_context!())
+        .expect("failed to start Antigravity Agent")
+        .run(|app, event| match event {
+            // Without a window the app goes on in the tray, until it is told to quit.
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } if store(app).data().settings.close_to_tray => api.prevent_exit(),
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => window::show(app),
+            _ => {}
+        });
 }

@@ -304,6 +304,8 @@ pub struct Snapshot {
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
     pub recovery: Option<Recovery>,
+    /// A problem from outside the window, such as the tray menu.
+    pub unexplained: Option<Problem>,
     /// The account each project could move to, by project.
     pub suggestions: HashMap<String, String>,
     /// agy is being installed or updated.

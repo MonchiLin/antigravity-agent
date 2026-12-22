@@ -1,11 +1,11 @@
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, Wry};
+use tauri::{AppHandle, Wry};
 
 use crate::lang::pick;
 use crate::store::store;
-use crate::{accounts, alerts, desktop, switch};
+use crate::{accounts, alerts, desktop, switch, window};
 
 const ID: &str = "main";
 const NAME: &str = "Antigravity Agent";
@@ -28,7 +28,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             } = event
             {
                 if !cfg!(target_os = "macos") {
-                    show_window(tray.app_handle());
+                    window::show(tray.app_handle());
                 }
             }
         });
@@ -318,22 +318,13 @@ fn on_menu(app: &AppHandle, id: &str) {
                     Ok(())
                 }
                 _ => {
-                    show_window(&app);
+                    window::show(&app);
                     Ok(())
                 }
             },
         };
         if let Err(problem) = result {
-            show_window(&app);
-            let _ = app.emit("problem", problem);
+            window::explain(&app, problem);
         }
     });
-}
-
-pub fn show_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
 }
