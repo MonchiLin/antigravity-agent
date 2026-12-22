@@ -119,7 +119,7 @@ export function App() {
                   <p>{t("noAccountsHint")}</p>
                 </div>
               )}
-              {accounts.map((account) => (
+              {accounts.map((account, index) => (
                 <AccountCard
                   key={account.id}
                   account={account}
@@ -128,6 +128,18 @@ export function App() {
                   appAccount={state.appAccounts[account.id]}
                   canOpenApp={state.app !== null}
                   run={run}
+                  reorder={
+                    accounts.length > 1
+                      ? {
+                          onMove: (step) => {
+                            const to = index + step;
+                            if (to >= 0 && to < accounts.length)
+                              run(() => backend.moveAccount(account.id, to));
+                          },
+                          onDrop: (id) => run(() => backend.moveAccount(id, index)),
+                        }
+                      : undefined
+                  }
                   onEdit={() => setOpen({ kind: "account", id: account.id })}
                   onSignIn={() => setOpen({ kind: "signIn", account })}
                 />

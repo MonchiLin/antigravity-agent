@@ -1,8 +1,10 @@
-import { AppWindow, Pencil, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { AppWindow, GripVertical, Pencil, RefreshCw } from "lucide-react";
+import { useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
 import { ProblemNote } from "./ui";
+
+const DRAGGED = "application/x-antigravity-account";
 
 export function AccountCard({
   account,
@@ -11,6 +13,7 @@ export function AccountCard({
   appAccount,
   canOpenApp,
   run,
+  reorder,
   onEdit,
   onSignIn,
 }: {
@@ -20,6 +23,8 @@ export function AccountCard({
   appAccount: AppAccount | undefined;
   canOpenApp: boolean;
   run: (action: () => Promise<unknown>) => Promise<void>;
+  /** Missing when there is nothing to reorder. */
+  reorder: { onMove: (step: -1 | 1) => void; onDrop: (id: string) => void } | undefined;
   onEdit: () => void;
   onSignIn: () => void;
 }) {
@@ -27,6 +32,8 @@ export function AccountCard({
   const { quota, problem } = account;
   const signedOut = problem?.code === "signed_out";
   const [opening, setOpening] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  const [target, setTarget] = useState(false);
 
   const openApp = async () => {
     setOpening(true);
@@ -35,11 +42,52 @@ export function AccountCard({
   };
 
   return (
-    <article className="account" data-color={account.color}>
+    <article
+      ref={card}
+      className="account"
+      data-color={account.color}
+      data-drop={target || undefined}
+      onDragOver={(event) => {
+        if (!reorder || !event.dataTransfer.types.includes(DRAGGED)) return;
+        event.preventDefault();
+        setTarget(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(false);
+      }}
+      onDrop={(event) => {
+        setTarget(false);
+        const id = event.dataTransfer.getData(DRAGGED);
+        if (!reorder || !id) return;
+        event.preventDefault();
+        if (id !== account.id) reorder.onDrop(id);
+      }}
+    >
       <header>
+        {reorder && (
+          <button
+            className="grip"
+            draggable
+            title={t("moveHint")}
+            aria-label={t("moveAccount", { name: account.name })}
+            onDragStart={(event) => {
+              event.dataTransfer.setData(DRAGGED, account.id);
+              event.dataTransfer.effectAllowed = "move";
+              if (card.current) event.dataTransfer.setDragImage(card.current, 12, 20);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+              event.preventDefault();
+              reorder.onMove(event.key === "ArrowUp" ? -1 : 1);
+            }}
+          >
+            <GripVertical />
+          </button>
+        )}
         <div>
           <h2>{account.name}</h2>
           {account.email && <p title={account.email}>{account.email}</p>}
+          {account.note && <p className="note">{account.note}</p>}
         </div>
         <button
           className="icon-button"

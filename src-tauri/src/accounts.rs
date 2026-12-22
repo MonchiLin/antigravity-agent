@@ -59,6 +59,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             id: id.to_owned(),
             name: name.to_owned(),
             email: Some(email.to_owned()),
+            note: String::new(),
             color,
             share_dev_config: true,
             share_ssh: false,
@@ -101,11 +102,27 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
     update(app, |data| {
         let account = find_mut(data, id)?;
         account.name = name;
+        account.note = edit.note.trim().to_owned();
         account.share_dev_config = edit.share_dev_config;
         account.share_ssh = edit.share_ssh;
         account.share_skills = edit.share_skills;
         account.share_plugins = edit.share_plugins;
         account.shared_mcp = shared_mcp;
+        Ok(())
+    })
+}
+
+/// Puts an account in another place in the list. The tray uses the same order.
+pub fn reorder(app: &AppHandle, id: &str, to: usize) -> Result<()> {
+    update(app, |data| {
+        let from = data
+            .accounts
+            .iter()
+            .position(|a| a.id == id)
+            .ok_or_else(|| Problem::new("account_missing"))?;
+        let account = data.accounts.remove(from);
+        let to = to.min(data.accounts.len());
+        data.accounts.insert(to, account);
         Ok(())
     })
 }

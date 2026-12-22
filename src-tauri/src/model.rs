@@ -44,6 +44,8 @@ pub struct Account {
     pub id: String,
     pub name: String,
     pub email: Option<String>,
+    #[serde(default)]
+    pub note: String,
     pub color: u8,
     /// Point git, cargo, npm and similar tools at the user's real configuration.
     pub share_dev_config: bool,
@@ -69,6 +71,7 @@ pub struct Account {
 #[serde(rename_all = "camelCase")]
 pub struct AccountEdit {
     pub name: String,
+    pub note: String,
     pub share_dev_config: bool,
     pub share_ssh: bool,
     pub share_skills: bool,

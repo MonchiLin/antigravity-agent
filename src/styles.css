@@ -138,6 +138,7 @@ select:disabled {
 }
 
 input:not([type="checkbox"]),
+textarea,
 select {
   min-height: 32px;
   padding: 4px 9px;
@@ -344,6 +345,31 @@ select option {
   box-shadow: inset 0 0 0 1px var(--account, var(--soft));
 }
 
+.account > header .note {
+  padding-top: 4px;
+  color: var(--text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.account[data-drop] {
+  outline: 2px solid var(--accent);
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  margin: 0 2px 0 -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--soft);
+  cursor: grab;
+}
+
 .account > header p {
   padding-left: 18px;
   font-size: 12px;
@@ -502,6 +528,10 @@ dialog ol {
 
 li > .actions {
   padding-top: 8px;
+}
+
+textarea {
+  resize: vertical;
 }
 
 .choices {

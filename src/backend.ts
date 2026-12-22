@@ -19,6 +19,7 @@ export type Account = {
   id: string;
   name: string;
   email: string | null;
+  note: string;
   color: number;
   shareDevConfig: boolean;
   shareSsh: boolean;
@@ -31,7 +32,7 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp"
+  "name" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp"
 >;
 
 /** One of the user's own MCP servers. Its values never reach the interface. */
@@ -85,6 +86,7 @@ export const backend = {
     invoke<string>("finish_sign_in", { sessionId, code }),
   cancelSignIn: () => invoke<void>("cancel_sign_in"),
   editAccount: (id: string, edit: AccountEdit) => invoke<void>("edit_account", { id, edit }),
+  moveAccount: (id: string, to: number) => invoke<void>("move_account", { id, to }),
   listMcpServers: (id: string) => invoke<McpServer[]>("list_mcp_servers", { id }),
   removeAccount: (id: string) => invoke<void>("remove_account", { id }),
   refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
