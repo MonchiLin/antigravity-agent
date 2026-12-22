@@ -84,6 +84,12 @@ export function App() {
   return (
     <I18n value={i18n}>
       <div className="app">
+        <button
+          className="button skip"
+          onClick={() => document.getElementById("projects-title")?.focus()}
+        >
+          {t("skipToProjects")}
+        </button>
         {!ready && (
           <div className="notice" role="status">
             <div>
@@ -179,7 +185,7 @@ export function App() {
 
           <section className="projects" aria-labelledby="projects-title">
             <header>
-              <h1 id="projects-title">{t("projects")}</h1>
+              <h1 id="projects-title" tabIndex={-1}>{t("projects")}</h1>
               <button className="button" onClick={addProject}>
                 <FolderPlus />
                 {t("addProject")}

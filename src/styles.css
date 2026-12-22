@@ -168,6 +168,19 @@ select option {
   }
 }
 
+/* Only appears for keyboard users, who would otherwise pass every account first. */
+.skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+}
+
+.skip:not(:focus-visible) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
 /* Layout */
 
 .app {

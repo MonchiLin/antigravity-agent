@@ -4,6 +4,7 @@ import type { Problem } from "./backend";
 const en = {
   accounts: "Accounts",
   projects: "Projects",
+  skipToProjects: "Skip to projects",
   openApp: "Open Antigravity",
   openAppFor: "Open Antigravity as {name}",
   detailsOf: "Details of {name}",
@@ -158,6 +159,7 @@ export type Key = keyof typeof en;
 const zhCN: Record<Key, string> = {
   accounts: "账号",
   projects: "项目",
+  skipToProjects: "跳到项目",
   openApp: "打开 Antigravity",
   openAppFor: "用 {name} 打开 Antigravity",
   detailsOf: "{name} 的详细信息",
@@ -310,6 +312,7 @@ const zhCN: Record<Key, string> = {
 const zhTW: Record<Key, string> = {
   accounts: "帳號",
   projects: "專案",
+  skipToProjects: "跳到專案",
   openApp: "開啟 Antigravity",
   openAppFor: "用 {name} 開啟 Antigravity",
   detailsOf: "{name} 的詳細資訊",
