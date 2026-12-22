@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from "react";
-import { type Account, type AccountEdit, backend, type Problem, toProblem } from "../backend";
+import { type FormEvent, useEffect, useState } from "react";
+import { type Account, type AccountEdit, backend, type McpServer, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
 import { Check, Dialog, ProblemNote } from "./ui";
 
@@ -19,11 +19,17 @@ export function AccountDialog({
     shareSsh: account.shareSsh,
     shareSkills: account.shareSkills,
     sharePlugins: account.sharePlugins,
+    sharedMcp: account.sharedMcp,
   });
   const change = (next: Partial<AccountEdit>) => setEdit((edit) => ({ ...edit, ...next }));
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+
+  const [servers, setServers] = useState<McpServer[]>([]);
+  useEffect(() => {
+    backend.listMcpServers(account.id).then(setServers, (error) => setProblem(toProblem(error)));
+  }, [account.id]);
 
   const attempt = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -94,6 +100,34 @@ export function AccountDialog({
           checked={edit.sharePlugins}
           onChange={(sharePlugins) => change({ sharePlugins })}
         />
+        {servers.length > 0 && (
+          <fieldset>
+            <legend>{t("shareMcp")}</legend>
+            <small>{t("shareMcpHint")}</small>
+            {servers.map(({ name, remote, mayHaveSecrets, taken }) => (
+              <Check
+                key={name}
+                label={name}
+                hint={[
+                  t(remote ? "mcpRemote" : "mcpLocal"),
+                  taken && t("mcpTaken"),
+                  mayHaveSecrets && t("mcpSecrets"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                disabled={taken}
+                checked={edit.sharedMcp.includes(name)}
+                onChange={(on) =>
+                  change({
+                    sharedMcp: on
+                      ? [...edit.sharedMcp, name]
+                      : edit.sharedMcp.filter((other) => other !== name),
+                  })
+                }
+              />
+            ))}
+          </fieldset>
+        )}
         <Check
           label={t("shareSsh")}
           hint={t("shareSshHint")}

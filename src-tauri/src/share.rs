@@ -1,16 +1,20 @@
-//! Lets an account use the skills and plugins the user already has.
+//! Lets an account use the skills, plugins and MCP servers the user already has.
 //!
 //! Antigravity reads `skills.json` and `plugins.json` from the config folder and
 //! loads the folders they list. Nothing is copied or linked, so removing an
 //! account can't touch the originals, and new skills show up by themselves.
+//!
+//! MCP servers have no such list. The chosen ones are copied into the account's
+//! own file and brought up to date before the account is opened.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 
-use crate::model::{Problem, Result};
+use crate::model::{Account, Problem, Result};
 
 #[derive(Clone, Copy)]
 pub enum Shared {
@@ -39,11 +43,7 @@ pub fn set(home: &Path, real_home: &Path, what: Shared, on: bool) -> Result<()> 
 }
 
 fn change(config: &Path, file: &Path, source: &str, on: bool) -> io::Result<()> {
-    let mut root = match fs::read(file) {
-        Ok(bytes) => serde_json::from_slice::<Map<String, Value>>(&bytes)?,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Map::new(),
-        Err(e) => return Err(e),
-    };
+    let mut root = read(file)?;
     let entries = root.entry("entries").or_insert_with(|| json!([]));
     let Some(entries) = entries.as_array_mut() else {
         return Err(io::Error::new(
@@ -63,7 +63,137 @@ fn change(config: &Path, file: &Path, source: &str, on: bool) -> io::Result<()> 
         };
     }
     fs::create_dir_all(config)?;
+    write(file, &root)
+}
+
+/// A missing or empty file is a valid, empty configuration.
+fn read(file: &Path) -> io::Result<Map<String, Value>> {
+    match fs::read(file) {
+        Ok(bytes) if bytes.trim_ascii().is_empty() => Ok(Map::new()),
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(e) => Err(e),
+    }
+}
+
+fn write(file: &Path, root: &Map<String, Value>) -> io::Result<()> {
     let next = file.with_extension("json.tmp");
-    fs::write(&next, serde_json::to_vec_pretty(&root)?)?;
+    fs::write(&next, serde_json::to_vec_pretty(root)?)?;
+    #[cfg(unix)]
+    {
+        // MCP servers can contain keys.
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&next, fs::Permissions::from_mode(0o600))?;
+    }
     fs::rename(next, file)
+}
+
+const MCP: &str = ".gemini/config/mcp_config.json";
+const SERVERS: &str = "mcpServers";
+
+/// Describes one of the user's MCP servers without any of its values.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpServer {
+    pub name: String,
+    pub remote: bool,
+    pub may_have_secrets: bool,
+    /// The account has its own server with this name, which is never replaced.
+    pub taken: bool,
+}
+
+pub fn mcp_servers(home: &Path, real_home: &Path, shared: &[String]) -> Result<Vec<McpServer>> {
+    let list = || -> io::Result<Vec<McpServer>> {
+        let own = servers(&read(&home.join(MCP))?);
+        let theirs = servers(&read(&real_home.join(MCP))?);
+        Ok(theirs
+            .into_iter()
+            .map(|(name, server)| McpServer {
+                remote: server.get("command").is_none(),
+                may_have_secrets: may_have_secrets(&server),
+                taken: own.contains_key(&name) && !shared.contains(&name),
+                name,
+            })
+            .collect())
+    };
+    list().map_err(|e| Problem::with("mcp_failed", e))
+}
+
+fn servers(root: &Map<String, Value>) -> Map<String, Value> {
+    root.get(SERVERS)
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Keys are normally in these places. Arguments and addresses can hold them too.
+fn may_have_secrets(server: &Value) -> bool {
+    let filled = |key: &str| {
+        server[key]
+            .as_object()
+            .is_some_and(|values| !values.is_empty())
+    };
+    let suspicious = |text: &str| {
+        let text = text.to_lowercase();
+        ["key", "token", "secret", "password", "auth", "?", "@"]
+            .iter()
+            .any(|hint| text.contains(hint))
+    };
+    filled("env")
+        || filled("headers")
+        || ["url", "serverUrl"]
+            .iter()
+            .any(|key| server[*key].as_str().is_some_and(suspicious))
+        || server["args"]
+            .as_array()
+            .is_some_and(|args| args.iter().filter_map(Value::as_str).any(suspicious))
+}
+
+/// Makes the account's shared servers match `wanted` and returns the ones that
+/// are shared now. The account's own servers stay as they are.
+pub fn set_mcp(
+    home: &Path,
+    real_home: &Path,
+    shared: &[String],
+    wanted: &[String],
+) -> Result<Vec<String>> {
+    let apply = || -> io::Result<Vec<String>> {
+        let theirs = servers(&read(&real_home.join(MCP))?);
+        let file = home.join(MCP);
+        let before = read(&file)?;
+        let mut own = servers(&before);
+        own.retain(|name, _| !shared.contains(name));
+        let mut now = Vec::new();
+        for name in wanted {
+            if let (Some(server), false) = (theirs.get(name), own.contains_key(name)) {
+                own.insert(name.clone(), server.clone());
+                now.push(name.clone());
+            }
+        }
+        let mut root = before.clone();
+        root.insert(SERVERS.into(), Value::Object(own));
+        if root != before && !(before.is_empty() && now.is_empty()) {
+            fs::create_dir_all(home.join(".gemini/config"))?;
+            write(&file, &root)?;
+        }
+        Ok(now)
+    };
+    apply().map_err(|e| Problem::with("mcp_failed", e))
+}
+
+/// Picks up changes the user made to a shared server, such as a new key. A
+/// server removed inside the account stays removed.
+pub fn refresh_mcp(home: &Path, real_home: &Path, account: &Account) -> Result<()> {
+    if account.shared_mcp.is_empty() {
+        return Ok(());
+    }
+    let own = read(&home.join(MCP)).map_err(|e| Problem::with("mcp_failed", e))?;
+    let own = servers(&own);
+    let kept: Vec<String> = account
+        .shared_mcp
+        .iter()
+        .filter(|name| own.contains_key(*name))
+        .cloned()
+        .collect();
+    set_mcp(home, real_home, &kept, &kept).map(drop)
 }

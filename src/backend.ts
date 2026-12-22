@@ -24,14 +24,23 @@ export type Account = {
   shareSsh: boolean;
   shareSkills: boolean;
   sharePlugins: boolean;
+  sharedMcp: string[];
   quota: Quota | null;
   problem: Problem | null;
 };
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins"
+  "name" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp"
 >;
+
+/** One of the user's own MCP servers. Its values never reach the interface. */
+export type McpServer = {
+  name: string;
+  remote: boolean;
+  mayHaveSecrets: boolean;
+  taken: boolean;
+};
 
 export type Project = {
   id: string;
@@ -76,6 +85,7 @@ export const backend = {
     invoke<string>("finish_sign_in", { sessionId, code }),
   cancelSignIn: () => invoke<void>("cancel_sign_in"),
   editAccount: (id: string, edit: AccountEdit) => invoke<void>("edit_account", { id, edit }),
+  listMcpServers: (id: string) => invoke<McpServer[]>("list_mcp_servers", { id }),
   removeAccount: (id: string) => invoke<void>("remove_account", { id }),
   refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
   refreshAll: () => invoke<void>("refresh_all"),

@@ -541,6 +541,22 @@ li > .actions {
   font-weight: 500;
 }
 
+fieldset {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+fieldset > .check {
+  padding-left: 2px;
+}
+
 .check {
   display: flex;
   align-items: flex-start;
