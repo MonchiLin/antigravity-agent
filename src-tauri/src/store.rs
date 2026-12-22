@@ -34,6 +34,8 @@ pub struct Store {
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
     /// Google's page for the problem that ended the last sign-in.
     pub sign_in_link: Mutex<Option<String>>,
+    /// Kept open, because on Linux it hands out the copied text itself.
+    pub clipboard: Mutex<Option<arboard::Clipboard>>,
     /// Set when the saved data was damaged, until the user has seen it.
     pub recovery: Mutex<Option<Recovery>>,
 }
@@ -55,6 +57,7 @@ impl Store {
             running: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
             sign_in_link: Mutex::default(),
+            clipboard: Mutex::default(),
             recovery: Mutex::new(recovery),
         };
         if recovery == Some(Recovery::Restored) {

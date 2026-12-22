@@ -168,7 +168,13 @@ export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose:
   );
 }
 
-export type MenuItem = { label: string; icon: ReactNode; danger?: boolean; onSelect: () => void };
+export type MenuItem = {
+  label: string;
+  icon: ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+};
 
 /** A button with a list of actions. The list also opens by right-clicking `area`. */
 export function Menu({
@@ -177,7 +183,7 @@ export function Menu({
   area,
 }: {
   label: string;
-  items: MenuItem[];
+  items: (MenuItem | false | null | "")[];
   area: RefObject<HTMLElement | null>;
 }) {
   const button = useRef<HTMLButtonElement>(null);
@@ -212,8 +218,8 @@ export function Menu({
   }, [at]);
 
   const step = (by: number) => {
-    const all = [...(list.current?.querySelectorAll("button") ?? [])];
-    const now = all.indexOf(document.activeElement as HTMLButtonElement);
+    const all = [...(list.current?.querySelectorAll("button:enabled") ?? [])] as HTMLElement[];
+    const now = all.indexOf(document.activeElement as HTMLElement);
     all[(now + by + all.length) % all.length]?.focus();
   };
 
@@ -249,12 +255,13 @@ export function Menu({
             event.preventDefault();
           }}
         >
-          {items.map(({ label, icon, danger, onSelect }) => (
+          {items.filter((item) => !!item).map(({ label, icon, danger, disabled, onSelect }) => (
             <button
               key={label}
               role="menuitem"
               tabIndex={-1}
               className={danger ? "danger" : undefined}
+              disabled={disabled}
               onClick={() => {
                 close(true);
                 onSelect();
