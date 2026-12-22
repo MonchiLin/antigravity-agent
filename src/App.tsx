@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { Eye, EyeOff, FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Account, backend, type Problem, type Settings, type State, toProblem } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
 import { AccountDialog } from "./components/AccountDialog";
@@ -12,6 +12,7 @@ import { SignInDialog } from "./components/SignInDialog";
 import { type Notice, NoticeBar, OrderMenu, ProblemNote } from "./components/ui";
 import { describe, I18n, resolveLanguage, translator } from "./i18n";
 import { Privacy } from "./privacy";
+import { shortcut, useShortcuts } from "./shortcuts";
 
 type Open =
   | { kind: "signIn"; account: Account | null }
@@ -54,6 +55,7 @@ export function App() {
   const [expanded, setExpanded] = useState(savedExpanded);
   const [search, setSearch] = useState("");
   const [dropping, setDropping] = useState(false);
+  const searchField = useRef<HTMLInputElement>(null);
 
   useEffect(() => localStorage.setItem(EXPANDED, JSON.stringify(expanded)), [expanded]);
 
@@ -113,6 +115,10 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
 
+  // Set further down, once there is something to act on.
+  const actions = useRef<Record<string, (() => void) | undefined>>({});
+  useShortcuts(actions);
+
   if (!state) return problem && <ProblemNote problem={problem} />;
 
   const { projects, agy } = state;
@@ -162,6 +168,22 @@ export function App() {
       const path = await pickPath({ directory: true });
       if (path) await backend.addProject(path);
     });
+
+  actions.current = {
+    "Mod+F": () => searchField.current?.focus(),
+    "Mod+O": addProject,
+    "Mod+N": ready ? () => setOpen({ kind: "signIn", account: null }) : undefined,
+    "Mod+R":
+      ready && accounts.length > 0 && state.refreshing.length === 0
+        ? () => run(backend.refreshAll)
+        : undefined,
+    "Mod+,": () => setOpen({ kind: "settings" }),
+  };
+  for (let n = 1; n <= 9; n++) {
+    const project = shownProjects[n - 1];
+    actions.current[`Mod+${n}`] =
+      ready && project?.accountId ? () => run(() => backend.openProject(project.id)) : undefined;
+  }
 
   return (
     <I18n value={i18n}>
@@ -236,7 +258,7 @@ export function App() {
               {accounts.length > 0 && (
                 <button
                   className="icon-button"
-                  title={t("refreshAll")}
+                  title={`${t("refreshAll")} (${shortcut("Mod+R")})`}
                   aria-label={t("refreshAll")}
                   disabled={!ready || state.refreshing.length > 0}
                   onClick={() => run(backend.refreshAll)}
@@ -259,7 +281,7 @@ export function App() {
               )}
               <button
                 className="icon-button"
-                title={t("settings")}
+                title={`${t("settings")} (${shortcut("Mod+,")})`}
                 aria-label={t("settings")}
                 onClick={() => setOpen({ kind: "settings" })}
               >
@@ -318,6 +340,7 @@ export function App() {
             <footer>
               <button
                 className={accounts.length === 0 ? "button primary" : "button"}
+                title={shortcut("Mod+N")}
                 disabled={!ready}
                 onClick={() => setOpen({ kind: "signIn", account: null })}
               >
@@ -345,6 +368,8 @@ export function App() {
                 <div className="search">
                   <Search />
                   <input
+                    ref={searchField}
+                    title={`${t("search")} (${shortcut("Mod+F")})`}
                     type="search"
                     aria-label={t("search")}
                     placeholder={t("search")}
@@ -366,7 +391,7 @@ export function App() {
                   )}
                 </div>
               )}
-              <button className="button" onClick={addProject}>
+              <button className="button" title={shortcut("Mod+O")} onClick={addProject}>
                 <FolderPlus />
                 {t("addProject")}
               </button>

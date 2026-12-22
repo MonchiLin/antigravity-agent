@@ -632,6 +632,32 @@ progress::-webkit-progress-value {
 
 /* Projects */
 
+.shortcuts {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0 2px;
+}
+
+.shortcuts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shortcuts dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--raised);
+  font: inherit;
+  font-size: 12px;
+}
+
 .project {
   display: flex;
   align-items: center;
