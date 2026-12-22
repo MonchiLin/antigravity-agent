@@ -1,6 +1,9 @@
+use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+
+use crate::hub::AppAccount;
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -150,6 +153,7 @@ pub struct Terminal {
 
 /// Everything the interface renders, sent as a whole after each change.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub accounts: Vec<Account>,
     pub projects: Vec<Project>,
@@ -159,4 +163,6 @@ pub struct Snapshot {
     pub app: Option<String>,
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
+    /// For accounts whose desktop app was opened from here.
+    pub app_accounts: HashMap<String, AppAccount>,
 }
