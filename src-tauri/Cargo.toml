@@ -1,6 +1,6 @@
 [package]
 name = "antigravity-agent"
-version = "2.0.0"
+version = "2.0.0-beta.1"
 description = "Run Antigravity with a separate sign-in for each account"
 authors = ["MonchiLin"]
 license = "MIT"

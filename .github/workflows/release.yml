@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Run by hand to try the build. It keeps the installers as artifacts and
+  # doesn't create a release.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -39,6 +42,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          cargo="v$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"
+          if [ "$GITHUB_REF_NAME" != "$version" ] || [ "$GITHUB_REF_NAME" != "$cargo" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, package.json $version and Cargo.toml $cargo must match."
+            exit 1
+          fi
       - run: npm ci
       # The release stays a draft, so nobody is offered an update until it is
       # published by hand.
@@ -48,7 +61,24 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: Antigravity Agent ${{ github.ref_name }}
           releaseDraft: true
+          # Versions such as 2.0.0-beta.1. GitHub never treats a pre-release as
+          # the latest release, so the app doesn't offer it as an update.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}
+      - name: Keep the installers of a trial build
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}${{ contains(matrix.args, 'x86_64') && '-intel' || '' }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            src-tauri/target/**/bundle/**/*.exe
+            src-tauri/target/**/bundle/**/*.dmg
+            src-tauri/target/**/bundle/**/*.deb
+            src-tauri/target/**/bundle/**/*.AppImage
+            src-tauri/target/**/bundle/**/*.app.tar.gz
+            src-tauri/target/**/bundle/**/*.sig
