@@ -10,7 +10,7 @@ use tauri::AppHandle;
 
 use crate::model::{Problem, Result};
 use crate::store::store;
-use crate::{accounts, agy, hub};
+use crate::{accounts, agy, hub, share};
 
 /// The app's own window data, kept inside the account's home.
 const USER_DATA: &str = "antigravity-app";
@@ -70,6 +70,7 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
         Ok(false) => return Err(Problem::new("app_outdated")),
         Err(e) => return Err(Problem::with("app_failed", e)),
     }
+    share::refresh_mcp(&home, &store(app).real_home, &account)?;
     share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
     start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
     hub::check(app, &account.id, home);

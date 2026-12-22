@@ -62,6 +62,17 @@ async fn edit_account(app: AppHandle, id: String, edit: AccountEdit) -> Result<(
 }
 
 #[tauri::command]
+async fn list_mcp_servers(app: AppHandle, id: String) -> Result<Vec<share::McpServer>> {
+    let account = accounts::find(&app, &id)?;
+    let store = store(&app);
+    share::mcp_servers(
+        &store.account_home(&id),
+        &store.real_home,
+        &account.shared_mcp,
+    )
+}
+
+#[tauri::command]
 async fn remove_account(app: AppHandle, id: String) -> Result<()> {
     accounts::remove(&app, &id).await
 }
@@ -207,6 +218,7 @@ pub fn run() {
             finish_sign_in,
             cancel_sign_in,
             edit_account,
+            list_mcp_servers,
             remove_account,
             refresh_account,
             refresh_all,

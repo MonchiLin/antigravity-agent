@@ -54,6 +54,9 @@ pub struct Account {
     pub share_skills: bool,
     #[serde(default)]
     pub share_plugins: bool,
+    /// Names of the user's MCP servers that were copied into the account.
+    #[serde(default)]
+    pub shared_mcp: Vec<String>,
     pub created_at: u64,
     #[serde(default)]
     pub quota: Option<Quota>,
@@ -70,6 +73,7 @@ pub struct AccountEdit {
     pub share_ssh: bool,
     pub share_skills: bool,
     pub share_plugins: bool,
+    pub shared_mcp: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

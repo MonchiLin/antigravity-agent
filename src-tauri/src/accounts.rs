@@ -64,6 +64,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             share_ssh: false,
             share_skills: false,
             share_plugins: false,
+            shared_mcp: Vec::new(),
             created_at: now(),
             quota: None,
             problem: None,
@@ -92,6 +93,11 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
     if current.share_plugins != edit.share_plugins {
         share::set(&home, &real_home, Shared::Plugins, edit.share_plugins)?;
     }
+    let shared_mcp = if current.shared_mcp == edit.shared_mcp {
+        edit.shared_mcp
+    } else {
+        share::set_mcp(&home, &real_home, &current.shared_mcp, &edit.shared_mcp)?
+    };
     update(app, |data| {
         let account = find_mut(data, id)?;
         account.name = name;
@@ -99,6 +105,7 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
         account.share_ssh = edit.share_ssh;
         account.share_skills = edit.share_skills;
         account.share_plugins = edit.share_plugins;
+        account.shared_mcp = shared_mcp;
         Ok(())
     })
 }

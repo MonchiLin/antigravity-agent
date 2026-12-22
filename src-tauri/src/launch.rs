@@ -8,7 +8,7 @@ use tauri::AppHandle;
 
 use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
-use crate::{accounts, agy};
+use crate::{accounts, agy, share};
 
 pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
     let (project, terminal) = {
@@ -37,6 +37,7 @@ pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
         let env = agy::environment(&home, &store.real_home, account.share_dev_config);
         (home, env)
     };
+    share::refresh_mcp(&home, &store(app).real_home, &account)?;
     let terminals = terminals();
     let terminal = terminal
         .filter(|id| terminals.iter().any(|t| t.id == id))
