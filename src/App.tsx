@@ -363,6 +363,7 @@ export function App() {
                       project={project}
                       accounts={accounts}
                       ready={ready}
+                      canOpenApp={state.app !== null}
                       suggestion={accounts.find((a) => a.id === state.suggestions[project.id])}
                       reorder={
                         projects.length > 1 && !wanted && projectOrder === "manual"
@@ -386,6 +387,7 @@ export function App() {
                         })
                       }
                       onCopy={copy}
+                      onNotice={(text) => setNotice({ text })}
                     />
                   ))}
                 </ul>

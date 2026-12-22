@@ -1,4 +1,4 @@
-import { Copy, FolderOpen, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
+import { AppWindow, Copy, FolderOpen, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
@@ -8,15 +8,18 @@ export function ProjectRow({
   project,
   accounts,
   ready,
+  canOpenApp,
   suggestion,
   reorder,
   run,
   onRemoved,
   onCopy,
+  onNotice,
 }: {
   project: Project;
   accounts: Account[];
   ready: boolean;
+  canOpenApp: boolean;
   /** Has quota left while this project's account doesn't. */
   suggestion: Account | undefined;
   /** Missing when the list isn't in the user's own order. */
@@ -24,6 +27,7 @@ export function ProjectRow({
   run: (action: () => Promise<unknown>) => Promise<void>;
   onRemoved: (removed: RemovedProject) => void;
   onCopy: (text: string, done: string) => void;
+  onNotice: (text: string) => void;
 }) {
   const { t } = useI18n();
   const [opening, setOpening] = useState(false);
@@ -35,6 +39,18 @@ export function ProjectRow({
   const open = async () => {
     setOpening(true);
     await run(() => backend.openProject(project.id));
+    setOpening(false);
+  };
+
+  // The app has no supported way to be told which folder to open.
+  const openApp = async () => {
+    if (!account) return;
+    setOpening(true);
+    await run(async () => {
+      await backend.openApp(account.id);
+      await backend.copyText(project.path);
+      onNotice(t("appOpenedFor"));
+    });
     setOpening(false);
   };
 
@@ -91,6 +107,18 @@ export function ProjectRow({
         label={t("projectActions", { name: project.name })}
         area={row}
         items={[
+          {
+            label: t("openInTerminal"),
+            icon: <SquareTerminal />,
+            disabled: !ready || !account || opening,
+            onSelect: open,
+          },
+          canOpenApp && {
+            label: t("openAccountApp"),
+            icon: <AppWindow />,
+            disabled: !account || opening,
+            onSelect: openApp,
+          },
           { label: t("rename"), icon: <Pencil />, onSelect: () => setRenaming(true) },
           {
             label: t(project.pinned ? "unpin" : "pin"),
