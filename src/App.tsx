@@ -321,6 +321,7 @@ export function App() {
                   key={account.id}
                   account={account}
                   refreshing={state.refreshing.includes(account.id)}
+                  refreshMinutes={state.settings.refreshMinutes}
                   now={now}
                   appAccount={state.appAccounts[account.id]}
                   canOpenApp={state.app !== null}

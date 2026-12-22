@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::alerts::Alert;
+use crate::alerts::{is_past, Alert};
 use crate::hub::AppAccount;
 use crate::switch::Mode;
 
@@ -133,11 +133,21 @@ impl Quota {
         shown
     }
 
+    /// Whether some limit has started over since this was checked.
+    pub fn has_reset(&self) -> bool {
+        self.groups
+            .iter()
+            .flat_map(|g| &g.buckets)
+            .any(|b| is_past(b.resets_at.as_deref()))
+    }
+
     /// The tightest limit decides whether the account can still be used.
     pub fn lowest(&self) -> Option<f64> {
         self.groups
             .iter()
             .flat_map(|g| &g.buckets)
+            // After its reset the old number says nothing any more.
+            .filter(|b| !is_past(b.resets_at.as_deref()))
             .map(|b| b.remaining)
             .min_by(f64::total_cmp)
     }
