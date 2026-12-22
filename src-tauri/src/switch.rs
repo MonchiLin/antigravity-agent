@@ -54,7 +54,14 @@ fn target<'a>(data: &'a Data, project: &Project) -> Option<&'a Account> {
         .iter()
         .filter(takes_part)
         .find(|a| Some(&a.id) == project.account_id.as_ref())?;
-    let empty: Vec<&str> = left(current.quota.as_ref()?)
+    let shown = |account: &Account| {
+        account
+            .quota
+            .as_ref()
+            .map(|quota| quota.without(&data.settings.hidden_models))
+    };
+    let quota = shown(current)?;
+    let empty: Vec<&str> = left(&quota)
         .filter(|(_, left)| *left < EMPTY)
         .map(|(name, _)| name)
         .collect();
@@ -67,10 +74,14 @@ fn target<'a>(data: &'a Data, project: &Project) -> Option<&'a Account> {
         .filter(|a| a.id != current.id && a.problem.is_none())
         // What counts is what the current account no longer has.
         .filter_map(|a| {
-            let quota = a.quota.as_ref()?;
+            let quota = shown(a)?;
             let least = empty
                 .iter()
-                .map(|name| left(quota).find(|(n, _)| n == name).map_or(0.0, |(_, l)| l))
+                .map(|name| {
+                    left(&quota)
+                        .find(|(n, _)| n == name)
+                        .map_or(0.0, |(_, l)| l)
+                })
                 .min_by(f64::total_cmp)?;
             (least >= ENOUGH).then_some((a, least))
         })

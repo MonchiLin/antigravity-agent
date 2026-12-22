@@ -70,6 +70,8 @@ export type Settings = {
   refreshMinutes: number;
   quotaAlerts: boolean;
   hidePrivate: boolean;
+  /** Names of the groups of models whose quota isn't shown. */
+  hiddenModels: string[];
   accountOrder: "manual" | "quota" | "recent";
   projectOrder: "manual" | "recent" | "name";
   /** What to do when a project's account is used up. */

@@ -121,6 +121,18 @@ pub struct Quota {
 }
 
 impl Quota {
+    /// Only the groups of models the user cares about. Others keep being saved,
+    /// so changing the choice shows them at once.
+    /// An account that has no other models keeps what it has.
+    pub fn without(&self, hidden: &[String]) -> Self {
+        let mut shown = self.clone();
+        shown.groups.retain(|group| !hidden.contains(&group.name));
+        if shown.groups.is_empty() {
+            return self.clone();
+        }
+        shown
+    }
+
     /// The tightest limit decides whether the account can still be used.
     pub fn lowest(&self) -> Option<f64> {
         self.groups
@@ -200,6 +212,8 @@ pub struct Settings {
     pub switch_mode: Mode,
     /// The accounts that may take over from each other.
     pub switch_accounts: Vec<String>,
+    /// Names of the groups of models whose quota isn't shown or acted on.
+    pub hidden_models: Vec<String>,
     /// Leave out addresses and user names, for screenshots.
     pub hide_private: bool,
     /// Notify when quota runs low and when it is back.
@@ -218,6 +232,7 @@ impl Default for Settings {
             refresh_minutes: 15,
             quota_alerts: true,
             hide_private: false,
+            hidden_models: Vec::new(),
             account_order: AccountOrder::Manual,
             project_order: ProjectOrder::Manual,
             switch_mode: Mode::Off,
