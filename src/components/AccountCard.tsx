@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
-import { ago, duration, useI18n } from "../i18n";
+import { ago, duration, moment, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { Grip, HelpLink, Menu, ProblemNote } from "./ui";
 
@@ -241,7 +241,10 @@ function Meter({ bucket, group, now }: { bucket: Bucket; group?: string; now: nu
       <progress max={100} value={percent} aria-label={group ? `${group} · ${window}` : window} />
       {/* A closed card only makes room for this when the account is about to run out. */}
       {!Number.isNaN(until) && percent < (group ? 10 : 100) && (
-        <small>{until > 0 ? t("resetsIn", { time: duration(language, until) }) : t("resetDue")}</small>
+        <small>{until > 0 ? t("resetsIn", {
+                time: duration(language, until),
+                at: moment(language, now + until, now),
+              }) : t("resetDue")}</small>
       )}
     </div>
   );

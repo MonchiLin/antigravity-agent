@@ -95,7 +95,7 @@ const en = {
   fiveHour: "5-hour",
   weekly: "Weekly",
   left: "{percent}% left",
-  resetsIn: "resets in {time}",
+  resetsIn: "resets in {time} ({at})",
   resetDue: "reset is due",
   freePlan: "Free",
   quotaUnknown: "Quota not checked yet",
@@ -347,7 +347,7 @@ const zhCN: Record<Key, string> = {
   fiveHour: "5 小时",
   weekly: "每周",
   left: "剩余 {percent}%",
-  resetsIn: "{time}后重置",
+  resetsIn: "{time}后重置（{at}）",
   resetDue: "即将重置",
   freePlan: "免费版",
   quotaUnknown: "还没有查询额度",
@@ -597,7 +597,7 @@ const zhTW: Record<Key, string> = {
   fiveHour: "5 小時",
   weekly: "每週",
   left: "剩餘 {percent}%",
-  resetsIn: "{time}後重設",
+  resetsIn: "{time}後重設（{at}）",
   resetDue: "即將重設",
   freePlan: "免費版",
   quotaUnknown: "尚未查詢額度",
@@ -804,6 +804,23 @@ export function duration(language: Language, milliseconds: number): string {
       new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short" }).format(value),
     )
     .join(" ");
+}
+
+/** A time soon to come, such as "tomorrow 09:30" or "Tue 09:30". */
+export function moment(language: Language, time: number, now: number): string {
+  const day = (value: number) => new Date(value).setHours(0, 0, 0, 0);
+  // Rounded, because days are an hour longer or shorter when the clocks change.
+  const days = Math.round((day(time) - day(now)) / 86_400_000);
+  const clock = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(time);
+  if (days === 0) return clock;
+  const date =
+    days === 1
+      ? new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(1, "day")
+      : new Intl.DateTimeFormat(
+          language,
+          days < 7 ? { weekday: "short" } : { month: "short", day: "numeric" },
+        ).format(time);
+  return `${date} ${clock}`;
 }
 
 export function ago(language: Language, seconds: number, now: number): string {
