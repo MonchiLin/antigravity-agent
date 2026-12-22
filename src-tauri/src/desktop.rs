@@ -6,10 +6,11 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
 
+use crate::hub::AppAccount;
 use crate::model::{Problem, Result};
 use crate::store::{publish, store};
 use crate::{accounts, agy, hub, share};
@@ -25,6 +26,8 @@ const SIGN_INS: [(&str, &str); 2] = [
     ),
     ("antigravity-oauth-token", "jetski-standalone-oauth-token"),
 ];
+/// An app that fails within this time most likely never opened properly.
+const STARTING: Duration = Duration::from_secs(60);
 const UNIFIED_SESSION: &str = "jetski-standalone-oauth-token-unified-session";
 
 pub fn find(custom: Option<&str>, real_home: &Path) -> Option<PathBuf> {
@@ -98,12 +101,24 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
         let _ = clear_old_caches(&binary, &app_data);
     }
     share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
-    start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
+    let mut child = start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
     hub::check(app, &account.id, home);
+    let (app, started) = (app.clone(), Instant::now());
+    // Also collects the exit status, so no zombie process is left behind.
+    std::thread::spawn(move || {
+        let failed = child.wait().is_ok_and(|status| !status.success());
+        if failed && started.elapsed() < STARTING {
+            hub::stopped(&app, &account.id);
+        }
+    });
     Ok(())
 }
 
-fn start(binary: &Path, home: &Path, env: &[(&'static str, OsString)]) -> io::Result<()> {
+fn start(
+    binary: &Path,
+    home: &Path,
+    env: &[(&'static str, OsString)],
+) -> io::Result<std::process::Child> {
     let user_data = home.join(USER_DATA);
     fs::create_dir_all(&user_data)?;
     // Without this folder the app takes the account for an upgrade from 1.x and
@@ -125,10 +140,17 @@ fn start(binary: &Path, home: &Path, env: &[(&'static str, OsString)]) -> io::Re
     for key in agy::UNSET {
         command.env_remove(key);
     }
-    let mut child = command.spawn()?;
-    // Collect the exit status so no zombie process is left behind.
-    std::thread::spawn(move || child.wait());
-    Ok(())
+    command.spawn()
+}
+
+/// Where the account's app writes what it does.
+pub fn logs(home: &Path) -> Option<PathBuf> {
+    let dir = if cfg!(target_os = "macos") {
+        home.join("Library/Logs/Antigravity")
+    } else {
+        home.join(USER_DATA).join("logs")
+    };
+    dir.join("main.log").is_file().then_some(dir)
 }
 
 /// Folders the app fills again by itself. They hold no sign-in, setting or
@@ -296,7 +318,9 @@ pub fn look_for_windows(app: &AppHandle) {
     {
         let mut known = store.app_accounts.lock().unwrap();
         for id in before.difference(&now) {
-            known.remove(id);
+            if known.get(id) != Some(&AppAccount::Stopped) {
+                known.remove(id);
+            }
         }
         unchecked.extend(now.iter().filter(|id| !known.contains_key(*id)).cloned());
     }

@@ -182,6 +182,16 @@ async fn open_app(app: AppHandle, account_id: String) -> Result<()> {
 }
 
 #[tauri::command]
+async fn open_app_logs(app: AppHandle, account_id: String) -> Result<()> {
+    accounts::find(&app, &account_id)?;
+    let logs = desktop::logs(&store(&app).account_home(&account_id))
+        .ok_or_else(|| Problem::new("no_logs"))?;
+    app.opener()
+        .open_path(logs.to_string_lossy(), None::<&str>)
+        .map_err(|e| Problem::with("folder_failed", e))
+}
+
+#[tauri::command]
 async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
     desktop::close(&app, &account_id).await
 }
@@ -277,6 +287,7 @@ pub fn run() {
             open_project,
             open_app,
             close_app,
+            open_app_logs,
             save_settings,
             detect_agy,
             install_agy,
