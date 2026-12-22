@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { backend, type Problem, type Settings, type State, toProblem } from "../backend";
 import { languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
+import { shortcut } from "../shortcuts";
 import { Check, Dialog, ProblemNote } from "./ui";
 
 export function SettingsDialog({ state, onClose }: { state: State; onClose: () => void }) {
@@ -195,6 +196,30 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         </button>
       </div>
       <Updates />
+      <details>
+        <summary>{t("shortcuts")}</summary>
+        <dl className="shortcuts">
+          {(
+            [
+              ["Mod+F", "findSomething"],
+              ["Mod+O", "addProject"],
+              ["Mod+N", "addAccount"],
+              ["Mod+R", "refreshAll"],
+              ["Mod+1", "openFirstProjects"],
+              ["Mod+Z", "undoRemove"],
+              ["Mod+,", "settings"],
+            ] as const
+          ).map(([keys, label]) => (
+            <div key={keys}>
+              <dt>{t(label)}</dt>
+              <dd>
+                <kbd>{shortcut(keys)}</kbd>
+                {keys === "Mod+1" && <> – <kbd>9</kbd></>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </Dialog>
   );
 }
