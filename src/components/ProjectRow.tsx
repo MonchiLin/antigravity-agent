@@ -2,9 +2,7 @@ import { Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
-import { Dialog, Grip, Menu, useDrop } from "./ui";
-
-const DRAGGED = "application/x-antigravity-project";
+import { Dialog, Grip, Menu } from "./ui";
 
 export function ProjectRow({
   project,
@@ -21,7 +19,7 @@ export function ProjectRow({
   /** Has quota left while this project's account doesn't. */
   suggestion: Account | undefined;
   /** Missing when the list isn't in the user's own order. */
-  reorder: { onMove: (step: -1 | 1) => void; onDrop: (id: string) => void } | undefined;
+  reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   run: (action: () => Promise<unknown>) => Promise<void>;
   onRemoved: (removed: RemovedProject) => void;
 }) {
@@ -30,7 +28,6 @@ export function ProjectRow({
   const [switching, setSwitching] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const row = useRef<HTMLLIElement>(null);
-  const drop = useDrop(DRAGGED, project.id, reorder?.onDrop);
   const account = accounts.find((a) => a.id === project.accountId);
 
   const open = async () => {
@@ -46,15 +43,9 @@ export function ProjectRow({
   };
 
   return (
-    <li ref={row} className="project" {...drop}>
+    <li ref={row} className="project" data-item="project" data-id={project.id}>
       {reorder && (
-        <Grip
-          type={DRAGGED}
-          id={project.id}
-          name={project.name}
-          preview={row}
-          onMove={reorder.onMove}
-        />
+        <Grip name={project.name} {...reorder} />
       )}
       <div className="project-name">
         <h2>

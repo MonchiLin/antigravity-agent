@@ -115,6 +115,8 @@ export const backend = {
   refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
   refreshAll: () => invoke<void>("refresh_all"),
   addProject: (path: string) => invoke<string>("add_project", { path }),
+  /** Adds the folders among the paths and tells how many there were. */
+  addProjects: (paths: string[]) => invoke<number>("add_projects", { paths }),
   assignProject: (id: string, accountId: string) =>
     invoke<void>("assign_project", { id, accountId }),
   /** An empty name goes back to the folder's. */

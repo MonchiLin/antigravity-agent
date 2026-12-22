@@ -519,7 +519,35 @@ select option {
   outline: 2px solid var(--accent);
 }
 
+[data-item][data-dragged] {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.dropping {
+  position: fixed;
+  inset: 10px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: none;
+}
+
+.dropping p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
 .grip {
+  touch-action: none;
   display: grid;
   place-items: center;
   width: 26px;

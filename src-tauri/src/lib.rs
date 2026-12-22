@@ -134,6 +134,21 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
     })
 }
 
+/// Adds what was dropped on the window. Files are left out.
+#[tauri::command]
+async fn add_projects(app: AppHandle, paths: Vec<String>) -> Result<usize> {
+    let folders: Vec<String> = paths
+        .into_iter()
+        .filter(|path| Path::new(path).is_dir())
+        .collect();
+    let count = folders.len();
+    // Each one goes to the top, so the first ends up first.
+    for path in folders.into_iter().rev() {
+        add_project(app.clone(), path).await?;
+    }
+    Ok(count)
+}
+
 fn folder_name(path: &str) -> String {
     Path::new(path)
         .file_name()
@@ -379,6 +394,7 @@ pub fn run() {
             refresh_account,
             refresh_all,
             add_project,
+            add_projects,
             assign_project,
             edit_project,
             move_project,
