@@ -3,7 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { Eye, EyeOff, FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Account, backend, type Problem, type Settings, type State, toProblem } from "./backend";
+import { type Account, backend, type Problem, type Settings, type State, toProblem, ZOOMS } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
 import { AccountDialog } from "./components/AccountDialog";
 import { ProjectRow } from "./components/ProjectRow";
@@ -169,6 +169,11 @@ export function App() {
       if (path) await backend.addProject(path);
     });
 
+  const zoomBy = (step: -1 | 0 | 1) => {
+    const { zoom } = state.settings;
+    const next = step === 0 ? 100 : step > 0 ? ZOOMS.find((z) => z > zoom) : ZOOMS.findLast((z) => z < zoom);
+    if (next) run(() => backend.saveSettings({ ...state.settings, zoom: next }));
+  };
   actions.current = {
     "Mod+F": () => searchField.current?.focus(),
     "Mod+O": addProject,
@@ -178,6 +183,11 @@ export function App() {
         ? () => run(backend.refreshAll)
         : undefined,
     "Mod+,": () => setOpen({ kind: "settings" }),
+    // The plus sign shares its key with "=" on many keyboards.
+    "Mod+=": () => zoomBy(1),
+    "Mod++": () => zoomBy(1),
+    "Mod+-": () => zoomBy(-1),
+    "Mod+0": () => zoomBy(0),
   };
   for (let n = 1; n <= 9; n++) {
     const project = shownProjects[n - 1];
@@ -351,7 +361,7 @@ export function App() {
           </section>
 
           <section className="projects" aria-labelledby="projects-title">
-            <header>
+            <header className="projects-header">
               <h1 id="projects-title" tabIndex={-1}>{t("projects")}</h1>
               {projects.length > 1 && (
                 <OrderMenu

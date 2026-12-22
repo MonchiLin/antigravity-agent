@@ -212,6 +212,8 @@ pub struct Settings {
     pub switch_mode: Mode,
     /// The accounts that may take over from each other.
     pub switch_accounts: Vec<String>,
+    /// Size of the interface in percent.
+    pub zoom: u32,
     /// Names of the groups of models whose quota isn't shown or acted on.
     pub hidden_models: Vec<String>,
     /// Leave out addresses and user names, for screenshots.
@@ -232,6 +234,7 @@ impl Default for Settings {
             refresh_minutes: 15,
             quota_alerts: true,
             hide_private: false,
+            zoom: 100,
             hidden_models: Vec::new(),
             account_order: AccountOrder::Manual,
             project_order: ProjectOrder::Manual,

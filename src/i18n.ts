@@ -157,6 +157,10 @@ const en = {
 
   language: "Language",
   systemLanguage: "System",
+  zoom: "Interface size",
+  zoomIn: "Larger interface",
+  zoomOut: "Smaller interface",
+  zoomReset: "Normal interface size",
   terminal: "Terminal",
   refreshEvery: "Check quota",
   everyMinutes: "Every {n} minutes",
@@ -401,6 +405,10 @@ const zhCN: Record<Key, string> = {
 
   language: "语言",
   systemLanguage: "跟随系统",
+  zoom: "界面大小",
+  zoomIn: "放大界面",
+  zoomOut: "缩小界面",
+  zoomReset: "恢复界面大小",
   terminal: "终端",
   refreshEvery: "查询额度",
   everyMinutes: "每 {n} 分钟",
@@ -643,6 +651,10 @@ const zhTW: Record<Key, string> = {
 
   language: "語言",
   systemLanguage: "跟隨系統",
+  zoom: "介面大小",
+  zoomIn: "放大介面",
+  zoomOut: "縮小介面",
+  zoomReset: "還原介面大小",
   terminal: "終端機",
   refreshEvery: "查詢額度",
   everyMinutes: "每 {n} 分鐘",

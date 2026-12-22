@@ -299,7 +299,12 @@ export function Grip({
   const start = (event: PointerEvent<HTMLButtonElement>) => {
     const grip = event.currentTarget;
     const item = grip.closest<HTMLElement>("[data-item]");
-    const list = grip.closest<HTMLElement>(".scroll");
+    // In a small window both lists scroll together, in the element around them.
+    const inner = grip.closest<HTMLElement>(".scroll");
+    const list =
+      inner && getComputedStyle(inner).overflowY === "visible"
+        ? inner.closest<HTMLElement>(".columns")
+        : inner;
     if (event.button !== 0 || !item || !list) return;
     grip.setPointerCapture(event.pointerId);
     const from = { x: event.clientX, y: event.clientY, scroll: list.scrollTop };

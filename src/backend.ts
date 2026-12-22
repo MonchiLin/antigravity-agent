@@ -70,6 +70,8 @@ export type Settings = {
   refreshMinutes: number;
   quotaAlerts: boolean;
   hidePrivate: boolean;
+  /** Size of the interface in percent. */
+  zoom: number;
   /** Names of the groups of models whose quota isn't shown. */
   hiddenModels: string[];
   accountOrder: "manual" | "quota" | "recent";
@@ -101,6 +103,8 @@ export type State = {
   /** Accounts whose desktop app is open. */
   running: string[];
 };
+
+export const ZOOMS = [75, 90, 100, 110, 125, 150];
 
 export const backend = {
   state: () => invoke<State>("get_state"),
