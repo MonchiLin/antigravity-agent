@@ -9,7 +9,7 @@ use crate::store::{publish, store, update};
 use crate::{agy, alerts, desktop, git, switch};
 
 /// Matches the account colours in styles.css.
-const COLORS: u8 = 6;
+pub const COLORS: u8 = 6;
 
 pub fn find(app: &AppHandle, id: &str) -> Result<Account> {
     let store = store(app);
@@ -49,35 +49,43 @@ pub fn check_email(data: &Data, id: &str, email: &str) -> Result<()> {
     }
 }
 
+/// An account as it starts out.
+pub fn blank(id: &str, name: &str) -> Account {
+    Account {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        email: None,
+        note: String::new(),
+        color: 0,
+        share_dev_config: true,
+        share_ssh: false,
+        share_skills: false,
+        share_plugins: false,
+        shared_mcp: Vec::new(),
+        created_at: now(),
+        plan: None,
+        quota: None,
+        alerts: Vec::new(),
+        last_used_at: None,
+        paused: false,
+        git_name: String::new(),
+        git_email: String::new(),
+        ssh_key: None,
+        folders: Vec::new(),
+        problem: None,
+    }
+}
+
 pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
     update(app, |data| {
         check_email(data, id, email)?;
         let color = (0..COLORS)
             .min_by_key(|c| data.accounts.iter().filter(|a| a.color == *c).count())
             .unwrap_or_default();
-        data.accounts.push(Account {
-            id: id.to_owned(),
-            name: name.to_owned(),
-            email: Some(email.to_owned()),
-            note: String::new(),
-            color,
-            share_dev_config: true,
-            share_ssh: false,
-            share_skills: false,
-            share_plugins: false,
-            shared_mcp: Vec::new(),
-            created_at: now(),
-            plan: None,
-            quota: None,
-            alerts: Vec::new(),
-            last_used_at: None,
-            paused: false,
-            git_name: String::new(),
-            git_email: String::new(),
-            ssh_key: None,
-            folders: Vec::new(),
-            problem: None,
-        });
+        let mut account = blank(id, name);
+        account.email = Some(email.to_owned());
+        account.color = color;
+        data.accounts.push(account);
         Ok(())
     })
 }

@@ -1,0 +1,256 @@
+//! Saves names, projects and settings to a file, and adds them back on another
+//! computer. Everything that goes into the file is listed here one by one, so
+//! nothing private gets in when the saved data changes. Sign-ins never do.
+
+use std::fs;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use tauri::AppHandle;
+use uuid::Uuid;
+
+use crate::accounts;
+use crate::model::{
+    AccountOrder, Model, PermissionMode, Problem, Project, ProjectOrder, Result, Theme,
+};
+use crate::store::{store, update};
+use crate::switch::plain;
+
+const KIND: &str = "antigravity-agent-backup";
+const VERSION: u32 = 1;
+/// Far more than names and projects need.
+const LARGEST: u64 = 5 * 1024 * 1024;
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Backup {
+    kind: String,
+    version: u32,
+    accounts: Vec<AccountCopy>,
+    projects: Vec<ProjectCopy>,
+    settings: SettingsCopy,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct AccountCopy {
+    /// Only links the projects in this file to it.
+    id: String,
+    name: String,
+    note: String,
+    color: u8,
+    share_dev_config: bool,
+    folders: Vec<String>,
+    paused: bool,
+}
+
+impl Default for AccountCopy {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            note: String::new(),
+            color: 0,
+            share_dev_config: true,
+            folders: Vec::new(),
+            paused: false,
+        }
+    }
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct ProjectCopy {
+    name: String,
+    path: String,
+    account_id: Option<String>,
+    pinned: bool,
+    model: Option<Model>,
+    mode: Option<PermissionMode>,
+}
+
+/// Left out are paths and keys that belong to one computer, and switching accounts
+/// by itself, whose risk has to be accepted anew.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct SettingsCopy {
+    language: Option<String>,
+    close_to_tray: Option<bool>,
+    account_order: Option<AccountOrder>,
+    project_order: Option<ProjectOrder>,
+    theme: Option<Theme>,
+    zoom: Option<u32>,
+    hidden_models: Option<Vec<String>>,
+    check_updates: Option<bool>,
+    quota_alerts: Option<bool>,
+    refresh_minutes: Option<u64>,
+}
+
+/// What came back from a file.
+#[derive(Debug, Serialize)]
+pub struct Restored {
+    accounts: usize,
+    projects: usize,
+}
+
+pub fn save(app: &AppHandle, path: &Path) -> Result<()> {
+    let data = store(app).data().clone();
+    let settings = data.settings;
+    let backup = Backup {
+        kind: KIND.into(),
+        version: VERSION,
+        accounts: data
+            .accounts
+            .into_iter()
+            .map(|a| AccountCopy {
+                id: a.id,
+                name: a.name,
+                note: a.note,
+                color: a.color,
+                share_dev_config: a.share_dev_config,
+                folders: a.folders,
+                paused: a.paused,
+            })
+            .collect(),
+        projects: data
+            .projects
+            .into_iter()
+            .map(|p| ProjectCopy {
+                name: p.name,
+                path: p.path,
+                account_id: p.account_id,
+                pinned: p.pinned,
+                model: p.model,
+                mode: p.mode,
+            })
+            .collect(),
+        settings: SettingsCopy {
+            language: settings.language,
+            close_to_tray: Some(settings.close_to_tray),
+            account_order: Some(settings.account_order),
+            project_order: Some(settings.project_order),
+            theme: Some(settings.theme),
+            zoom: Some(settings.zoom),
+            hidden_models: Some(settings.hidden_models),
+            check_updates: Some(settings.check_updates),
+            quota_alerts: Some(settings.quota_alerts),
+            refresh_minutes: Some(settings.refresh_minutes),
+        },
+    };
+    let text = serde_json::to_vec_pretty(&backup).map_err(|e| Problem::with("backup_failed", e))?;
+    fs::write(path, text).map_err(|e| Problem::with("backup_failed", e))
+}
+
+/// Adds what is missing. Accounts with the same name and projects in the same
+/// folder count as already there and stay as they are.
+pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
+    let invalid = |e: &dyn std::fmt::Display| Problem::with("backup_invalid", e);
+    let size = fs::metadata(path).map_err(|e| invalid(&e))?.len();
+    if size > LARGEST {
+        return Err(Problem::new("backup_invalid"));
+    }
+    let bytes = fs::read(path).map_err(|e| invalid(&e))?;
+    let backup: Backup = serde_json::from_slice(&bytes).map_err(|e| invalid(&e))?;
+    if backup.kind != KIND {
+        return Err(Problem::new("backup_invalid"));
+    }
+    if backup.version > VERSION {
+        return Err(Problem::new("backup_newer"));
+    }
+
+    // Homes first: an account must not be listed without one.
+    let known: Vec<String> = store(app)
+        .data()
+        .accounts
+        .iter()
+        .map(|a| a.name.to_lowercase())
+        .collect();
+    let mut fresh = Vec::new();
+    for account in &backup.accounts {
+        let name = accounts::valid_name(&account.name)?;
+        if known.contains(&name.to_lowercase()) {
+            continue;
+        }
+        // A new ID, so that a made-up one can't point outside the accounts folder.
+        let id = Uuid::new_v4().to_string();
+        store(app).create_home(&id)?;
+        fresh.push((id, name, account));
+    }
+
+    update(app, |data| {
+        let mut ids = std::collections::HashMap::new();
+        for copy in &backup.accounts {
+            let same = |a: &&crate::model::Account| {
+                a.name.to_lowercase() == copy.name.trim().to_lowercase()
+            };
+            if let Some(there) = data.accounts.iter().find(same) {
+                ids.insert(copy.id.clone(), there.id.clone());
+            }
+        }
+        for (id, name, copy) in &fresh {
+            let taken = |folder: &String| {
+                data.accounts.iter().any(|a| {
+                    a.folders
+                        .iter()
+                        .any(|f| plain(Path::new(f)) == plain(Path::new(folder)))
+                })
+            };
+            let folders = copy.folders.iter().filter(|f| !taken(f)).cloned().collect();
+            let mut account = accounts::blank(id, name);
+            account.note = copy.note.chars().take(200).collect();
+            account.color = copy.color.min(accounts::COLORS - 1);
+            account.share_dev_config = copy.share_dev_config;
+            account.folders = folders;
+            account.paused = copy.paused;
+            account.problem = Some(Problem::new("signed_out"));
+            data.accounts.push(account);
+            ids.insert(copy.id.clone(), id.clone());
+        }
+
+        let mut projects = 0;
+        for copy in &backup.projects {
+            let there = data
+                .projects
+                .iter()
+                .any(|p| plain(Path::new(&p.path)) == plain(Path::new(&copy.path)));
+            if copy.path.is_empty() || there {
+                continue;
+            }
+            projects += 1;
+            data.projects.push(Project {
+                id: Uuid::new_v4().to_string(),
+                name: copy.name.chars().take(80).collect(),
+                path: copy.path.clone(),
+                account_id: copy.account_id.as_ref().and_then(|id| ids.get(id).cloned()),
+                last_opened_at: None,
+                pinned: copy.pinned,
+                model: copy
+                    .model
+                    .clone()
+                    .filter(|m| crate::agy::valid_model(&m.id)),
+                mode: copy.mode,
+                // Could make agy do more than the user expects from a list of names.
+                args: String::new(),
+            });
+        }
+
+        let (new, old) = (&backup.settings, &mut data.settings);
+        old.language = new.language.clone().or(old.language.take());
+        old.close_to_tray = new.close_to_tray.unwrap_or(old.close_to_tray);
+        old.account_order = new.account_order.unwrap_or(old.account_order);
+        old.project_order = new.project_order.unwrap_or(old.project_order);
+        old.theme = new.theme.unwrap_or(old.theme);
+        old.zoom = new.zoom.unwrap_or(old.zoom);
+        old.hidden_models = new
+            .hidden_models
+            .clone()
+            .unwrap_or(old.hidden_models.clone());
+        old.check_updates = new.check_updates.unwrap_or(old.check_updates);
+        old.quota_alerts = new.quota_alerts.unwrap_or(old.quota_alerts);
+        old.refresh_minutes = new.refresh_minutes.unwrap_or(old.refresh_minutes);
+        Ok(Restored {
+            accounts: fresh.len(),
+            projects,
+        })
+    })
+}

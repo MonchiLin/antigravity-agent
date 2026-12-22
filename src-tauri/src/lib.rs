@@ -1,6 +1,7 @@
 mod accounts;
 mod agy;
 mod alerts;
+mod backup;
 mod desktop;
 mod editors;
 mod git;
@@ -514,6 +515,18 @@ async fn install_agy(app: AppHandle) -> Result<()> {
 }
 
 #[tauri::command]
+async fn save_backup(app: AppHandle, path: String) -> Result<()> {
+    backup::save(&app, Path::new(&path))
+}
+
+#[tauri::command]
+async fn restore_backup(app: AppHandle, path: String) -> Result<backup::Restored> {
+    let restored = backup::restore(&app, Path::new(&path))?;
+    window::apply_appearance(&app);
+    Ok(restored)
+}
+
+#[tauri::command]
 async fn open_release_notes(app: AppHandle, version: String) -> Result<()> {
     let version = version.trim_start_matches('v');
     // Comes from the network and becomes part of a link.
@@ -680,6 +693,8 @@ pub fn run() {
             open_help_link,
             open_data_folder,
             open_release_notes,
+            save_backup,
+            restore_backup,
             dismiss_recovery,
         ])
         .build(tauri::generate_context!())

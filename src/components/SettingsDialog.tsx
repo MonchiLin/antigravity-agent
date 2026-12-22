@@ -1,12 +1,12 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { useEffect, useState } from "react";
+import { open as pickPath, save as pickTarget } from "@tauri-apps/plugin-dialog";
+import { useContext, useEffect, useState } from "react";
 import { backend, type Problem, type Settings, type State, toProblem, ZOOMS } from "../backend";
 import { languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { pressed, readable, shortcut } from "../shortcuts";
 import type { Updates } from "../updates";
-import { Check, Dialog, ProblemNote } from "./ui";
+import { Check, Dialog, Notify, ProblemNote } from "./ui";
 
 export function SettingsDialog({
   state,
@@ -19,6 +19,7 @@ export function SettingsDialog({
 }) {
   const { t } = useI18n();
   const shown = usePrivate();
+  const notify = useContext(Notify);
   const { settings, agy, app, terminals } = state;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [agyCurrent, setAgyCurrent] = useState(false);
@@ -38,6 +39,29 @@ export function SettingsDialog({
     // Whatever happened, show what the system says now.
     setAtLogin(await backend.startsAtLogin());
   };
+
+  const filters = [{ name: "JSON", extensions: ["json"] }];
+  const attempt = async (action: () => Promise<string | undefined>) => {
+    setProblem(null);
+    try {
+      const text = await action();
+      if (text) notify({ text });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  };
+  const saveBackup = () =>
+    attempt(async () => {
+      const path = await pickTarget({ defaultPath: "antigravity-agent-backup.json", filters });
+      if (!path) return;
+      await backend.saveBackup(path);
+      return t("backupSaved");
+    });
+  const restoreBackup = () =>
+    attempt(async () => {
+      const path = await pickPath({ multiple: false, filters });
+      if (path) return t("backupRestored", await backend.restoreBackup(path));
+    });
 
   const models = [
     ...new Set(state.accounts.flatMap((a) => a.quota?.groups.map((group) => group.name) ?? [])),
@@ -287,6 +311,18 @@ export function SettingsDialog({
         checked={settings.checkUpdates}
         onChange={(checkUpdates) => change({ checkUpdates })}
       />
+      <div className="row">
+        <div>
+          {t("backup")}
+          <small className="wrap">{t("backupHint")}</small>
+        </div>
+        <button className="button" onClick={saveBackup}>
+          {t("backupSave")}
+        </button>
+        <button className="button" onClick={restoreBackup}>
+          {t("backupRestore")}
+        </button>
+      </div>
       <Diagnostics onProblem={setProblem} />
       <details>
         <summary>{t("shortcuts")}</summary>

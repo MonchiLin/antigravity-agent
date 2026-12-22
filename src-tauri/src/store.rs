@@ -100,6 +100,10 @@ impl Store {
         self.root.join("accounts").join(id)
     }
 
+    pub fn create_home(&self, id: &str) -> Result<()> {
+        create_private_dir(&self.account_home(id)).map_err(|e| Problem::with("storage", e))
+    }
+
     pub fn create_pending_home(&self, id: &str) -> Result<PathBuf> {
         let home = self.account_home(id);
         create_private_dir(&home)
