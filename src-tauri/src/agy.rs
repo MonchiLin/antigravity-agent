@@ -18,6 +18,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
 use crate::model::{now, AgyInfo, Model, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
+use crate::share::Extra;
 use crate::store::{publish, store, update};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
@@ -548,6 +549,39 @@ pub fn valid_model(id: &str) -> bool {
         && id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "-._:/@".contains(c))
+}
+
+pub async fn plugins(app: &AppHandle, home: &Path) -> Result<Vec<Extra>> {
+    #[derive(Deserialize)]
+    struct Plugin {
+        name: String,
+        enabled: bool,
+        #[serde(default)]
+        path: String,
+    }
+    let output = run(app, home, &["plugin", "list", "--json"], 60).await?;
+    let plugins: Vec<Plugin> =
+        serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))?;
+    Ok(plugins
+        .into_iter()
+        .map(|plugin| Extra {
+            shared: !Path::new(&plugin.path).starts_with(home),
+            name: plugin.name,
+            on: plugin.enabled,
+        })
+        .collect())
+}
+
+/// Turns one of the account's plugins or MCP servers on or off, with agy's own
+/// command.
+pub async fn turn(app: &AppHandle, home: &Path, kind: &str, name: &str, on: bool) -> Result<()> {
+    let action = if on { "enable" } else { "disable" };
+    let output = run(app, home, &[kind, action, name], 60).await?;
+    if output.success {
+        Ok(())
+    } else {
+        Err(classify(&output.text))
+    }
 }
 
 /// One saved conversation, as agy lists it.

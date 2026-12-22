@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  Blocks,
   ChevronDown,
   Copy,
   FileText,
@@ -43,6 +44,7 @@ export function AccountCard({
   reorder,
   onEdit,
   onConversations,
+  onExtras,
   onSignIn,
   onCopy,
 }: {
@@ -62,6 +64,7 @@ export function AccountCard({
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   onEdit: () => void;
   onConversations: () => void;
+  onExtras: () => void;
   onSignIn: () => void;
   onCopy: (text: string, done: string) => void;
 }) {
@@ -159,6 +162,7 @@ export function AccountCard({
               icon: <Copy />,
               onSelect: () => onCopy(account.email ?? "", t("emailCopied")),
             },
+            { label: t("extras"), icon: <Blocks />, onSelect: onExtras },
             { label: t("conversations"), icon: <MessagesSquare />, onSelect: onConversations },
             {
               label: t("accountFolder"),
