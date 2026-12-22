@@ -26,6 +26,8 @@ accounts/<账号 id>/           该账号的用户目录
 
 `agy` 也做同样的检查，不支持就不登录、不查额度、不打开项目。每次使用前比对文件大小和修改时间，`agy` 更新后会重新检查。
 
+Skills 和插件用 Antigravity 自己的 `skills.json`、`plugins.json` 共享（`share.rs`），里面登记用户原来的目录。不复制也不建链接，所以移除账号不会影响原来的文件，用户以后新增的内容也会自动出现。
+
 ## 登录
 
 - **登录 Google**（`signin.rs`）：运行 `agy login --no-browser`，取出链接交给用户，再把授权码传回 `agy`。一个链接只能用一次，失败后要重新开始。
@@ -53,5 +55,6 @@ accounts/<账号 id>/           该账号的用户目录
 | `accounts.rs` | 账号的增删改和额度刷新 |
 | `launch.rs` | 在各系统的终端里打开项目 |
 | `desktop.rs`、`hub.rs` | 打开桌面 App，核对它登录的账号 |
+| `share.rs` | 共享 Skills 和插件 |
 | `signin.rs`、`local.rs` | 两种登录方式 |
 | `src/App.tsx` | 主界面，状态来自后端的 `state` 事件 |

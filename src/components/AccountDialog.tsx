@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { type Account, backend, type Problem, toProblem } from "../backend";
+import { type Account, type AccountEdit, backend, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
 import { Check, Dialog, ProblemNote } from "./ui";
 
@@ -13,9 +13,14 @@ export function AccountDialog({
   onSignIn: () => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState(account.name);
-  const [shareDevConfig, setShareDevConfig] = useState(account.shareDevConfig);
-  const [shareSsh, setShareSsh] = useState(account.shareSsh);
+  const [edit, setEdit] = useState<AccountEdit>({
+    name: account.name,
+    shareDevConfig: account.shareDevConfig,
+    shareSsh: account.shareSsh,
+    shareSkills: account.shareSkills,
+    sharePlugins: account.sharePlugins,
+  });
+  const change = (next: Partial<AccountEdit>) => setEdit((edit) => ({ ...edit, ...next }));
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -55,7 +60,7 @@ export function AccountDialog({
 
   const save = (event: FormEvent) => {
     event.preventDefault();
-    attempt(() => backend.editAccount({ id: account.id, name, shareDevConfig, shareSsh }));
+    attempt(() => backend.editAccount(account.id, edit));
   };
 
   return (
@@ -67,21 +72,33 @@ export function AccountDialog({
           <input
             required
             maxLength={40}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            value={edit.name}
+            onChange={(event) => change({ name: event.target.value })}
           />
         </label>
         <Check
           label={t("shareDev")}
           hint={t("shareDevHint")}
-          checked={shareDevConfig}
-          onChange={setShareDevConfig}
+          checked={edit.shareDevConfig}
+          onChange={(shareDevConfig) => change({ shareDevConfig })}
+        />
+        <Check
+          label={t("shareSkills")}
+          hint={t("shareSkillsHint")}
+          checked={edit.shareSkills}
+          onChange={(shareSkills) => change({ shareSkills })}
+        />
+        <Check
+          label={t("sharePlugins")}
+          hint={t("sharePluginsHint")}
+          checked={edit.sharePlugins}
+          onChange={(sharePlugins) => change({ sharePlugins })}
         />
         <Check
           label={t("shareSsh")}
           hint={t("shareSshHint")}
-          checked={shareSsh}
-          onChange={setShareSsh}
+          checked={edit.shareSsh}
+          onChange={(shareSsh) => change({ shareSsh })}
         />
         <div className="actions">
           <button type="button" className="button" disabled={busy} onClick={onSignIn}>
@@ -103,7 +120,7 @@ export function AccountDialog({
           <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("cancel")}
           </button>
-          <button className="button primary" disabled={busy || !name.trim()}>
+          <button className="button primary" disabled={busy || !edit.name.trim()}>
             {t("save")}
           </button>
         </footer>
