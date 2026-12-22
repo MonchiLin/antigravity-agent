@@ -1,4 +1,4 @@
-import { AppWindow, ChevronDown, GripVertical, Pencil, RefreshCw } from "lucide-react";
+import { AppWindow, ChevronDown, FileText, GripVertical, Pencil, RefreshCw } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
@@ -60,6 +60,8 @@ export function AccountCard({
     await run(() => backend.openApp(account.id));
     setOpening(false);
   };
+
+  const openLogs = () => run(() => backend.openAppLogs(account.id));
 
   const closeApp = async () => {
     setClosing(true);
@@ -189,6 +191,12 @@ export function AccountCard({
             <RefreshCw className={refreshing ? "spin" : undefined} />
             {t("refreshAll")}
           </button>
+          {canOpenApp && (
+            <button className="button" title={t("appLogsHint")} onClick={openLogs}>
+              <FileText />
+              {t("appLogs")}
+            </button>
+          )}
         </div>
       </div>
       {appAccount?.kind === "different" && (
@@ -196,7 +204,17 @@ export function AccountCard({
           {t("appDifferent", { email: appAccount.email })}
         </p>
       )}
-      {(running || appAccount) && (
+      {appAccount?.kind === "stopped" && (
+        <div className="problem" role="alert">
+          <div>
+            <p>{t("appStopped")}</p>
+          </div>
+          <button className="button small" title={t("appLogsHint")} onClick={openLogs}>
+            {t("appLogs")}
+          </button>
+        </div>
+      )}
+      {(running || (appAccount && appAccount.kind !== "stopped")) && (
         <div className="running">
           <p className="muted" role="status">
             {t(appAccount?.kind === "checking" ? "appChecking" : appAccount?.kind === "unknown" ? "appUnknown" : "appMatch")}

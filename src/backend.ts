@@ -66,7 +66,7 @@ export type Settings = {
 
 /** Which Google account an open desktop app turned out to use. */
 export type AppAccount =
-  | { kind: "checking" | "match" | "unknown" }
+  | { kind: "checking" | "match" | "unknown" | "stopped" }
   | { kind: "different"; email: string };
 
 export type State = {
@@ -105,6 +105,7 @@ export const backend = {
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
   openProject: (id: string) => invoke<void>("open_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
+  openAppLogs: (accountId: string) => invoke<void>("open_app_logs", { accountId }),
   closeApp: (accountId: string) => invoke<void>("close_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   detectAgy: () => invoke<void>("detect_agy"),

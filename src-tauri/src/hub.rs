@@ -31,6 +31,8 @@ pub enum AppAccount {
     },
     /// The app didn't say which account it uses.
     Unknown,
+    /// The app failed soon after it was opened.
+    Stopped,
 }
 
 #[derive(Deserialize)]
@@ -68,10 +70,19 @@ pub fn check(app: &AppHandle, id: &str, home: PathBuf) {
             set(&app, &id, AppAccount::Unknown);
         } else {
             // Closed again before it could be asked.
-            store(&app).app_accounts.lock().unwrap().remove(&id);
-            publish(&app);
+            let store = store(&app);
+            let mut known = store.app_accounts.lock().unwrap();
+            if known.get(&id) == Some(&AppAccount::Checking) {
+                known.remove(&id);
+                drop(known);
+                publish(&app);
+            }
         }
     });
+}
+
+pub fn stopped(app: &AppHandle, id: &str) {
+    set(app, id, AppAccount::Stopped);
 }
 
 fn set(app: &AppHandle, id: &str, value: AppAccount) {
