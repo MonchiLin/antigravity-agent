@@ -235,6 +235,8 @@ pub struct Settings {
     pub zoom: u32,
     /// Names of the groups of models whose quota isn't shown or acted on.
     pub hidden_models: Vec<String>,
+    /// The steps for new users were closed or finished.
+    pub guide_done: bool,
     /// Leave out addresses and user names, for screenshots.
     pub hide_private: bool,
     /// Notify when quota runs low and when it is back.
@@ -253,6 +255,7 @@ impl Default for Settings {
             refresh_minutes: 15,
             quota_alerts: true,
             hide_private: false,
+            guide_done: false,
             zoom: 100,
             theme: Theme::System,
             hidden_models: Vec::new(),
