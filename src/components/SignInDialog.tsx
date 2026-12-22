@@ -79,7 +79,7 @@ export function SignInDialog({
             <label className="field">
               {t("name")}
               <input
-                autoFocus
+                data-autofocus
                 required
                 maxLength={40}
                 value={name}
@@ -152,7 +152,7 @@ export function SignInDialog({
           <label className="field">
             {t("code")}
             <input
-              autoFocus
+              data-autofocus
               required
               autoComplete="off"
               spellCheck={false}

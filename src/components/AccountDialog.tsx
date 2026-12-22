@@ -50,11 +50,12 @@ export function AccountDialog({
 
   if (removing) {
     return (
-      <Dialog title={t("removeAccountAsk", { name: account.name })} busy={busy} onClose={onClose}>
+      // A window of its own, so that the focus starts on Cancel.
+      <Dialog key="remove" title={t("removeAccountAsk", { name: account.name })} busy={busy} onClose={onClose}>
         {problem && <ProblemNote problem={problem} />}
         <p>{t("removeAccountHint")}</p>
         <footer>
-          <button className="button" disabled={busy} autoFocus onClick={() => setRemoving(false)}>
+          <button className="button" disabled={busy} data-autofocus onClick={() => setRemoving(false)}>
             {t("cancel")}
           </button>
           <button

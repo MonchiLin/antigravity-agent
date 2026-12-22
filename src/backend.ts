@@ -55,6 +55,7 @@ export type Project = {
   path: string;
   accountId: string | null;
   lastOpenedAt: number | null;
+  pinned: boolean;
 };
 
 /** Passed back unchanged to undo a removal. */
@@ -116,6 +117,11 @@ export const backend = {
   addProject: (path: string) => invoke<string>("add_project", { path }),
   assignProject: (id: string, accountId: string) =>
     invoke<void>("assign_project", { id, accountId }),
+  /** An empty name goes back to the folder's. */
+  editProject: (id: string, name: string, pinned: boolean) =>
+    invoke<void>("edit_project", { id, name, pinned }),
+  /** Puts it in the place of `target`. */
+  moveProject: (id: string, target: string) => invoke<void>("move_project", { id, target }),
   removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
   openProject: (id: string) => invoke<void>("open_project", { id }),

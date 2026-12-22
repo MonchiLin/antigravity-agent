@@ -1,5 +1,13 @@
-import { ArrowDownWideNarrow, ExternalLink, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ArrowDownWideNarrow, Ellipsis, ExternalLink, GripVertical, X } from "lucide-react";
+import {
+  type DragEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { backend, type Problem, toProblem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
 
@@ -20,6 +28,9 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // The browser picks the close button. React's autoFocus runs too early,
+    // while the dialog is still hidden.
+    dialog?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => dialog?.close();
   }, []);
   return (
@@ -155,6 +166,169 @@ export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose:
       )}
     </div>
   );
+}
+
+export type MenuItem = { label: string; icon: ReactNode; danger?: boolean; onSelect: () => void };
+
+/** A button with a list of actions. The list also opens by right-clicking `area`. */
+export function Menu({
+  label,
+  items,
+  area,
+}: {
+  label: string;
+  items: MenuItem[];
+  area: RefObject<HTMLElement | null>;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const close = (refocus: boolean) => {
+    setAt(null);
+    if (refocus) button.current?.focus();
+  };
+
+  useEffect(() => {
+    const element = area.current;
+    const open = (event: MouseEvent) => {
+      // Text fields keep the system's own menu.
+      if ((event.target as Element).closest("input, textarea, dialog")) return;
+      event.preventDefault();
+      setAt({ x: event.clientX, y: event.clientY });
+    };
+    element?.addEventListener("contextmenu", open);
+    return () => element?.removeEventListener("contextmenu", open);
+  }, [area]);
+
+  useLayoutEffect(() => {
+    const menu = list.current;
+    if (!at || !menu) return;
+    menu.showPopover();
+    // Kept inside the window.
+    const { width, height } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(at.x, innerWidth - width - 8))}px`;
+    menu.style.top = `${at.y + height + 8 > innerHeight ? Math.max(8, at.y - height) : at.y}px`;
+    menu.querySelector("button")?.focus();
+  }, [at]);
+
+  const step = (by: number) => {
+    const all = [...(list.current?.querySelectorAll("button") ?? [])];
+    const now = all.indexOf(document.activeElement as HTMLButtonElement);
+    all[(now + by + all.length) % all.length]?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={button}
+        className="icon-button"
+        title={label}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={at !== null}
+        onClick={(event) => {
+          const { right, bottom } = event.currentTarget.getBoundingClientRect();
+          setAt({ x: right, y: bottom + 2 });
+        }}
+      >
+        <Ellipsis />
+      </button>
+      {at && (
+        <div
+          ref={list}
+          className="menu"
+          role="menu"
+          aria-label={label}
+          popover="auto"
+          onToggle={(event) => event.newState === "closed" && setAt(null)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") step(1);
+            else if (event.key === "ArrowUp") step(-1);
+            else if (event.key === "Escape" || event.key === "Tab") close(true);
+            else return;
+            event.preventDefault();
+          }}
+        >
+          {items.map(({ label, icon, danger, onSelect }) => (
+            <button
+              key={label}
+              role="menuitem"
+              tabIndex={-1}
+              className={danger ? "danger" : undefined}
+              onClick={() => {
+                close(true);
+                onSelect();
+              }}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The handle for dragging, or for moving with the arrow keys. */
+export function Grip({
+  type,
+  id,
+  name,
+  preview,
+  onMove,
+}: {
+  type: string;
+  id: string;
+  name: string;
+  /** Shown under the pointer while dragging. */
+  preview: RefObject<HTMLElement | null>;
+  onMove: (step: -1 | 1) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      className="grip"
+      draggable
+      title={t("moveHint")}
+      aria-label={t("moveAccount", { name })}
+      onDragStart={(event) => {
+        event.dataTransfer.setData(type, id);
+        event.dataTransfer.effectAllowed = "move";
+        if (preview.current) event.dataTransfer.setDragImage(preview.current, 12, 20);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        onMove(event.key === "ArrowUp" ? -1 : 1);
+      }}
+    >
+      <GripVertical />
+    </button>
+  );
+}
+
+/** Lets something with a grip of the same type be dropped here. */
+export function useDrop(type: string, id: string, onDrop: ((id: string) => void) | undefined) {
+  const [target, setTarget] = useState(false);
+  return {
+    "data-drop": target || undefined,
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (!onDrop || !event.dataTransfer.types.includes(type)) return;
+      event.preventDefault();
+      setTarget(true);
+    },
+    onDragLeave: (event: DragEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(false);
+    },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      setTarget(false);
+      const dropped = event.dataTransfer.getData(type);
+      if (!onDrop || !dropped) return;
+      event.preventDefault();
+      if (dropped !== id) onDrop(dropped);
+    },
+  };
 }
 
 /** An icon that opens the system's list of choices. */
