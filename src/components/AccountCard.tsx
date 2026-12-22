@@ -1,8 +1,16 @@
-import { AppWindow, ChevronDown, FileText, Pencil, RefreshCw } from "lucide-react";
-import { useId, useState } from "react";
+import {
+  AppWindow,
+  ChevronDown,
+  Copy,
+  FileText,
+  FolderOpen,
+  Pencil,
+  RefreshCw,
+} from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
-import { Grip, HelpLink, ProblemNote } from "./ui";
+import { Grip, HelpLink, Menu, ProblemNote } from "./ui";
 
 /** The tightest limit decides whether the account can still be used. */
 export function tightest(quota: Quota | null) {
@@ -27,6 +35,7 @@ export function AccountCard({
   reorder,
   onEdit,
   onSignIn,
+  onCopy,
 }: {
   account: Account;
   refreshing: boolean;
@@ -42,12 +51,14 @@ export function AccountCard({
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   onEdit: () => void;
   onSignIn: () => void;
+  onCopy: (text: string, done: string) => void;
 }) {
   const { t, language } = useI18n();
   const { quota, problem } = account;
   const signedOut = problem?.code === "signed_out";
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
+  const card = useRef<HTMLElement>(null);
   const details = useId();
   const low = tightest(quota);
 
@@ -68,6 +79,7 @@ export function AccountCard({
 
   return (
     <article
+      ref={card}
       className="account"
       data-color={account.color}
       data-item="account"
@@ -101,6 +113,31 @@ export function AccountCard({
             <AppWindow />
           </button>
         )}
+        <Menu
+          label={t("accountActions", { name: account.name })}
+          area={card}
+          items={[
+            { label: t("edit"), icon: <Pencil />, onSelect: onEdit },
+            {
+              label: t("refreshAll"),
+              icon: <RefreshCw />,
+              disabled: refreshing,
+              // The result, including any problem, arrives with the next state.
+              onSelect: () => backend.refreshAccount(account.id).catch(() => {}),
+            },
+            account.email && {
+              label: t("copyEmail"),
+              icon: <Copy />,
+              onSelect: () => onCopy(account.email ?? "", t("emailCopied")),
+            },
+            {
+              label: t("accountFolder"),
+              icon: <FolderOpen />,
+              onSelect: () => run(() => backend.openFolder(account.id)),
+            },
+            canOpenApp && { label: t("appLogs"), icon: <FileText />, onSelect: openLogs },
+          ]}
+        />
         <button
           className="icon-button"
           title={t(expanded ? "showLess" : "showMore")}
@@ -147,27 +184,6 @@ export function AccountCard({
               : t("updated", { time: ago(language, quota.updatedAt, now) })}
           </p>
         )}
-        <div className="actions">
-          <button className="button" onClick={onEdit}>
-            <Pencil />
-            {t("edit")}
-          </button>
-          <button
-            className="button"
-            disabled={refreshing}
-            // The result, including any problem, arrives with the next state.
-            onClick={() => backend.refreshAccount(account.id).catch(() => {})}
-          >
-            <RefreshCw className={refreshing ? "spin" : undefined} />
-            {t("refreshAll")}
-          </button>
-          {canOpenApp && (
-            <button className="button" title={t("appLogsHint")} onClick={openLogs}>
-              <FileText />
-              {t("appLogs")}
-            </button>
-          )}
-        </div>
       </div>
       {appAccount?.kind === "different" && (
         <p className="problem" role="alert">

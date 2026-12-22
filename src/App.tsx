@@ -141,6 +141,12 @@ export function App() {
     </div>
   );
 
+  const copy = (text: string, done: string) =>
+    run(async () => {
+      await backend.copyText(text);
+      setNotice({ text: done });
+    });
+
   const addProject = () =>
     run(async () => {
       const path = await pickPath({ directory: true });
@@ -281,6 +287,7 @@ export function App() {
                   }
                   onEdit={() => setOpen({ kind: "account", id: account.id })}
                   onSignIn={() => setOpen({ kind: "signIn", account })}
+                  onCopy={copy}
                 />
               ))}
             </div>
@@ -378,6 +385,7 @@ export function App() {
                           undo: () => run(() => backend.restoreProject(removed)),
                         })
                       }
+                      onCopy={copy}
                     />
                   ))}
                 </ul>

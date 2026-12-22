@@ -14,7 +14,7 @@ mod store;
 mod switch;
 mod tray;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, WindowEvent};
@@ -258,6 +258,42 @@ async fn open_app(app: AppHandle, account_id: String) -> Result<()> {
     desktop::open(&app, &account_id)
 }
 
+/// Shows the project's or the account's folder in the system's file manager.
+#[tauri::command]
+async fn open_folder(app: AppHandle, id: String) -> Result<()> {
+    let folder = {
+        let store = store(&app);
+        let project = store.data().projects.iter().find(|p| p.id == id).cloned();
+        match project {
+            Some(project) => PathBuf::from(project.path),
+            None => store.account_home(&accounts::find(&app, &id)?.id),
+        }
+    };
+    if !folder.is_dir() {
+        return Err(Problem::with("folder_missing", folder.display()));
+    }
+    app.opener()
+        .open_path(folder.to_string_lossy(), None::<&str>)
+        .map_err(|e| Problem::with("folder_failed", e))
+}
+
+/// The page's own clipboard waits forever while the window is in the background.
+/// Runs on the main thread, because on Linux the text is gone with its owner.
+#[tauri::command]
+fn copy_text(app: AppHandle, text: String) -> Result<()> {
+    let store = store(&app);
+    let mut clipboard = store.clipboard.lock().unwrap();
+    if clipboard.is_none() {
+        *clipboard = Some(arboard::Clipboard::new().map_err(|e| Problem::with("copy_failed", e))?);
+    }
+    match clipboard.as_mut() {
+        Some(clipboard) => clipboard
+            .set_text(text)
+            .map_err(|e| Problem::with("copy_failed", e)),
+        None => Ok(()),
+    }
+}
+
 #[tauri::command]
 async fn open_app_logs(app: AppHandle, account_id: String) -> Result<()> {
     accounts::find(&app, &account_id)?;
@@ -405,6 +441,8 @@ pub fn run() {
             open_app,
             close_app,
             open_app_logs,
+            open_folder,
+            copy_text,
             save_settings,
             detect_agy,
             install_agy,

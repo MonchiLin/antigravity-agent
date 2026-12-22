@@ -129,6 +129,9 @@ export const backend = {
   openProject: (id: string) => invoke<void>("open_project", { id }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
+  copyText: (text: string) => invoke<void>("copy_text", { text }),
+  /** Takes the ID of a project or an account. */
+  openFolder: (id: string) => invoke<void>("open_folder", { id }),
   openAppLogs: (accountId: string) => invoke<void>("open_app_logs", { accountId }),
   closeApp: (accountId: string) => invoke<void>("close_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),

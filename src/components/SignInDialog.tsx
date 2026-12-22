@@ -136,7 +136,7 @@ export function SignInDialog({
                   type="button"
                   className="button"
                   onClick={() =>
-                    navigator.clipboard.writeText(session.url).then(
+                    backend.copyText(session.url).then(
                       () => setCopied(true),
                       (error) => setProblem(toProblem(error)),
                     )

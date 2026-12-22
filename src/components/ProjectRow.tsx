@@ -1,4 +1,4 @@
-import { Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
+import { Copy, FolderOpen, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
@@ -12,6 +12,7 @@ export function ProjectRow({
   reorder,
   run,
   onRemoved,
+  onCopy,
 }: {
   project: Project;
   accounts: Account[];
@@ -22,6 +23,7 @@ export function ProjectRow({
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   run: (action: () => Promise<unknown>) => Promise<void>;
   onRemoved: (removed: RemovedProject) => void;
+  onCopy: (text: string, done: string) => void;
 }) {
   const { t } = useI18n();
   const [opening, setOpening] = useState(false);
@@ -95,6 +97,16 @@ export function ProjectRow({
             icon: project.pinned ? <PinOff /> : <Pin />,
             onSelect: () =>
               run(() => backend.editProject(project.id, project.name, !project.pinned)),
+          },
+          {
+            label: t("openInFiles"),
+            icon: <FolderOpen />,
+            onSelect: () => run(() => backend.openFolder(project.id)),
+          },
+          {
+            label: t("copyPath"),
+            icon: <Copy />,
+            onSelect: () => onCopy(project.path, t("pathCopied")),
           },
           {
             label: t("removeFromList"),
