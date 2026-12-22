@@ -25,7 +25,10 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
-use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
+use model::{
+    AccountEdit, Model, PermissionMode, Problem, Project, RemovedProject, Result, Settings,
+    Snapshot,
+};
 use store::{look_for_folders, publish, snapshot, store, update, Store};
 
 /// Given when the system starts the app at login.
@@ -139,6 +142,8 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
             account_id,
             last_opened_at: None,
             pinned: false,
+            model: None,
+            mode: None,
         };
         let id = project.id.clone();
         data.projects.insert(0, project);
@@ -186,6 +191,32 @@ async fn edit_project(app: AppHandle, id: String, name: String, pinned: bool) ->
         project.pinned = pinned;
         Ok(())
     })
+}
+
+/// How agy starts in this project.
+#[tauri::command]
+async fn set_project_start(
+    app: AppHandle,
+    id: String,
+    model: Option<Model>,
+    mode: Option<PermissionMode>,
+) -> Result<()> {
+    let model = model.filter(|model| agy::valid_model(&model.id));
+    update(&app, |data| {
+        let project = data
+            .projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        (project.model, project.mode) = (model, mode);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn list_models(app: AppHandle, account_id: String) -> Result<Vec<Model>> {
+    let home = store(&app).account_home(&accounts::find(&app, &account_id)?.id);
+    agy::models(&app, &account_id, &home).await
 }
 
 /// Points the project at a folder that was moved. Everything else stays.
@@ -281,13 +312,13 @@ async fn restore_project(app: AppHandle, removed: RemovedProject) -> Result<()> 
 }
 
 #[tauri::command]
-async fn open_project(app: AppHandle, id: String) -> Result<()> {
+async fn open_project(app: AppHandle, id: String) -> Result<bool> {
     switch::open_project(&app, &id).await
 }
 
 /// Opens the project at its last conversation.
 #[tauri::command]
-async fn resume_project(app: AppHandle, id: String) -> Result<()> {
+async fn resume_project(app: AppHandle, id: String) -> Result<bool> {
     switch::resume(&app, &id).await
 }
 
@@ -558,6 +589,8 @@ pub fn run() {
             edit_project,
             move_project,
             relocate_project,
+            set_project_start,
+            list_models,
             remove_project,
             restore_project,
             open_project,

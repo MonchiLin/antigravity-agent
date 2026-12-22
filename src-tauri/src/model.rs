@@ -185,6 +185,37 @@ pub struct Project {
     /// Listed before the others.
     #[serde(default)]
     pub pinned: bool,
+    /// The model agy starts with. Without one it uses its own default.
+    #[serde(default)]
+    pub model: Option<Model>,
+    #[serde(default)]
+    pub mode: Option<PermissionMode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Model {
+    pub id: String,
+    pub name: String,
+}
+
+/// agy's own modes. Skipping every confirmation isn't one of them, and isn't
+/// offered here either.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PermissionMode {
+    Plan,
+    AcceptEdits,
+    Auto,
+}
+
+impl PermissionMode {
+    pub fn flag(self) -> &'static str {
+        match self {
+            Self::Plan => "plan",
+            Self::AcceptEdits => "accept-edits",
+            Self::Auto => "auto",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

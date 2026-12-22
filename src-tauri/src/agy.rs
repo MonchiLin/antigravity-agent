@@ -17,7 +17,7 @@ use tauri::AppHandle;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
-use crate::model::{now, AgyInfo, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
+use crate::model::{now, AgyInfo, Model, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
 use crate::store::{publish, store, update};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
@@ -507,6 +507,47 @@ fn parse_quota(json: &[u8]) -> Option<Quota> {
 
 pub async fn stop_server(app: &AppHandle, home: &Path) {
     let _ = run(app, home, &["server", "stop"], 15).await;
+}
+
+/// The models this account can use. Asked at most once a day, because it takes a
+/// few seconds.
+pub async fn models(app: &AppHandle, id: &str, home: &Path) -> Result<Vec<Model>> {
+    const DAY: u64 = 24 * 60 * 60;
+    let known = store(app).models.lock().unwrap().get(id).cloned();
+    if let Some((at, models)) = known {
+        if now().saturating_sub(at) < DAY {
+            return Ok(models);
+        }
+    }
+    let output = run(app, home, &["models"], 60).await?;
+    let models: Vec<Model> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        // Other lines tell what agy is doing.
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(id, name)| Model {
+            id: id.trim().to_owned(),
+            name: name.trim().to_owned(),
+        })
+        .filter(|model| valid_model(&model.id) && !model.name.is_empty())
+        .collect();
+    if !output.success || models.is_empty() {
+        return Err(classify(&output.text));
+    }
+    store(app)
+        .models
+        .lock()
+        .unwrap()
+        .insert(id.to_owned(), (now(), models.clone()));
+    Ok(models)
+}
+
+/// Becomes part of a command.
+pub fn valid_model(id: &str) -> bool {
+    !id.is_empty()
+        && !id.starts_with('-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._:/@".contains(c))
 }
 
 /// One saved conversation, as agy lists it.

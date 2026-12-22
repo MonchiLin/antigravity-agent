@@ -1,11 +1,20 @@
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { AppWindow, Copy, FolderOpen, History, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
-import { type FormEvent, useContext, useRef, useState } from "react";
-import { type Account, backend, type Project, type RemovedProject } from "../backend";
+import { AppWindow, Copy, FolderOpen, History, Pencil, Pin, PinOff, SlidersHorizontal, SquareTerminal, X } from "lucide-react";
+import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
+import {
+  type Account,
+  backend,
+  type Model,
+  type PermissionMode,
+  type Problem,
+  type Project,
+  type RemovedProject,
+  toProblem,
+} from "../backend";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { tightest } from "./AccountCard";
-import { Dialog, Grip, Menu, Notify } from "./ui";
+import { Dialog, Grip, Menu, Notify, ProblemNote } from "./ui";
 
 export function ProjectRow({
   project,
@@ -55,15 +64,16 @@ export function ProjectRow({
   const [opening, setOpening] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [starting, setStarting] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   const account = accounts.find((a) => a.id === project.accountId);
 
   const open = () => launch(() => backend.openProject(project.id));
-  const launch = async (start: () => Promise<void>) => {
+  const launch = async (start: () => Promise<boolean>) => {
     setOpening(true);
     await run(async () => {
-      await start();
-      notify({ text: t("projectOpened", { name: project.name }) });
+      const values = { name: project.name, model: project.model?.name ?? "" };
+      notify({ text: t((await start()) ? "projectOpened" : "openedWithoutModel", values) });
     });
     setOpening(false);
   };
@@ -180,6 +190,12 @@ export function ProjectRow({
             disabled: !account || opening,
             onSelect: openApp,
           },
+          {
+            label: t("startOptions"),
+            icon: <SlidersHorizontal />,
+            disabled: !account,
+            onSelect: () => setStarting(true),
+          },
           { label: t("rename"), icon: <Pencil />, onSelect: () => setRenaming(true) },
           {
             label: t(project.pinned ? "unpin" : "pin"),
@@ -205,8 +221,92 @@ export function ProjectRow({
           },
         ]}
       />
+      {starting && account && (
+        <StartDialog
+          project={project}
+          accountId={account.id}
+          run={run}
+          onClose={() => setStarting(false)}
+        />
+      )}
       {renaming && <RenameDialog project={project} run={run} onClose={() => setRenaming(false)} />}
     </li>
+  );
+}
+
+function StartDialog({
+  project,
+  accountId,
+  run,
+  onClose,
+}: {
+  project: Project;
+  accountId: string;
+  run: (action: () => Promise<unknown>) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const [models, setModels] = useState<Model[] | null>(null);
+  const [model, setModel] = useState(project.model);
+  const [mode, setMode] = useState(project.mode);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  useEffect(() => {
+    backend.listModels(accountId).then(setModels, (error) => setProblem(toProblem(error)));
+  }, [accountId]);
+  // Chosen for another account, or gone since.
+  const missing = model && models && !models.some((m) => m.id === model.id);
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    onClose();
+    run(() => backend.setProjectStart(project.id, model, mode));
+  };
+  return (
+    <Dialog title={t("startTitle", { name: project.name })} onClose={onClose}>
+      {problem && <ProblemNote problem={problem} />}
+      <form onSubmit={save}>
+        <small>{t("startHint")}</small>
+        <label className="row">
+          {t("model")}
+          <select
+            value={model?.id ?? ""}
+            disabled={!models}
+            onChange={(event) =>
+              setModel(models?.find((m) => m.id === event.target.value) ?? null)
+            }
+          >
+            <option value="">{models || problem ? t("modelDefault") : t("loading")}</option>
+            {model && (missing || !models) && (
+              <option value={model.id}>
+                {missing ? t("modelMissing", { name: model.name }) : model.name}
+              </option>
+            )}
+            {models?.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="row">
+          {t("permissionMode")}
+          <select
+            value={mode ?? ""}
+            onChange={(event) => setMode((event.target.value || null) as PermissionMode | null)}
+          >
+            <option value="">{t("modelDefault")}</option>
+            <option value="plan">{t("modePlan")}</option>
+            <option value="accept-edits">{t("modeEdits")}</option>
+            <option value="auto">{t("modeAuto")}</option>
+          </select>
+        </label>
+        <footer>
+          <button type="button" className="button" onClick={onClose}>
+            {t("cancel")}
+          </button>
+          <button className="button primary">{t("save")}</button>
+        </footer>
+      </form>
+    </Dialog>
   );
 }
 

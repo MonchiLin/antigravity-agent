@@ -203,8 +203,9 @@ export function App() {
 
   const openProject = (project: Project) =>
     run(async () => {
-      await backend.openProject(project.id);
-      setNotice({ text: t("projectOpened", { name: project.name }) });
+      const values = { name: project.name, model: project.model?.name ?? "" };
+      const complete = await backend.openProject(project.id);
+      setNotice({ text: t(complete ? "projectOpened" : "openedWithoutModel", values) });
     });
 
   const talking = open?.kind === "conversations" && accounts.find((a) => a.id === open.id);

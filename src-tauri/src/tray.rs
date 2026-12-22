@@ -305,7 +305,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     let (app, id) = (app.clone(), id.to_owned());
     tauri::async_runtime::spawn(async move {
         let result = match id.split_once(':') {
-            Some(("project", id)) => switch::open_project(&app, id).await,
+            Some(("project", id)) => switch::open_project(&app, id).await.map(drop),
             Some(("app", id)) => desktop::open(&app, id),
             Some(("close", id)) => desktop::close(&app, id).await,
             _ => match id.as_str() {
