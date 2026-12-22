@@ -317,6 +317,8 @@ pub struct Snapshot {
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
     pub recovery: Option<Recovery>,
+    /// Projects with a conversation to go on with.
+    pub resumable: Vec<String>,
     /// A problem from outside the window, such as the tray menu.
     pub unexplained: Option<Problem>,
     /// The account each project could move to, by project.

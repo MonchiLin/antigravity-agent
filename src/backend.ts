@@ -103,6 +103,8 @@ export type State = {
   unexplained: Problem | null;
   /** Set when the saved data was damaged, until it is dismissed. */
   recovery: "restored" | "lost" | null;
+  /** Projects with a conversation to go on with. */
+  resumable: string[];
   /** The account each project could move to, by project. */
   suggestions: Record<string, string>;
   appAccounts: Record<string, AppAccount>;
@@ -140,6 +142,8 @@ export const backend = {
   removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
   openProject: (id: string) => invoke<void>("open_project", { id }),
+  /** Opens the project at its last conversation. */
+  resumeProject: (id: string) => invoke<void>("resume_project", { id }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
   copyText: (text: string) => invoke<void>("copy_text", { text }),

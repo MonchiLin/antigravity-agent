@@ -253,6 +253,12 @@ async fn open_project(app: AppHandle, id: String) -> Result<()> {
     switch::open_project(&app, &id).await
 }
 
+/// Opens the project at its last conversation.
+#[tauri::command]
+async fn resume_project(app: AppHandle, id: String) -> Result<()> {
+    switch::resume(&app, &id).await
+}
+
 /// Moves the project to the suggested account and opens it there.
 #[tauri::command]
 async fn switch_project(app: AppHandle, id: String) -> Result<()> {
@@ -496,6 +502,7 @@ pub fn run() {
             restore_project,
             open_project,
             switch_project,
+            resume_project,
             open_app,
             close_app,
             open_app_logs,
