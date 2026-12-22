@@ -20,11 +20,15 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use uuid::Uuid;
 
 use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
 use store::{publish, snapshot, store, update, Store};
 
+const WINDOW_STATE: StateFlags = StateFlags::SIZE
+    .union(StateFlags::POSITION)
+    .union(StateFlags::MAXIMIZED);
 /// Given when the system starts the app at login.
 const IN_TRAY: &str = "--in-tray";
 const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
@@ -411,6 +415,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                // Whether it is shown depends on how the app was started.
+                .with_state_flags(WINDOW_STATE)
+                .build(),
+        )
         .setup(|app| {
             let store = Store::open(app.path().app_local_data_dir()?, app.path().home_dir()?)?;
             app.manage(store);
@@ -439,6 +449,9 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if store(window.app_handle()).data().settings.close_to_tray {
                     api.prevent_close();
+                    // The app may later be ended together with the computer, when
+                    // there is no time left to save.
+                    let _ = window.app_handle().save_window_state(WINDOW_STATE);
                     let _ = window.hide();
                 }
             }
