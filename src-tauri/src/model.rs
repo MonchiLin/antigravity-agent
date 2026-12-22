@@ -282,6 +282,8 @@ pub struct Settings {
     pub check_updates: bool,
     /// A version the user doesn't want to hear about again.
     pub skipped_version: Option<String>,
+    /// Shows or hides the window from anywhere, such as "Control+Alt+KeyG".
+    pub hotkey: Option<String>,
     /// The steps for new users were closed or finished.
     pub guide_done: bool,
     /// Leave out addresses and user names, for screenshots.
@@ -303,6 +305,7 @@ impl Default for Settings {
             quota_alerts: true,
             hide_private: false,
             guide_done: false,
+            hotkey: None,
             check_updates: true,
             skipped_version: None,
             zoom: 100,

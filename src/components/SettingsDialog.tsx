@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { backend, type Problem, type Settings, type State, toProblem, ZOOMS } from "../backend";
 import { languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { shortcut } from "../shortcuts";
+import { pressed, readable, shortcut } from "../shortcuts";
 import type { Updates } from "../updates";
 import { Check, Dialog, ProblemNote } from "./ui";
 
@@ -23,6 +23,7 @@ export function SettingsDialog({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [agyCurrent, setAgyCurrent] = useState(false);
 
+  const [recording, setRecording] = useState(false);
   const [atLogin, setAtLogin] = useState<boolean | null>(null);
   useEffect(() => {
     backend.startsAtLogin().then(setAtLogin, () => {});
@@ -200,6 +201,38 @@ export function SettingsDialog({
           ))}
         </fieldset>
       )}
+      <div className="row">
+        <div>
+          {t("hotkey")}
+          <small aria-live="polite">
+            {settings.hotkey ? readable(settings.hotkey) : t("hotkeyNone")}
+          </small>
+        </div>
+        {settings.hotkey && !recording && (
+          <button className="button" onClick={() => change({ hotkey: null })}>
+            {t("clear")}
+          </button>
+        )}
+        <button
+          className="button"
+          aria-pressed={recording}
+          onClick={() => setRecording(true)}
+          onBlur={() => setRecording(false)}
+          onKeyDown={(event) => {
+            if (!recording) return;
+            // Also keeps Escape from closing the settings.
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.key === "Escape") return setRecording(false);
+            const keys = pressed(event);
+            if (!keys) return;
+            setRecording(false);
+            change({ hotkey: keys });
+          }}
+        >
+          {t(recording ? "hotkeyPress" : "hotkeyRecord")}
+        </button>
+      </div>
       <Check
         label={t("startAtLogin")}
         hint={t("startAtLoginHint")}
