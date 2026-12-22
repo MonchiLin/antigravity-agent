@@ -1,0 +1,364 @@
+//! Moves a project to another account when the current one runs out.
+//!
+//! Off by default, and only between accounts the user chose: Google doesn't
+//! support rotating accounts and may suspend those that take part. Nothing is
+//! changed outside the accounts' own homes.
+
+use std::collections::HashMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use rusqlite::{Connection, OpenFlags};
+use serde::{Deserialize, Serialize};
+use tauri::AppHandle;
+
+use crate::lang::pick;
+use crate::model::{now, Account, Data, Problem, Project, Quota, Result};
+use crate::store::{store, update};
+use crate::{accounts, agy, alerts, launch};
+
+/// Below this an account counts as used up.
+const EMPTY: f64 = 0.05;
+/// The other account needs at least this much, so projects don't move back and
+/// forth between two accounts that are both almost used up.
+const ENOUGH: f64 = 0.25;
+const DATA: &str = ".gemini/antigravity-cli";
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    #[default]
+    Off,
+    /// Offer the switch and wait for the user.
+    Ask,
+    Auto,
+}
+
+/// Which account each project could move to. Empty while this is turned off.
+pub fn suggestions(data: &Data) -> HashMap<String, String> {
+    if data.settings.switch_mode == Mode::Off {
+        return HashMap::new();
+    }
+    data.projects
+        .iter()
+        .filter_map(|p| Some((p.id.clone(), target(data, p)?.id.clone())))
+        .collect()
+}
+
+fn target<'a>(data: &'a Data, project: &Project) -> Option<&'a Account> {
+    let takes_part = |a: &&Account| data.settings.switch_accounts.contains(&a.id);
+    let current = data
+        .accounts
+        .iter()
+        .filter(takes_part)
+        .find(|a| Some(&a.id) == project.account_id.as_ref())?;
+    let empty: Vec<&str> = left(current.quota.as_ref()?)
+        .filter(|(_, left)| *left < EMPTY)
+        .map(|(name, _)| name)
+        .collect();
+    if empty.is_empty() {
+        return None;
+    }
+    data.accounts
+        .iter()
+        .filter(takes_part)
+        .filter(|a| a.id != current.id && a.problem.is_none())
+        // What counts is what the current account no longer has.
+        .filter_map(|a| {
+            let quota = a.quota.as_ref()?;
+            let least = empty
+                .iter()
+                .map(|name| left(quota).find(|(n, _)| n == name).map_or(0.0, |(_, l)| l))
+                .min_by(f64::total_cmp)?;
+            (least >= ENOUGH).then_some((a, least))
+        })
+        .max_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map(|(account, _)| account)
+}
+
+/// The tightest limit of each group of models.
+fn left(quota: &Quota) -> impl Iterator<Item = (&str, f64)> {
+    quota.groups.iter().filter_map(|group| {
+        let least = group
+            .buckets
+            .iter()
+            // A limit whose reset has passed is only waiting to be checked again.
+            .map(|b| {
+                if alerts::is_past(b.resets_at.as_deref()) {
+                    1.0
+                } else {
+                    b.remaining
+                }
+            })
+            .min_by(f64::total_cmp)?;
+        Some((group.name.as_str(), least))
+    })
+}
+
+/// Moves the project and its last conversation, then opens it.
+pub async fn switch(app: &AppHandle, project_id: &str) -> Result<Account> {
+    let (project, target) = {
+        let store = store(app);
+        let data = store.data();
+        let project = data
+            .projects
+            .iter()
+            .find(|p| p.id == project_id)
+            .cloned()
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        let target = target(&data, &project)
+            .cloned()
+            .ok_or_else(|| Problem::new("switch_none"))?;
+        (project, target)
+    };
+    let from = project
+        .account_id
+        .clone()
+        .ok_or_else(|| Problem::new("account_required"))?;
+    let (from_home, to_home) = {
+        let store = store(app);
+        (store.account_home(&from), store.account_home(&target.id))
+    };
+    let conversation = last_conversation(&from_home, Path::new(&project.path));
+    if let Some(id) = &conversation {
+        if state(app, &from_home, id).await? == State::Working {
+            return Err(Problem::new("switch_working"));
+        }
+        if state(app, &to_home, id).await? != State::Closed {
+            return Err(Problem::with("switch_open", &target.name));
+        }
+        let (from, to, id) = (from_home.clone(), to_home.clone(), id.clone());
+        tauri::async_runtime::spawn_blocking(move || copy_conversation(&from, &to, &id))
+            .await
+            .map_err(|e| Problem::with("switch_failed", e))?
+            .map_err(|e| Problem::with("switch_failed", e))?;
+    }
+    assign(app, project_id, &target.id)?;
+    if let Err(problem) = launch::open_project_at(app, project_id, conversation.as_deref()).await {
+        // Not opened, so the project stays where the user last saw it.
+        let _ = assign(app, project_id, &from);
+        return Err(problem);
+    }
+    Ok(target)
+}
+
+fn assign(app: &AppHandle, project_id: &str, account_id: &str) -> Result<()> {
+    update(app, |data| {
+        if let Some(project) = data.projects.iter_mut().find(|p| p.id == project_id) {
+            project.account_id = Some(account_id.to_owned());
+        }
+        Ok(())
+    })
+}
+
+/// Moves projects whose terminal is open and has finished its task.
+pub async fn run_due(app: &AppHandle) {
+    const RECENT: u64 = 7 * 24 * 60 * 60;
+    let due: Vec<(Project, PathBuf)> = {
+        let store = store(app);
+        let data = store.data();
+        if data.settings.switch_mode != Mode::Auto {
+            return;
+        }
+        data.projects
+            .iter()
+            .filter(|p| {
+                p.last_opened_at
+                    .is_some_and(|at| now().saturating_sub(at) < RECENT)
+            })
+            .filter(|p| target(&data, p).is_some())
+            .filter_map(|p| Some((p.clone(), store.account_home(p.account_id.as_ref()?))))
+            .collect()
+    };
+    for (project, home) in due {
+        let Some(id) = last_conversation(&home, Path::new(&project.path)) else {
+            continue;
+        };
+        // Closed projects move when they are opened the next time.
+        if state(app, &home, &id).await != Ok(State::Waiting) {
+            continue;
+        }
+        if let Ok(target) = switch(app, &project.id).await {
+            tell(app, &project, &target);
+        }
+    }
+}
+
+/// Whether opening this project should move it first.
+pub fn moves_on_open(app: &AppHandle, project_id: &str) -> bool {
+    let store = store(app);
+    let data = store.data();
+    data.settings.switch_mode == Mode::Auto
+        && data
+            .projects
+            .iter()
+            .any(|p| p.id == project_id && target(&data, p).is_some())
+}
+
+pub fn tell(app: &AppHandle, project: &Project, target: &Account) {
+    let (name, account) = (&project.name, &target.name);
+    let title = pick(
+        app,
+        [
+            format!("{name} now uses {account}"),
+            format!("{name} 已换到 {account}"),
+            format!("{name} 已換到 {account}"),
+        ],
+    );
+    let body = pick(
+        app,
+        [
+            "The previous account ran out. Continue in the new terminal and close the old one.",
+            "原来的账号额度不足。请在新终端里继续，旧终端可以关闭。",
+            "原來的帳號額度不足。請在新終端機裡繼續，舊終端機可以關閉。",
+        ],
+    );
+    alerts::notify(app, title, body.to_owned());
+}
+
+/// The conversation agy last had in this folder, from its own list.
+fn last_conversation(home: &Path, folder: &Path) -> Option<String> {
+    let list = fs::read(home.join(DATA).join("cache/last_conversations.json")).ok()?;
+    let list: HashMap<String, String> = serde_json::from_slice(&list).ok()?;
+    let wanted =
+        [Some(folder.to_owned()), folder.canonicalize().ok()].map(|p| p.map(|p| plain(&p)));
+    let id = list
+        .into_iter()
+        .find(|(path, _)| wanted.contains(&Some(plain(Path::new(path)))))?
+        .1;
+    // It becomes part of a path and of a command.
+    uuid::Uuid::parse_str(&id).is_ok().then_some(id)
+}
+
+/// The same folder can be written in several ways, above all on Windows.
+fn plain(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let text = text.trim_start_matches("//?/").trim_end_matches('/');
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text.to_owned()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum State {
+    /// No agy has it open, or the account doesn't have it.
+    Closed,
+    /// Open, and waiting for the user's next message.
+    Waiting,
+    Working,
+}
+
+async fn state(app: &AppHandle, home: &Path, id: &str) -> Result<State> {
+    if !file(home, id).is_file() {
+        return Ok(State::Closed);
+    }
+    if !agy::is_open(app, home, id).await? {
+        return Ok(State::Closed);
+    }
+    let index = home.join(DATA).join("conversation_summaries.db");
+    let status = read_only(&index).and_then(|db| {
+        db.query_row(
+            "select status from conversation_summaries where conversation_id = ?1",
+            [id],
+            |row| row.get::<_, String>(0),
+        )
+    });
+    // Anything unknown counts as working, so a task is never interrupted.
+    Ok(match status.as_deref() {
+        Ok("CASCADE_RUN_STATUS_IDLE") => State::Waiting,
+        _ => State::Working,
+    })
+}
+
+fn file(home: &Path, id: &str) -> PathBuf {
+    home.join(DATA)
+        .join("conversations")
+        .join(format!("{id}.db"))
+}
+
+fn read_only(path: &Path) -> rusqlite::Result<Connection> {
+    let db = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    db.busy_timeout(Duration::from_secs(5))?;
+    Ok(db)
+}
+
+/// Copies one conversation. The original stays, so nothing is lost if the other
+/// account can't open it.
+fn copy_conversation(from: &Path, to: &Path, id: &str) -> io::Result<()> {
+    let target = file(to, id);
+    fs::create_dir_all(target.parent().unwrap_or(to))?;
+    let part = target.with_extension("db.part");
+    remove(&part)?;
+    // SQLite makes the copy, because an open terminal keeps recent messages in a
+    // second file.
+    read_only(&file(from, id))
+        .and_then(|db| {
+            db.execute("vacuum into ?1", [part.to_string_lossy()])
+                .map(drop)
+        })
+        .map_err(io::Error::other)?;
+    // These belong to the copy that is being replaced.
+    for extra in ["db-wal", "db-shm"] {
+        remove(&target.with_extension(extra))?;
+    }
+    fs::rename(&part, &target)?;
+    // The files the conversation refers to, such as plans and images.
+    let files = from.join(DATA).join("brain").join(id);
+    if files.is_dir() {
+        copy_folder(&files, &to.join(DATA).join("brain").join(id))?;
+    }
+    Ok(())
+}
+
+fn remove(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let (kind, target) = (entry.file_type()?, to.join(entry.file_name()));
+        if kind.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Forgets a removed account.
+pub fn forget(data: &mut Data, id: &str) {
+    data.settings.switch_accounts.retain(|other| other != id);
+}
+
+/// Opens a project, on another account first when that is wanted.
+pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
+    if moves_on_open(app, project_id) {
+        match switch(app, project_id).await {
+            Ok(_) => return Ok(()),
+            // Still working or open elsewhere: open it as it is.
+            Err(p)
+                if ["switch_none", "switch_working", "switch_open"].contains(&p.code.as_str()) => {}
+            Err(problem) => return Err(problem),
+        }
+    }
+    launch::open_project_at(app, project_id, None).await
+}
+
+/// Only accounts that still exist can take part.
+pub fn check(app: &AppHandle, ids: &mut Vec<String>) {
+    ids.retain(|id| accounts::find(app, id).is_ok());
+    ids.dedup();
+}

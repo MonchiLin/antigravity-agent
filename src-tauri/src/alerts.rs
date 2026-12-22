@@ -74,6 +74,11 @@ fn same_period(before: Option<&str>, after: Option<&str>) -> bool {
     }
 }
 
+pub fn is_past(time: Option<&str>) -> bool {
+    time.and_then(parse)
+        .is_some_and(|at| at <= OffsetDateTime::now_utc())
+}
+
 fn parse(time: &str) -> Option<OffsetDateTime> {
     OffsetDateTime::parse(time, &Rfc3339).ok()
 }
@@ -190,7 +195,7 @@ pub fn show(app: &AppHandle, account: &Account, news: &[News]) {
 
 /// Clicking the notification brings up the window.
 #[cfg(windows)]
-fn notify(app: &AppHandle, title: String, body: String) {
+pub fn notify(app: &AppHandle, title: String, body: String) {
     use tauri_winrt_notification::Toast;
 
     // Windows only shows notifications of installed programs.
@@ -211,7 +216,7 @@ fn notify(app: &AppHandle, title: String, body: String) {
 }
 
 #[cfg(not(windows))]
-fn notify(app: &AppHandle, title: String, body: String) {
+pub fn notify(app: &AppHandle, title: String, body: String) {
     let app = app.clone();
     // Waits for the click.
     std::thread::spawn(move || {

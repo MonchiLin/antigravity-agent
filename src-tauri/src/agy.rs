@@ -496,6 +496,19 @@ pub async fn stop_server(app: &AppHandle, home: &Path) {
     let _ = run(app, home, &["server", "stop"], 15).await;
 }
 
+/// Whether some agy has this conversation open, from agy's own list.
+pub async fn is_open(app: &AppHandle, home: &Path, conversation: &str) -> Result<bool> {
+    let output = run(app, home, &["conversations", "list", "--limit", "0"], 30).await?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let line = text
+        .lines()
+        .find(|line| line.split_whitespace().next() == Some(conversation))
+        .ok_or_else(|| classify(&output.text))?;
+    // The title comes last and may contain anything, so only the columns before
+    // it are read: ID, size, unit, date, time, status.
+    Ok(line.split_whitespace().nth(5) != Some("idle"))
+}
+
 /// Turn agy's messages into something the interface can explain.
 pub fn classify(text: &str) -> Problem {
     let lower = text.to_lowercase();

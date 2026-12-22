@@ -10,6 +10,7 @@ mod model;
 mod share;
 mod signin;
 mod store;
+mod switch;
 mod tray;
 
 use std::path::Path;
@@ -184,7 +185,13 @@ async fn restore_project(app: AppHandle, removed: RemovedProject) -> Result<()> 
 
 #[tauri::command]
 async fn open_project(app: AppHandle, id: String) -> Result<()> {
-    launch::open_project(&app, &id).await
+    switch::open_project(&app, &id).await
+}
+
+/// Moves the project to the suggested account and opens it there.
+#[tauri::command]
+async fn switch_project(app: AppHandle, id: String) -> Result<()> {
+    switch::switch(&app, &id).await.map(drop)
 }
 
 #[tauri::command]
@@ -208,7 +215,8 @@ async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
 }
 
 #[tauri::command]
-async fn save_settings(app: AppHandle, settings: Settings) -> Result<()> {
+async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
+    switch::check(&app, &mut settings.switch_accounts);
     let path_changed = store(&app).data().settings.agy_path != settings.agy_path;
     update(&app, |data| {
         data.settings = settings;
@@ -286,6 +294,7 @@ pub fn run() {
                 publish(&handle);
                 loop {
                     accounts::refresh_due(&handle).await;
+                    switch::run_due(&handle).await;
                     tokio::time::sleep(Duration::from_secs(30)).await;
                 }
             });
@@ -317,6 +326,7 @@ pub fn run() {
             remove_project,
             restore_project,
             open_project,
+            switch_project,
             open_app,
             close_app,
             open_app_logs,

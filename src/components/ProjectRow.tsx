@@ -7,17 +7,21 @@ export function ProjectRow({
   project,
   accounts,
   ready,
+  suggestion,
   run,
   onRemoved,
 }: {
   project: Project;
   accounts: Account[];
   ready: boolean;
+  /** Has quota left while this project's account doesn't. */
+  suggestion: Account | undefined;
   run: (action: () => Promise<unknown>) => Promise<void>;
   onRemoved: (removed: RemovedProject) => void;
 }) {
   const { t } = useI18n();
   const [opening, setOpening] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const account = accounts.find((a) => a.id === project.accountId);
 
   const open = async () => {
@@ -26,11 +30,25 @@ export function ProjectRow({
     setOpening(false);
   };
 
+  const switchAccount = async () => {
+    setSwitching(true);
+    await run(() => backend.switchProject(project.id));
+    setSwitching(false);
+  };
+
   return (
     <li className="project">
       <div className="project-name">
         <h2>{project.name}</h2>
         <p title={project.path}>{project.path}</p>
+        {suggestion && account && (
+          <div className="suggestion">
+            <span>{t("switchLow", { name: account.name })}</span>
+            <button className="button small" disabled={!ready || switching} onClick={switchAccount}>
+              {switching ? t("switching") : t("switchTo", { name: suggestion.name })}
+            </button>
+          </div>
+        )}
       </div>
       <div className="picker" data-color={account?.color}>
         <select

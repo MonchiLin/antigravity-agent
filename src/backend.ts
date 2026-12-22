@@ -63,6 +63,9 @@ export type Settings = {
   closeToTray: boolean;
   refreshMinutes: number;
   quotaAlerts: boolean;
+  /** What to do when a project's account is used up. */
+  switchMode: "off" | "ask" | "auto";
+  switchAccounts: string[];
 };
 
 /** Which Google account an open desktop app turned out to use. */
@@ -79,6 +82,8 @@ export type State = {
   terminals: { id: string; label: string }[];
   refreshing: string[];
   installing: boolean;
+  /** The account each project could move to, by project. */
+  suggestions: Record<string, string>;
   appAccounts: Record<string, AppAccount>;
   /** Accounts whose desktop app is open. */
   running: string[];
@@ -105,6 +110,7 @@ export const backend = {
   removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
   openProject: (id: string) => invoke<void>("open_project", { id }),
+  switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
   openAppLogs: (accountId: string) => invoke<void>("open_app_logs", { accountId }),
   closeApp: (accountId: string) => invoke<void>("close_app", { accountId }),

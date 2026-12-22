@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use crate::model::{now, Account, AccountEdit, Data, Problem, Result};
 use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
-use crate::{agy, alerts, desktop};
+use crate::{agy, alerts, desktop, switch};
 
 /// Matches the account colours in styles.css.
 const COLORS: u8 = 6;
@@ -187,6 +187,7 @@ pub async fn remove(app: &AppHandle, id: &str) -> Result<()> {
     }
     update(app, |data| {
         data.accounts.retain(|a| a.id != id);
+        switch::forget(data, id);
         for project in &mut data.projects {
             if project.account_id.as_deref() == Some(id) {
                 project.account_id = None;
