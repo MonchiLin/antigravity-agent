@@ -62,7 +62,7 @@
 
 ## 不做的功能
 
-- 反代、账号池和自动换号，[原因](notes/rejected/2026-12-22-proxy-and-account-rotation.md)。
+- 反代和账号池，[原因](notes/rejected/2026-12-22-proxy-and-account-pool.md)。
 - 定时唤醒模型来刷新额度周期、修改客户端的设备标识：会给账号带来风险。
 - 导入导出 token：容易泄露。换电脑时重新登录即可。
 - 替换系统里的登录，[原因](notes/implemented/2026-12-22-separate-account-homes.md)。

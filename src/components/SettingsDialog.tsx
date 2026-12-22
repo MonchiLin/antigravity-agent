@@ -86,6 +86,41 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         checked={settings.quotaAlerts}
         onChange={(quotaAlerts) => change({ quotaAlerts })}
       />
+      <label className="row">
+        {t("switchMode")}
+        <select
+          value={settings.switchMode}
+          onChange={(event) => change({ switchMode: event.target.value as Settings["switchMode"] })}
+        >
+          <option value="off">{t("switchOff")}</option>
+          <option value="ask">{t("switchAsk")}</option>
+          <option value="auto">{t("switchAuto")}</option>
+        </select>
+      </label>
+      {settings.switchMode !== "off" && (
+        <fieldset>
+          <p className="problem">{t("switchRisk")}</p>
+          <legend className="hidden">{t("switchAccounts")}</legend>
+          <div>
+            {t("switchAccounts")}
+            <small>{t("switchAccountsHint")}</small>
+          </div>
+          {state.accounts.map(({ id, name }) => (
+            <Check
+              key={id}
+              label={name}
+              checked={settings.switchAccounts.includes(id)}
+              onChange={(on) =>
+                change({
+                  switchAccounts: on
+                    ? [...settings.switchAccounts, id]
+                    : settings.switchAccounts.filter((other) => other !== id),
+                })
+              }
+            />
+          ))}
+        </fieldset>
+      )}
       <Check
         label={t("closeToTray")}
         checked={settings.closeToTray}

@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager, Wry};
 
 use crate::lang::pick;
 use crate::store::store;
-use crate::{accounts, launch};
+use crate::{accounts, switch};
 
 const ID: &str = "main";
 const RECENT: usize = 6;
@@ -101,7 +101,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         let (app, project) = (app.clone(), project.to_owned());
         tauri::async_runtime::spawn(async move {
             // The window explains what is missing when the project can't open.
-            if launch::open_project(&app, &project).await.is_err() {
+            if switch::open_project(&app, &project).await.is_err() {
                 show_window(&app);
             }
         });

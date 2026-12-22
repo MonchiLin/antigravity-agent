@@ -18,7 +18,7 @@ cd src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 - 登录和刷新 token 只交给官方 `agy` 和 Antigravity。只有 `local.rs` 和 `desktop.rs` 可以复制登录文件，内容不解析、不改写、不进日志。
 - 不写系统凭据，不改用户原有的 `~/.gemini`。
 - 移除账号时只删它自己的登录副本，不运行 `agy logout`。
-- 不做反代、账号池和自动换号（[原因](docs/notes/rejected/2026-12-22-proxy-and-account-rotation.md)）。
+- 不做反代和账号池（[原因](docs/notes/rejected/2026-12-22-proxy-and-account-pool.md)）。换账号默认关闭，只在用户选定的账号之间进行，不打断任务（[决定](docs/notes/implemented/2026-12-23-switch-account-when-empty.md)）。
 - 界面文字三种语言一起改：`src/i18n.ts`。
 
 ## 提交

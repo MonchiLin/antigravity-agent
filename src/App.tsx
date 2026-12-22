@@ -217,6 +217,7 @@ export function App() {
                       project={project}
                       accounts={accounts}
                       ready={ready}
+                      suggestion={accounts.find((a) => a.id === state.suggestions[project.id])}
                       run={run}
                       onRemoved={(removed) =>
                         setNotice({

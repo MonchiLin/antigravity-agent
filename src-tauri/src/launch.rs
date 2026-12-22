@@ -10,7 +10,12 @@ use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
 use crate::{accounts, agy, share};
 
-pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
+/// Opens the project, at one of its earlier conversations if given.
+pub async fn open_project_at(
+    app: &AppHandle,
+    project_id: &str,
+    conversation: Option<&str>,
+) -> Result<()> {
     let (project, terminal) = {
         let store = store(app);
         let data = store.data();
@@ -44,7 +49,10 @@ pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
         .or_else(|| terminals.first().map(|t| t.id.to_owned()))
         .ok_or_else(|| Problem::new("terminal_missing"))?;
     let title = format!("{} · {}", project.name, account.name);
-    open(&terminal, &title, &binary, &home, folder, &env)
+    let args: Vec<&str> = conversation
+        .map(|id| vec!["--conversation", id])
+        .unwrap_or_default();
+    open(&terminal, &title, &binary, &args, &home, folder, &env)
         .map_err(|e| Problem::with("terminal_failed", e))?;
     update(app, |data| {
         if let Some(project) = data.projects.iter_mut().find(|p| p.id == project_id) {
@@ -83,6 +91,7 @@ fn open(
     terminal: &str,
     title: &str,
     binary: &Path,
+    args: &[&str],
     _home: &Path,
     folder: &Path,
     env: &[(&'static str, OsString)],
@@ -107,7 +116,11 @@ fn open(
         "Set-Location -LiteralPath {}\n",
         powershell_quote(&folder.to_string_lossy())
     );
-    script += &format!("& {}\n", powershell_quote(&binary.to_string_lossy()));
+    script += &format!("& {}", powershell_quote(&binary.to_string_lossy()));
+    for arg in args {
+        script += &format!(" {}", powershell_quote(arg));
+    }
+    script.push('\n');
     let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
     let shell = ["-NoLogo", "-NoExit", "-EncodedCommand", &encoded];
@@ -191,6 +204,7 @@ fn open(
     terminal: &str,
     title: &str,
     binary: &Path,
+    args: &[&str],
     home: &Path,
     folder: &Path,
     env: &[(&'static str, OsString)],
@@ -207,7 +221,11 @@ fn open(
     }
     script += &format!("printf '\\033]0;%s\\007' {}\n", quote(title));
     script += &format!("cd {} || exit 1\n", quote(&folder.to_string_lossy()));
-    script += &format!("{}\n", quote(&binary.to_string_lossy()));
+    script += &quote(&binary.to_string_lossy());
+    for arg in args {
+        script += &format!(" {}", quote(arg));
+    }
+    script.push('\n');
     // Leave a shell open so errors stay readable.
     script += "exec \"${SHELL:-/bin/sh}\"\n";
     let file = home.join("open.command");

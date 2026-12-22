@@ -44,7 +44,18 @@ Good to know:
 - Keeping accounts apart relies on Antigravity's `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` switch. Google doesn't document it, and it may change.
 - `agy` and the desktop app opened from here use the account's own home folder. Git, npm, Cargo, Go and Gradle use your settings by default. Turn on SSH keys in the account's settings if you need them.
 
-This project isn't affiliated with Google. It has no proxy, account pool or automatic rotation. Follow the [Antigravity terms](https://antigravity.google/terms).
+## Switching accounts when quota runs out
+
+When a project's account is nearly used up, the project and its last conversation can move to another account. This is **off by default**. You turn it on in Settings, and it only switches between the accounts you choose.
+
+**Google [doesn't support rotating accounts](https://antigravity.google/docs/faq), and accounts that take part may be suspended. Decide for yourself whether to use it.** The last conversation is copied to the other account, so don't mix work and personal accounts.
+
+- **Offer another account**: a switch button appears next to the project, and nothing happens until you select it.
+- **Switch automatically**: switches once the current task is done, then continues the conversation in a new terminal.
+
+It only affects projects opened from this app. The sign-in already on your computer and the desktop app stay as they are.
+
+This project isn't affiliated with Google. It has no proxy or account pool. Follow the [Antigravity terms](https://antigravity.google/terms).
 
 ## Upgrading from 1.x
 

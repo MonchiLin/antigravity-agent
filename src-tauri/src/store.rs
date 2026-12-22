@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::hub::AppAccount;
 use crate::model::{AgyInfo, Data, Problem, Result, Snapshot};
 use crate::signin::Session;
-use crate::{desktop, launch, tray};
+use crate::{desktop, launch, switch, tray};
 
 /// Marks a home created for a sign-in that has not finished yet.
 const PENDING: &str = ".pending-sign-in";
@@ -136,6 +136,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
     Snapshot {
+        suggestions: switch::suggestions(&data),
         accounts: data.accounts,
         projects: data.projects,
         settings: data.settings,

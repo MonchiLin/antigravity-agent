@@ -569,6 +569,25 @@ progress::-webkit-progress-value {
   color: var(--soft);
 }
 
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 5px;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.suggestion span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion .button {
+  color: var(--text);
+}
+
 .picker {
   display: flex;
   align-items: center;
@@ -715,6 +734,15 @@ fieldset {
 legend {
   padding: 0;
   font-weight: 500;
+}
+
+legend.hidden {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+fieldset small {
+  display: block;
 }
 
 fieldset > .check {

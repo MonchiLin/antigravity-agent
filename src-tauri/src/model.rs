@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::alerts::Alert;
 use crate::hub::AppAccount;
+use crate::switch::Mode;
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -158,6 +159,10 @@ pub struct Settings {
     pub app_path: Option<String>,
     pub close_to_tray: bool,
     /// Minutes between quota checks. Zero turns them off.
+    /// What to do when a project's account is used up.
+    pub switch_mode: Mode,
+    /// The accounts that may take over from each other.
+    pub switch_accounts: Vec<String>,
     /// Notify when quota runs low and when it is back.
     pub quota_alerts: bool,
     pub refresh_minutes: u64,
@@ -173,6 +178,8 @@ impl Default for Settings {
             close_to_tray: true,
             refresh_minutes: 15,
             quota_alerts: true,
+            switch_mode: Mode::Off,
+            switch_accounts: Vec::new(),
         }
     }
 }
@@ -215,6 +222,8 @@ pub struct Snapshot {
     pub app: Option<String>,
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
+    /// The account each project could move to, by project.
+    pub suggestions: HashMap<String, String>,
     /// agy is being installed or updated.
     pub installing: bool,
     /// For accounts whose desktop app was opened from here.
