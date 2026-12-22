@@ -3,7 +3,8 @@ use std::path::Path;
 
 use tauri::AppHandle;
 
-use crate::model::{now, Account, Data, Problem, Result};
+use crate::model::{now, Account, AccountEdit, Data, Problem, Result};
+use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
 use crate::{agy, desktop};
 
@@ -61,6 +62,8 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             color,
             share_dev_config: true,
             share_ssh: false,
+            share_skills: false,
+            share_plugins: false,
             created_at: now(),
             quota: None,
             problem: None,
@@ -69,31 +72,33 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
     })
 }
 
-pub fn edit(
-    app: &AppHandle,
-    id: &str,
-    name: &str,
-    share_dev_config: bool,
-    share_ssh: bool,
-) -> Result<()> {
-    let name = valid_name(name)?;
+pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
+    let name = valid_name(&edit.name)?;
     let current = find(app, id)?;
-    if current.share_ssh != share_ssh {
-        let (home, real_home) = {
-            let store = store(app);
-            (store.account_home(id), store.real_home.clone())
-        };
-        if share_ssh {
+    let (home, real_home) = {
+        let store = store(app);
+        (store.account_home(id), store.real_home.clone())
+    };
+    if current.share_ssh != edit.share_ssh {
+        if edit.share_ssh {
             link_ssh(&real_home, &home)?;
         } else {
             unlink_ssh(&home)?;
         }
     }
+    if current.share_skills != edit.share_skills {
+        share::set(&home, &real_home, Shared::Skills, edit.share_skills)?;
+    }
+    if current.share_plugins != edit.share_plugins {
+        share::set(&home, &real_home, Shared::Plugins, edit.share_plugins)?;
+    }
     update(app, |data| {
         let account = find_mut(data, id)?;
         account.name = name;
-        account.share_dev_config = share_dev_config;
-        account.share_ssh = share_ssh;
+        account.share_dev_config = edit.share_dev_config;
+        account.share_ssh = edit.share_ssh;
+        account.share_skills = edit.share_skills;
+        account.share_plugins = edit.share_plugins;
         Ok(())
     })
 }

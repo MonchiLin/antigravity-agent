@@ -49,11 +49,27 @@ pub struct Account {
     pub share_dev_config: bool,
     /// Link the real `~/.ssh` into the account's home.
     pub share_ssh: bool,
+    /// Load the user's own skills and plugins as well as the account's.
+    #[serde(default)]
+    pub share_skills: bool,
+    #[serde(default)]
+    pub share_plugins: bool,
     pub created_at: u64,
     #[serde(default)]
     pub quota: Option<Quota>,
     #[serde(default)]
     pub problem: Option<Problem>,
+}
+
+/// What the user can change about an account.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountEdit {
+    pub name: String,
+    pub share_dev_config: bool,
+    pub share_ssh: bool,
+    pub share_skills: bool,
+    pub share_plugins: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

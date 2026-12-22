@@ -22,9 +22,16 @@ export type Account = {
   color: number;
   shareDevConfig: boolean;
   shareSsh: boolean;
+  shareSkills: boolean;
+  sharePlugins: boolean;
   quota: Quota | null;
   problem: Problem | null;
 };
+
+export type AccountEdit = Pick<
+  Account,
+  "name" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins"
+>;
 
 export type Project = {
   id: string;
@@ -68,8 +75,7 @@ export const backend = {
   finishSignIn: (sessionId: string, code: string) =>
     invoke<string>("finish_sign_in", { sessionId, code }),
   cancelSignIn: () => invoke<void>("cancel_sign_in"),
-  editAccount: (account: Pick<Account, "id" | "name" | "shareDevConfig" | "shareSsh">) =>
-    invoke<void>("edit_account", { ...account }),
+  editAccount: (id: string, edit: AccountEdit) => invoke<void>("edit_account", { id, edit }),
   removeAccount: (id: string) => invoke<void>("remove_account", { id }),
   refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
   refreshAll: () => invoke<void>("refresh_all"),

@@ -5,6 +5,7 @@ mod hub;
 mod launch;
 mod local;
 mod model;
+mod share;
 mod signin;
 mod store;
 mod tray;
@@ -16,7 +17,7 @@ use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
-use model::{Problem, Project, Result, Settings, Snapshot};
+use model::{AccountEdit, Problem, Project, Result, Settings, Snapshot};
 use store::{publish, snapshot, store, update, Store};
 
 const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
@@ -56,14 +57,8 @@ async fn cancel_sign_in(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn edit_account(
-    app: AppHandle,
-    id: String,
-    name: String,
-    share_dev_config: bool,
-    share_ssh: bool,
-) -> Result<()> {
-    accounts::edit(&app, &id, &name, share_dev_config, share_ssh)
+async fn edit_account(app: AppHandle, id: String, edit: AccountEdit) -> Result<()> {
+    accounts::edit(&app, &id, edit)
 }
 
 #[tauri::command]
