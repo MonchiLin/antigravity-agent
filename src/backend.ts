@@ -138,6 +138,8 @@ export const backend = {
   openAppLogs: (accountId: string) => invoke<void>("open_app_logs", { accountId }),
   closeApp: (accountId: string) => invoke<void>("close_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  startsAtLogin: () => invoke<boolean>("starts_at_login"),
+  startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
   detectAgy: () => invoke<void>("detect_agy"),
   /** Installs agy, or updates it when it is already there. */
   installAgy: () => invoke<void>("install_agy"),
