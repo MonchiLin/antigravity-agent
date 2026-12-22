@@ -34,6 +34,9 @@ base64 = "0.22"
 junction = "1"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # Searching agy for its isolation switch is too slow without this.
 [profile.dev.package.memchr]
 opt-level = 3

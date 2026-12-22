@@ -88,6 +88,11 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
         // Only the look, so a problem here must not keep the app from opening.
         let _ = share::copy_appearance(&home, &store(app).real_home, &app_data, &real_app_data);
     }
+    // A running app would overwrite the change, and already has it.
+    if !is_running(&home) {
+        // Unreadable settings are left for the app itself to deal with.
+        let _ = share::stop_updates(&app_data);
+    }
     share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
     start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
     hub::check(app, &account.id, home);
@@ -120,6 +125,27 @@ fn start(binary: &Path, home: &Path, env: &[(&'static str, OsString)]) -> io::Re
     // Collect the exit status so no zombie process is left behind.
     std::thread::spawn(move || child.wait());
     Ok(())
+}
+
+/// Whether the account's window is open, judged by the lock its app holds on
+/// the data folder.
+pub fn is_running(home: &Path) -> bool {
+    let data = home.join(USER_DATA);
+    #[cfg(windows)]
+    {
+        // Held open without sharing while the app runs, and left behind after a crash.
+        let lock = data.join("lockfile");
+        lock.exists() && fs::OpenOptions::new().write(true).open(lock).is_err()
+    }
+    #[cfg(unix)]
+    {
+        // A link to "host-pid", which also stays behind after a crash.
+        fs::read_link(data.join("SingletonLock"))
+            .ok()
+            .and_then(|target| target.to_str()?.rsplit('-').next()?.parse().ok())
+            // SAFETY: signal 0 only checks whether the process exists.
+            .is_some_and(|pid| unsafe { libc::kill(pid, 0) } == 0)
+    }
 }
 
 /// Copies the account's agy sign-in to where the app looks, unless the app
