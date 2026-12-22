@@ -5,6 +5,9 @@ import { useI18n } from "../i18n";
 import { Privacy, usePrivate } from "../privacy";
 import { Check, Dialog, Notify, ProblemNote } from "./ui";
 
+/** In the order of the colours in styles.css. */
+const COLORS = ["color0", "color1", "color2", "color3", "color4", "color5"] as const;
+
 export function AccountDialog({
   account,
   onClose,
@@ -20,6 +23,7 @@ export function AccountDialog({
   const notify = useContext(Notify);
   const [edit, setEdit] = useState<AccountEdit>({
     name: account.name,
+    color: account.color,
     note: account.note,
     shareDevConfig: account.shareDevConfig,
     shareSsh: account.shareSsh,
@@ -101,6 +105,21 @@ export function AccountDialog({
             onChange={(event) => change({ name: event.target.value })}
           />
         </label>
+        <fieldset className="colors">
+          <legend>{t("color")}</legend>
+          {COLORS.map((label, color) => (
+            <input
+              key={label}
+              type="radio"
+              name="color"
+              data-color={color}
+              title={t(label)}
+              aria-label={t(label)}
+              checked={edit.color === color}
+              onChange={() => change({ color })}
+            />
+          ))}
+        </fieldset>
         <label className="field">
           {t("note")}
           <textarea

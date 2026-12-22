@@ -102,6 +102,7 @@ pub struct Plan {
 #[serde(rename_all = "camelCase")]
 pub struct AccountEdit {
     pub name: String,
+    pub color: u8,
     pub note: String,
     pub share_dev_config: bool,
     pub share_ssh: bool,
