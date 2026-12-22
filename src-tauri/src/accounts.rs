@@ -67,6 +67,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             share_plugins: false,
             shared_mcp: Vec::new(),
             created_at: now(),
+            plan: None,
             quota: None,
             problem: None,
         });
@@ -223,6 +224,12 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
     publish(app);
     let home = store(app).account_home(id);
     let result = agy::quota(app, &home).await;
+    // Plans rarely change, so one look a day is enough.
+    let plan = if result.is_ok() && plan_is_due(app, id) {
+        agy::plan(app, &home).await
+    } else {
+        None
+    };
     store(app).refreshing.lock().unwrap().remove(id);
     update(app, |data| {
         let account = find_mut(data, id)?;
@@ -230,12 +237,29 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
             Ok(quota) => {
                 account.quota = Some(quota);
                 account.problem = None;
+                // Keep the last known plan when agy doesn't report one.
+                if plan.is_some() {
+                    account.plan = plan;
+                }
             }
             // Keep the last known numbers next to the problem.
             Err(problem) => account.problem = Some(problem),
         }
         Ok(())
     })
+}
+
+fn plan_is_due(app: &AppHandle, id: &str) -> bool {
+    const DAY: u64 = 24 * 60 * 60;
+    let store = store(app);
+    let mut checks = store.plan_checks.lock().unwrap();
+    let due = checks
+        .get(id)
+        .is_none_or(|at| now().saturating_sub(*at) >= DAY);
+    if due {
+        checks.insert(id.to_owned(), now());
+    }
+    due
 }
 
 pub fn refresh_in_background(app: &AppHandle, id: String) {

@@ -60,10 +60,19 @@ pub struct Account {
     #[serde(default)]
     pub shared_mcp: Vec<String>,
     pub created_at: u64,
+    /// The plan as agy names it, such as "Google AI Pro".
+    #[serde(default)]
+    pub plan: Option<Plan>,
     #[serde(default)]
     pub quota: Option<Quota>,
     #[serde(default)]
     pub problem: Option<Problem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Plan {
+    pub id: String,
+    pub name: String,
 }
 
 /// What the user can change about an account.

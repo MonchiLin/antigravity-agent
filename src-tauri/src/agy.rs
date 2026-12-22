@@ -11,10 +11,12 @@ use std::process::Stdio;
 use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
+use serde_json::Value;
 use tauri::AppHandle;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
-use crate::model::{now, AgyInfo, Problem, Quota, QuotaBucket, QuotaGroup, Result};
+use crate::model::{now, AgyInfo, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
 use crate::store::{publish, store};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
@@ -272,6 +274,56 @@ pub async fn quota(app: &AppHandle, home: &Path) -> Result<Quota> {
         return Err(classify(&output.text));
     }
     parse_quota(&output.stdout).ok_or_else(|| classify(&output.text))
+}
+
+/// The account's plan. `agy usage` leaves it out, but agy's server for editors
+/// (ACP) reports it when a client signs in. No message is sent to a model.
+pub async fn plan(app: &AppHandle, home: &Path) -> Option<Plan> {
+    let binary = ready(app).await.ok()?;
+    let mut child = command(&binary, home, &store(app).real_home)
+        .arg("acp")
+        .stdin(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let mut lines = BufReader::new(child.stdout.take()?).lines();
+    let ask = async {
+        // This method reuses the saved sign-in. The account is signed in, as
+        // its quota was just read, so agy doesn't open a browser here.
+        stdin
+            .write_all(
+                concat!(
+                    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}"#,
+                    "\n",
+                    r#"{"jsonrpc":"2.0","id":2,"method":"authenticate","params":{"methodId":"oauth-personal"}}"#,
+                    "\n"
+                )
+                .as_bytes(),
+            )
+            .await
+            .ok()?;
+        while let Some(line) = lines.next_line().await.ok()? {
+            let Ok(reply) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if reply["id"] == 2 {
+                let tier = reply["result"]["_meta"]["antigravity"]["tier"].clone();
+                return serde_json::from_value(tier).ok();
+            }
+        }
+        None
+    };
+    let plan = tokio::time::timeout(Duration::from_secs(20), ask).await;
+    // agy ends by itself once its input closes.
+    drop(stdin);
+    if tokio::time::timeout(Duration::from_secs(5), child.wait())
+        .await
+        .is_err()
+    {
+        let _ = child.kill().await;
+    }
+    plan.ok().flatten()
 }
 
 fn parse_quota(json: &[u8]) -> Option<Quota> {

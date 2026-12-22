@@ -26,6 +26,7 @@ export type Account = {
   shareSkills: boolean;
   sharePlugins: boolean;
   sharedMcp: string[];
+  plan: { id: string; name: string } | null;
   quota: Quota | null;
   problem: Problem | null;
 };

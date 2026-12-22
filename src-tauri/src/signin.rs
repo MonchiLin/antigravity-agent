@@ -228,6 +228,7 @@ async fn complete(app: &AppHandle, session: &mut Session, code: &str) -> Result<
                 account.email = Some(email);
                 account.problem = None;
                 account.quota = None;
+                store(app).plan_checks.lock().unwrap().remove(&id);
                 Ok(())
             })?
         }

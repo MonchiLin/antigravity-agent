@@ -85,7 +85,15 @@ export function AccountCard({
           </button>
         )}
         <div>
-          <h2>{account.name}</h2>
+          <h2>
+            {account.name}
+            {account.plan && (
+              // agy calls the free plan by the name of its quota.
+              <span className="plan">
+                {account.plan.id === "free-tier" ? t("freePlan") : account.plan.name}
+              </span>
+            )}
+          </h2>
           {account.email && <p title={account.email}>{account.email}</p>}
           {account.note && <p className="note">{account.note}</p>}
         </div>
