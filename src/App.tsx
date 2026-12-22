@@ -63,9 +63,12 @@ export function App() {
     const stop = listen<State>("state", (event) => setState(event.payload));
     // Ask only after listening, so no change slips in between.
     stop.then(backend.state).then(setState, (error) => setProblem(toProblem(error)));
+    // From the tray menu, which has no place to explain anything.
+    const stopProblems = listen<Problem>("problem", (event) => setProblem(event.payload));
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => {
       clearInterval(timer);
+      stopProblems.then((unlisten) => unlisten());
       stop.then((unlisten) => unlisten());
     };
   }, []);
