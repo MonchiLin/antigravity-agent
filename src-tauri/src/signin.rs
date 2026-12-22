@@ -1,0 +1,248 @@
+//! Drives `agy login --no-browser`: agy prints a Google link, the user signs in
+//! and pastes the code back, and agy stores the result in the account's home.
+
+use std::process::Stdio;
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout};
+use uuid::Uuid;
+
+use crate::model::{Problem, Result};
+use crate::store::{store, update};
+use crate::{accounts, agy, desktop};
+
+pub struct Session {
+    id: String,
+    account_id: String,
+    /// Set when this sign-in creates an account instead of renewing one.
+    new_name: Option<String>,
+    url: String,
+    child: Child,
+    stdin: ChildStdin,
+    output: tauri::async_runtime::JoinHandle<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Started {
+    session_id: String,
+    url: String,
+}
+
+pub async fn start(app: &AppHandle, account_id: Option<String>, name: String) -> Result<Started> {
+    cancel(app).await;
+    let binary = agy::binary(app)?;
+    let (account_id, new_name) = match account_id {
+        Some(id) => {
+            accounts::find(app, &id)?;
+            (id, None)
+        }
+        None => (
+            Uuid::new_v4().to_string(),
+            Some(accounts::valid_name(&name)?),
+        ),
+    };
+    let home = match new_name {
+        Some(_) => store(app).create_pending_home(&account_id)?,
+        None => store(app).account_home(&account_id),
+    };
+
+    let opened = open_session(app, &binary, &home, account_id.clone(), new_name).await;
+    match opened {
+        Ok(session) => {
+            let started = Started {
+                session_id: session.id.clone(),
+                url: session.url.clone(),
+            };
+            *store(app).sign_in.lock().await = Some(session);
+            Ok(started)
+        }
+        Err(problem) => {
+            store(app).discard_pending_home(&account_id);
+            Err(problem)
+        }
+    }
+}
+
+async fn open_session(
+    app: &AppHandle,
+    binary: &std::path::Path,
+    home: &std::path::Path,
+    account_id: String,
+    new_name: Option<String>,
+) -> Result<Session> {
+    let mut child = agy::command(binary, home, &store(app).real_home)
+        .args(["login", "--no-browser"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|e| Problem::with("agy_failed", e))?;
+    let (Some(stdin), Some(mut stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        return Err(Problem::new("agy_failed"));
+    };
+
+    let mut seen = Vec::new();
+    let url = tokio::time::timeout(Duration::from_secs(30), read_url(&mut stdout, &mut seen))
+        .await
+        .map_err(|_| Problem::new("timeout"))?;
+    // Keep reading so agy never blocks on a full pipe.
+    let output = tauri::async_runtime::spawn(drain(stdout, stderr));
+    match url {
+        Some(url) => Ok(Session {
+            id: Uuid::new_v4().to_string(),
+            account_id,
+            new_name,
+            url,
+            child,
+            stdin,
+            output,
+        }),
+        None => {
+            let rest = output.await.unwrap_or_default();
+            Err(agy::classify(&format!(
+                "{}\n{rest}",
+                String::from_utf8_lossy(&seen)
+            )))
+        }
+    }
+}
+
+async fn read_url(stdout: &mut ChildStdout, seen: &mut Vec<u8>) -> Option<String> {
+    let mut chunk = [0u8; 2048];
+    loop {
+        let read = stdout.read(&mut chunk).await.ok()?;
+        if read == 0 {
+            return None;
+        }
+        seen.extend_from_slice(&chunk[..read]);
+        let text = String::from_utf8_lossy(seen);
+        // Only accept a link that is already followed by whitespace, so a link
+        // split across two reads is never cut short.
+        if let Some((complete, _)) = text.rsplit_once(char::is_whitespace) {
+            if let Some(url) = complete.split_whitespace().find(|w| is_google_sign_in(w)) {
+                return Some(url.to_owned());
+            }
+        }
+    }
+}
+
+fn is_google_sign_in(url: &str) -> bool {
+    url.starts_with("https://accounts.google.com/")
+}
+
+async fn drain(mut stdout: ChildStdout, mut stderr: ChildStderr) -> String {
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let _ = tokio::join!(stdout.read_to_end(&mut out), stderr.read_to_end(&mut err));
+    format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out),
+        String::from_utf8_lossy(&err)
+    )
+}
+
+pub async fn open_browser(app: &AppHandle) -> Result<()> {
+    let guard = store(app);
+    let session = guard.sign_in.lock().await;
+    let url = &session
+        .as_ref()
+        .ok_or_else(|| Problem::new("sign_in_expired"))?
+        .url;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| Problem::with("browser", e))
+}
+
+/// Finish the sign-in. A failed attempt always needs a new link, because agy
+/// exits after one code.
+pub async fn finish(app: &AppHandle, session_id: &str, code: &str) -> Result<String> {
+    let code = code.trim();
+    if code.is_empty() || code.chars().any(char::is_control) {
+        return Err(Problem::new("bad_code"));
+    }
+    let mut session = {
+        let guard = store(app);
+        let mut slot = guard.sign_in.lock().await;
+        match slot.take() {
+            Some(session) if session.id == session_id => session,
+            other => {
+                *slot = other;
+                return Err(Problem::new("sign_in_expired"));
+            }
+        }
+    };
+    let result = complete(app, &mut session, code).await;
+    let _ = session.child.kill().await;
+    if let Err(problem) = &result {
+        if session.new_name.is_some() {
+            store(app).discard_pending_home(&session.account_id);
+        } else if problem.code == "already_added" {
+            // agy already saved the wrong Google account in this home.
+            let home = store(app).account_home(&session.account_id);
+            let _ = accounts::remove_sign_in(&home);
+            let _ = update(app, |data| {
+                accounts::find_mut(data, &session.account_id)?.problem =
+                    Some(Problem::new("signed_out"));
+                Ok(())
+            });
+        }
+    }
+    result
+}
+
+async fn complete(app: &AppHandle, session: &mut Session, code: &str) -> Result<String> {
+    let line = format!("{code}\n");
+    session
+        .stdin
+        .write_all(line.as_bytes())
+        .await
+        .map_err(|_| Problem::new("sign_in_expired"))?;
+    let _ = session.stdin.flush().await;
+    let status = tokio::time::timeout(Duration::from_secs(90), session.child.wait())
+        .await
+        .map_err(|_| Problem::new("timeout"))?
+        .map_err(|e| Problem::with("agy_failed", e))?;
+    if !status.success() {
+        let text = (&mut session.output).await.unwrap_or_default();
+        let mut problem = agy::classify(&text);
+        if problem.code == "signed_out" {
+            problem.code = "bad_code".into();
+        }
+        return Err(problem);
+    }
+
+    let id = session.account_id.clone();
+    let home = store(app).account_home(&id);
+    let email = agy::email(app, &home).await?;
+    match &session.new_name {
+        Some(name) => accounts::add(app, &id, name, &email)?,
+        None => {
+            desktop::forget_sign_in(&home);
+            update(app, |data| {
+                accounts::check_email(data, &id, &email)?;
+                let account = accounts::find_mut(data, &id)?;
+                account.email = Some(email);
+                account.problem = None;
+                account.quota = None;
+                Ok(())
+            })?
+        }
+    }
+    store(app).confirm_home(&id);
+    accounts::refresh_in_background(app, id.clone());
+    Ok(id)
+}
+
+pub async fn cancel(app: &AppHandle) {
+    let session = store(app).sign_in.lock().await.take();
+    if let Some(mut session) = session {
+        let _ = session.child.kill().await;
+        if session.new_name.is_some() {
+            store(app).discard_pending_home(&session.account_id);
+        }
+    }
+}

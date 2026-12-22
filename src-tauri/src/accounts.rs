@@ -1,0 +1,258 @@
+use std::fs;
+use std::path::Path;
+
+use tauri::AppHandle;
+
+use crate::model::{now, Account, Data, Problem, Result};
+use crate::store::{publish, store, update};
+use crate::{agy, desktop};
+
+/// Matches the account colours in styles.css.
+const COLORS: u8 = 6;
+
+pub fn find(app: &AppHandle, id: &str) -> Result<Account> {
+    let store = store(app);
+    let data = store.data();
+    data.accounts
+        .iter()
+        .find(|a| a.id == id)
+        .cloned()
+        .ok_or_else(|| Problem::new("account_missing"))
+}
+
+pub fn find_mut<'a>(data: &'a mut Data, id: &str) -> Result<&'a mut Account> {
+    data.accounts
+        .iter_mut()
+        .find(|a| a.id == id)
+        .ok_or_else(|| Problem::new("account_missing"))
+}
+
+pub fn valid_name(name: &str) -> Result<String> {
+    match name.trim() {
+        "" => Err(Problem::new("name_required")),
+        name => Ok(name.to_owned()),
+    }
+}
+
+/// Fails when another account already uses this Google login.
+pub fn check_email(data: &Data, id: &str, email: &str) -> Result<()> {
+    let taken = data.accounts.iter().find(|a| {
+        a.id != id
+            && a.email
+                .as_deref()
+                .is_some_and(|e| e.eq_ignore_ascii_case(email))
+    });
+    match taken {
+        Some(other) => Err(Problem::with("already_added", &other.name)),
+        None => Ok(()),
+    }
+}
+
+pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
+    update(app, |data| {
+        check_email(data, id, email)?;
+        let color = (0..COLORS)
+            .min_by_key(|c| data.accounts.iter().filter(|a| a.color == *c).count())
+            .unwrap_or_default();
+        data.accounts.push(Account {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            email: Some(email.to_owned()),
+            color,
+            share_dev_config: true,
+            share_ssh: false,
+            created_at: now(),
+            quota: None,
+            problem: None,
+        });
+        Ok(())
+    })
+}
+
+pub fn edit(
+    app: &AppHandle,
+    id: &str,
+    name: &str,
+    share_dev_config: bool,
+    share_ssh: bool,
+) -> Result<()> {
+    let name = valid_name(name)?;
+    let current = find(app, id)?;
+    if current.share_ssh != share_ssh {
+        let (home, real_home) = {
+            let store = store(app);
+            (store.account_home(id), store.real_home.clone())
+        };
+        if share_ssh {
+            link_ssh(&real_home, &home)?;
+        } else {
+            unlink_ssh(&home)?;
+        }
+    }
+    update(app, |data| {
+        let account = find_mut(data, id)?;
+        account.name = name;
+        account.share_dev_config = share_dev_config;
+        account.share_ssh = share_ssh;
+        Ok(())
+    })
+}
+
+fn is_link(path: &Path) -> bool {
+    // True for symbolic links and for Windows directory junctions.
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+fn link_ssh(real_home: &Path, home: &Path) -> Result<()> {
+    let (source, link) = (real_home.join(".ssh"), home.join(".ssh"));
+    if !source.is_dir() {
+        return Err(Problem::new("ssh_missing"));
+    }
+    if is_link(&link) {
+        return Ok(());
+    }
+    if link.exists() {
+        return Err(Problem::new("ssh_exists"));
+    }
+    #[cfg(windows)]
+    let linked = junction::create(&source, &link);
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&source, &link);
+    linked.map_err(|e| Problem::with("storage", e))
+}
+
+/// Removes the link only. The real `~/.ssh` is never touched.
+fn unlink_ssh(home: &Path) -> Result<()> {
+    let link = home.join(".ssh");
+    if !is_link(&link) {
+        return Ok(());
+    }
+    #[cfg(windows)]
+    let removed = fs::remove_dir(&link);
+    #[cfg(unix)]
+    let removed = fs::remove_file(&link);
+    removed.map_err(|e| Problem::with("storage", e))
+}
+
+pub async fn remove(app: &AppHandle, id: &str) -> Result<()> {
+    find(app, id)?;
+    let home = store(app).account_home(id);
+    if home.exists() {
+        agy::stop_server(app, &home).await;
+        // Renaming fails while a terminal still uses the folder, so nothing is
+        // half deleted.
+        let leaving = home.with_file_name(format!("{id}.removed"));
+        fs::rename(&home, &leaving).map_err(|e| Problem::with("account_in_use", e))?;
+        if let Err(problem) = unlink_ssh(&leaving) {
+            let _ = fs::rename(&leaving, &home);
+            return Err(problem);
+        }
+        if let Err(problem) = remove_sign_in(&leaving) {
+            let _ = fs::rename(&leaving, &home);
+            return Err(problem);
+        }
+        // Conversations stay recoverable from the recycle bin.
+        trash::delete(&leaving).map_err(|e| Problem::with("storage", e))?;
+    }
+    update(app, |data| {
+        data.accounts.retain(|a| a.id != id);
+        for project in &mut data.projects {
+            if project.account_id.as_deref() == Some(id) {
+                project.account_id = None;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Deletes only this home's copy. `agy logout` isn't used, because an imported
+/// account shares its Google sign-in with the agy it was copied from.
+pub fn remove_sign_in(home: &Path) -> Result<()> {
+    desktop::remove_window_data(home).map_err(|e| Problem::with("storage", e))?;
+    let gemini = home.join(".gemini");
+    for dir in [gemini.join("antigravity-cli"), gemini] {
+        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+            if entry.file_name().to_string_lossy().contains("oauth-token") {
+                fs::remove_file(entry.path()).map_err(|e| Problem::with("storage", e))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
+    find(app, id)?;
+    {
+        let store = store(app);
+        if !store.refreshing.lock().unwrap().insert(id.to_owned()) {
+            return Ok(());
+        }
+        store.attempts.lock().unwrap().insert(id.to_owned(), now());
+    }
+    publish(app);
+    let home = store(app).account_home(id);
+    let result = agy::quota(app, &home).await;
+    store(app).refreshing.lock().unwrap().remove(id);
+    update(app, |data| {
+        let account = find_mut(data, id)?;
+        match result {
+            Ok(quota) => {
+                account.quota = Some(quota);
+                account.problem = None;
+            }
+            // Keep the last known numbers next to the problem.
+            Err(problem) => account.problem = Some(problem),
+        }
+        Ok(())
+    })
+}
+
+pub fn refresh_in_background(app: &AppHandle, id: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = refresh(&app, &id).await;
+    });
+}
+
+pub async fn refresh_all(app: &AppHandle) {
+    let ids: Vec<String> = store(app)
+        .data()
+        .accounts
+        .iter()
+        .map(|a| a.id.clone())
+        .collect();
+    for id in ids {
+        let _ = refresh(app, &id).await;
+    }
+}
+
+/// Checks accounts one at a time once their last check is old enough.
+pub async fn refresh_due(app: &AppHandle) {
+    let due: Vec<String> = {
+        let store = store(app);
+        let data = store.data();
+        let minutes = data.settings.refresh_minutes;
+        if minutes == 0 || agy::binary(app).is_err() {
+            return;
+        }
+        let attempts = store.attempts.lock().unwrap();
+        data.accounts
+            .iter()
+            // A signed-out or blocked account won't recover by asking again.
+            .filter(|a| {
+                !a.problem.as_ref().is_some_and(|p| {
+                    ["signed_out", "blocked", "region", "verify"].contains(&p.code.as_str())
+                })
+            })
+            .filter(|a| {
+                let checked = a.quota.as_ref().map_or(0, |q| q.updated_at);
+                let tried = attempts.get(&a.id).copied().unwrap_or(0);
+                now().saturating_sub(checked.max(tried)) >= minutes * 60
+            })
+            .map(|a| a.id.clone())
+            .collect()
+    };
+    for id in due {
+        let _ = refresh(app, &id).await;
+    }
+}

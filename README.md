@@ -1,111 +1,70 @@
-> [!CAUTION]
-> 对于 Antigravity 1.16.5 支持已于测试版中上线，[下载地址](https://github.com/MonchiLin/antigravity-agent/releases)。相关变更请查看 [版本说明](docs/Antigravity_1_5_6.md)。
-
-<div align="center">
-
 # Antigravity Agent
 
 [English](docs/README.en.md) | 简体中文
 
-**轻松管理您的 Antigravity 多账户**
+让多个 Google 账号各自使用 Antigravity 桌面 App 和 CLI（`agy`），互不影响。工作项目用工作账号，个人项目用个人账号，打开项目时自动对应。
 
-[![Windows](https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](../../releases)
-[![macOS](https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](../../releases)
-[![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](../../releases)
+![账号、额度和项目](docs/screenshot.png)
 
-[![Download](https://img.shields.io/badge/Downloads-View_Releases-2ea44f?style=for-the-badge&logo=github)](../../releases)
+## 功能
 
-<br />
+- **账号独立**：每个账号有自己的登录、设置和对话，可以同时打开，也不影响你平时用的 Antigravity。
+- **桌面 App 多开**：在账号上点“打开 Antigravity”，会用这个账号打开一个独立窗口。
+- **项目绑定账号**：给文件夹选好账号，点“打开”就会在终端里用这个账号启动 `agy`。
+- **额度总览**：集中查看各账号的剩余额度和重置时间，托盘菜单里也能看到。
 
-<table>
-<tr>
-<td><img src="screenshots/dashboard.png" alt="Antigravity Agent Dashboard" width="400" /></td>
-<td><img src="screenshots/vscode-extension_dashboard.png" alt="VSCode Extension" width="400" /></td>
-</tr>
-</table>
+## 开始使用
 
-<br />
+1. 安装 [Antigravity CLI](https://antigravity.google/download)（`agy`）1.5.28 或更高版本，登录和查询额度都要用到。要用桌面 App 的话也一并安装。
+2. 从 [Releases](https://github.com/MonchiLin/antigravity-agent/releases) 下载并安装 Antigravity Agent。
+3. 点“添加账号”，直接使用本机 `agy` 已有的登录，或在浏览器里登录另一个 Google 账号。
+4. 点账号上的“打开 Antigravity”使用桌面 App，或添加项目文件夹、选择账号，在终端里使用 `agy`。
 
+macOS 提示无法打开时，参考 [macOS 安装说明](docs/macos.md)。
 
+## 登录信息如何保存
 
-</div>
+- **登录 Google**：由官方 `agy` 完成，登录信息由它写入该账号的文件夹，本软件不读取。
+- **使用本机登录**：只在你点击时读取一次 `agy` 当前的登录，原样复制到该账号的文件夹。之后两边各自使用，在这里移除账号只删除副本。
 
----
+登录信息不会上传，查询额度用的是官方命令 `agy usage`。第一次用某个账号打开桌面 App 时，会把该账号的 `agy` 登录复制一份给它。
 
-> [!WARNING]
-> 本软件仅通过 [GitHub Releases](https://github.com/MonchiLin/antigravity-agent/releases) 官方渠道分发。  
-> 由于涉及账户敏感信息，请勿从其他来源下载，以确保您的数据安全。
+账号文件夹的位置：
 
----
+| 系统 | 位置 |
+|---|---|
+| Windows | `%LOCALAPPDATA%\com.antigravity-agent.app\accounts` |
+| macOS | `~/Library/Application Support/com.antigravity-agent.app/accounts` |
+| Linux | `~/.local/share/com.antigravity-agent.app/accounts` |
 
-> [!TIP]
-> **Antigravity 扩展已上线！** 从 1.6.0 版本起，您可以安装 [Antigravity 扩展](https://open-vsx.org/extension/MonchiLin/antigravity-agent)，在编辑器内切换账户、当前对话和所有模型配额，仅需后台运行 Antigravity Agent 即可。
+需要知道的几点：
 
-## 功能概览
+- Google 的条款禁止在第三方软件中直接使用 Antigravity 的 token。“使用本机登录”会复制 token，虽然只交给官方客户端使用，仍可能有账号风险。介意的话请用“登录 Google”。
+- 登录信息以文件形式保存，能读取你用户目录的程序也能读到它。不要把账号文件夹同步到网盘。
+- 账号隔离用到了 Antigravity 的 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` 开关。官方文档没有介绍它，以后可能会变。
+- 在这里打开的 `agy` 和桌面 App 使用账号自己的用户目录。Git、npm、Cargo、Go 和 Gradle 默认沿用你的配置；SSH 密钥需要在账号设置里开启。
 
-<table>
-<tr>
-<td width="50%">
+本项目与 Google 无关。它不提供反代、账号池或自动换号，请遵守 [Antigravity 服务条款](https://antigravity.google/terms)。
 
-### 快速切换
-在多个账户间一键切换，无需重复登录
+## 从 1.x 升级
 
-</td>
-<td width="50%">
+2.0 改为每个账号独立运行，升级后有这些变化：
 
-### 自动记录
-自动识别当前账户并保存
+- 需要重新登录账号，1.x 的账号数据不会导入，也不会被删除。旧数据在用户目录的 `.antigravity-agent` 文件夹，里面有登录信息，不再需要时请手动删除。
+- 不再替换系统里的登录，而是为每个账号打开独立的 Antigravity。编辑器扩展已移除。
+- 1.x 不再维护，2.0 正式版发布后请尽快升级。
 
-</td>
-</tr>
-<tr>
-<td width="50%">
+## 开发
 
-### 安全备份
-通过密码加密导出账户配置，支持跨设备迁移
+实现见[架构说明](docs/architecture.md)，提交规则见 [AGENTS.md](AGENTS.md)。
 
-</td>
-<td width="50%">
+需要 Node.js、Rust 和 [Tauri 的系统依赖](https://tauri.app/start/prerequisites/)。
 
-### VSCode 扩展
-在编辑器内切换账户、查看模型配额
+```sh
+npm install
+npm run tauri dev
+```
 
-</td>
-</tr>
-</table>
+## 许可
 
----
-
-## 使用说明
-
-<details>
-<summary><b>添加新账户</b></summary>
-
-<br />
-
-1. 点击 **登录新账户** 按钮
-2. 确认后，当前账户数据将被清除
-3. 在自动打开的 Antigravity 中登录新账户，账户信息将自动保存
-
-</details>
-
----
-
-## 路线图
-
-| 状态 | 计划 |
-|:----:|------|
-| - | 账户层级 |
-| - | 暗色主题 |
-| - | 开发流程规范化 |
-| - | 版本更新日志 |
-
----
-
-## 常见问题
-
-- **macOS 用户无法安装？**  
-  由于应用未签名，macOS 可能会阻止运行。请查看 [macOS 安装指南](docs/macos-installation.zh-CN.md)。
-
-- **Linux 用户如何安装？**  
-  我们推荐使用 Flatpak 版本以获得最佳体验。请查看 [Flatpak 安装指南](docs/flatpak-install.zh-CN.md)。
+[MIT](LICENSE)

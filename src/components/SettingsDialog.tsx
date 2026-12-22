@@ -1,0 +1,168 @@
+import { getVersion } from "@tauri-apps/api/app";
+import { open as pickPath } from "@tauri-apps/plugin-dialog";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check, type Update } from "@tauri-apps/plugin-updater";
+import { useEffect, useState } from "react";
+import { backend, type Problem, type Settings, type State, toProblem } from "../backend";
+import { languages, useI18n } from "../i18n";
+import { Check, Dialog, ProblemNote } from "./ui";
+
+export function SettingsDialog({ state, onClose }: { state: State; onClose: () => void }) {
+  const { t } = useI18n();
+  const { settings, agy, app, terminals } = state;
+  const [problem, setProblem] = useState<Problem | null>(null);
+
+  const change = async (next: Partial<Settings>) => {
+    setProblem(null);
+    try {
+      await backend.saveSettings({ ...settings, ...next });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  };
+
+  const choose = async (key: "agyPath" | "appPath") => {
+    const path = await pickPath({ multiple: false });
+    if (path) change({ [key]: path });
+  };
+
+  return (
+    <Dialog title={t("settings")} onClose={onClose}>
+      {problem && <ProblemNote problem={problem} />}
+      <label className="row">
+        {t("language")}
+        <select
+          value={settings.language ?? ""}
+          onChange={(event) => change({ language: event.target.value || null })}
+        >
+          <option value="">{t("systemLanguage")}</option>
+          {languages.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="row">
+        {t("terminal")}
+        <select
+          value={settings.terminal ?? terminals[0]?.id}
+          onChange={(event) => change({ terminal: event.target.value })}
+        >
+          {terminals.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="row">
+        {t("refreshEvery")}
+        <select
+          value={settings.refreshMinutes}
+          onChange={(event) => change({ refreshMinutes: Number(event.target.value) })}
+        >
+          <option value={15}>{t("everyMinutes", { n: 15 })}</option>
+          <option value={30}>{t("everyMinutes", { n: 30 })}</option>
+          <option value={60}>{t("everyHour")}</option>
+          <option value={0}>{t("never")}</option>
+        </select>
+      </label>
+      <Check
+        label={t("closeToTray")}
+        checked={settings.closeToTray}
+        onChange={(closeToTray) => change({ closeToTray })}
+      />
+      <div className="row">
+        <div>
+          {t("agyLocation")}
+          <small title={agy?.path}>{agy ? `${agy.version} · ${agy.path}` : t("notFound")}</small>
+        </div>
+        {settings.agyPath && (
+          <button className="button" onClick={() => change({ agyPath: null })}>
+            {t("automatic")}
+          </button>
+        )}
+        <button className="button" onClick={() => choose("agyPath")}>
+          {t("choose")}
+        </button>
+      </div>
+      <div className="row">
+        <div>
+          Antigravity
+          <small title={app ?? undefined}>{app ?? t("notFound")}</small>
+        </div>
+        {settings.appPath && (
+          <button className="button" onClick={() => change({ appPath: null })}>
+            {t("automatic")}
+          </button>
+        )}
+        <button className="button" onClick={() => choose("appPath")}>
+          {t("choose")}
+        </button>
+      </div>
+      <Updates />
+    </Dialog>
+  );
+}
+
+type UpdateState =
+  | { kind: "idle" | "checking" | "current" | "installing" | "failed" }
+  | { kind: "available"; update: Update };
+
+function Updates() {
+  const { t } = useI18n();
+  const [version, setVersion] = useState("");
+  const [state, setState] = useState<UpdateState>({ kind: "idle" });
+
+  useEffect(() => {
+    getVersion().then(setVersion);
+  }, []);
+
+  const look = async () => {
+    setState({ kind: "checking" });
+    try {
+      const update = await check();
+      setState(update ? { kind: "available", update } : { kind: "current" });
+    } catch {
+      setState({ kind: "failed" });
+    }
+  };
+
+  const install = async (update: Update) => {
+    setState({ kind: "installing" });
+    try {
+      await update.downloadAndInstall();
+      await relaunch();
+    } catch {
+      setState({ kind: "failed" });
+    }
+  };
+
+  const note = { current: t("upToDate"), failed: t("updateFailed") }[state.kind as string];
+  return (
+    <div className="row">
+      <div>
+        {t("updates")}
+        <small aria-live="polite">{note ? `${version} · ${note}` : version}</small>
+      </div>
+      {state.kind === "available" ? (
+        <button className="button primary" onClick={() => install(state.update)}>
+          {t("installUpdate", { version: state.update.version })}
+        </button>
+      ) : (
+        <button
+          className="button"
+          disabled={state.kind === "checking" || state.kind === "installing"}
+          onClick={look}
+        >
+          {state.kind === "checking"
+            ? t("checkingUpdates")
+            : state.kind === "installing"
+              ? t("installing")
+              : t("checkUpdates")}
+        </button>
+      )}
+    </div>
+  );
+}
