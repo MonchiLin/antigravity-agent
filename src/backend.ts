@@ -77,6 +77,7 @@ export type State = {
   app: string | null;
   terminals: { id: string; label: string }[];
   refreshing: string[];
+  installing: boolean;
   appAccounts: Record<string, AppAccount>;
 };
 
@@ -104,6 +105,8 @@ export const backend = {
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   detectAgy: () => invoke<void>("detect_agy"),
+  /** Installs agy, or updates it when it is already there. */
+  installAgy: () => invoke<void>("install_agy"),
   openDownloadPage: () => invoke<void>("open_download_page"),
 };
 

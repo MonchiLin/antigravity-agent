@@ -96,14 +96,23 @@ export function App() {
           <div className="notice" role="status">
             <div>
               <strong>{agy?.problem ? describe(t, agy.problem) : t("agyMissing")}</strong>
-              <p>{agy?.problem ? t(agy.problem.code === "agy_outdated" ? "agyOutdatedHint" : "agyProblemHint") : t("agyMissingHint")}</p>
+              <p>{state.installing ? t("installingAgyHint") : agy?.problem ? t(agy.problem.code === "agy_outdated" ? "agyOutdatedHint" : "agyProblemHint") : t("agyMissingHint")}</p>
             </div>
+            <button
+              className="button primary"
+              disabled={state.installing}
+              onClick={() => run(backend.installAgy)}
+            >
+              {state.installing
+                ? t(agy ? "updatingAgy" : "installingAgy")
+                : t(agy ? "updateAgy" : "installAgy")}
+            </button>
             {!agy && (
               <button className="button" onClick={() => run(backend.openDownloadPage)}>
                 {t("download")}
               </button>
             )}
-            <button className="button" onClick={() => run(backend.detectAgy)}>
+            <button className="button" disabled={state.installing} onClick={() => run(backend.detectAgy)}>
               {t("checkAgain")}
             </button>
           </div>

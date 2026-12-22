@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,6 +19,8 @@ pub struct Store {
     pub real_home: PathBuf,
     data: Mutex<Data>,
     pub agy: Mutex<Option<AgyInfo>>,
+    /// Google's installer or `agy update` is running.
+    pub installing: AtomicBool,
     pub refreshing: Mutex<HashSet<String>>,
     pub attempts: Mutex<HashMap<String, u64>>,
     pub plan_checks: Mutex<HashMap<String, u64>>,
@@ -43,6 +46,7 @@ impl Store {
             real_home,
             data: Mutex::new(data),
             agy: Mutex::default(),
+            installing: AtomicBool::default(),
             refreshing: Mutex::default(),
             attempts: Mutex::default(),
             plan_checks: Mutex::default(),
@@ -132,6 +136,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         app,
         terminals: launch::terminals(),
         refreshing,
+        installing: store.installing.load(Ordering::SeqCst),
         app_accounts,
     }
 }

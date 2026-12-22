@@ -8,6 +8,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
@@ -17,7 +18,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
 use crate::model::{now, AgyInfo, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
-use crate::store::{publish, store};
+use crate::store::{publish, store, update};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
 const MINIMUM: (u32, u32, u32) = (1, 5, 28);
@@ -207,6 +208,105 @@ pub async fn detect(app: &AppHandle) {
         }
     }
     *store(app).agy.lock().unwrap() = found;
+}
+
+/// The download is over 100 MB, which takes a while on a slow connection.
+const INSTALL_TIME: Duration = Duration::from_secs(60 * 60);
+
+/// Google's own install command for this system.
+#[cfg(windows)]
+fn installer() -> Command {
+    let mut command = Command::new("powershell.exe");
+    command.args([
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "irm https://antigravity.google/cli/install.ps1 | iex",
+    ]);
+    command
+}
+
+#[cfg(not(windows))]
+fn installer() -> Command {
+    let mut command = Command::new("/bin/bash");
+    command.args([
+        "-c",
+        "set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | bash",
+    ]);
+    command
+}
+
+/// Installs agy, or updates the one that is there. Both are done by Google's
+/// own tools, for the user and not for one account.
+pub async fn install(app: &AppHandle) -> Result<()> {
+    let state = store(app);
+    if state.installing.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    publish(app);
+    let result = run_installer(app).await;
+    state.installing.store(false, Ordering::SeqCst);
+    detect(app).await;
+    publish(app);
+    result?;
+    if state.agy.lock().unwrap().is_none() {
+        return Err(Problem::new("install_failed"));
+    }
+    Ok(())
+}
+
+async fn run_installer(app: &AppHandle) -> Result<()> {
+    let known = store(app).agy.lock().unwrap().clone();
+    let mut command = match known {
+        Some(agy) => {
+            let mut command = Command::new(agy.path);
+            command.arg("update");
+            command
+        }
+        None => {
+            // A chosen file that is gone would hide the new installation.
+            update(app, |data| {
+                data.settings.agy_path = None;
+                Ok(())
+            })?;
+            installer()
+        }
+    };
+    command
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let output = tokio::time::timeout(INSTALL_TIME, command.output())
+        .await
+        .map_err(|_| Problem::new("install_failed"))?
+        .map_err(|e| Problem::with("install_failed", e))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let text = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // The reason comes before the lines PowerShell adds about its own script.
+    let reason = text.lines().find(|line| {
+        ["Fatal", "Error", "Security Halt"]
+            .iter()
+            .any(|w| line.contains(w))
+    });
+    let problem = classify(reason.unwrap_or(&text));
+    Err(match problem.code.as_str() {
+        "network" => problem,
+        _ => Problem {
+            code: "install_failed".into(),
+            ..problem
+        },
+    })
 }
 
 fn candidates(real_home: &Path) -> Vec<PathBuf> {
@@ -425,6 +525,11 @@ pub fn classify(text: &str) -> Problem {
         "no such host",
         "deadline exceeded",
         "connection refused",
+        "could not resolve host",
+        "couldn't connect",
+        "could not connect",
+        "unable to connect",
+        "failed to connect",
         "proxyconnect",
         "network",
     ]) {

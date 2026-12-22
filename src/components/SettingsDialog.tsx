@@ -11,11 +11,23 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
   const { t } = useI18n();
   const { settings, agy, app, terminals } = state;
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [agyCurrent, setAgyCurrent] = useState(false);
 
   const change = async (next: Partial<Settings>) => {
     setProblem(null);
     try {
       await backend.saveSettings({ ...settings, ...next });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  };
+
+  const installAgy = async () => {
+    setProblem(null);
+    setAgyCurrent(false);
+    try {
+      await backend.installAgy();
+      setAgyCurrent(true);
     } catch (error) {
       setProblem(toProblem(error));
     }
@@ -77,7 +89,13 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         <div>
           {t("agyLocation")}
           <small title={agy?.path}>{agy ? `${agy.version} · ${agy.path}` : t("notFound")}</small>
+          <small aria-live="polite">{agyCurrent && agy && t("upToDate")}</small>
         </div>
+        <button className="button" disabled={state.installing} onClick={installAgy}>
+          {state.installing
+            ? t(agy ? "updatingAgy" : "installingAgy")
+            : t(agy ? "updateAgy" : "installAgy")}
+        </button>
         {settings.agyPath && (
           <button className="button" onClick={() => change({ agyPath: null })}>
             {t("automatic")}
