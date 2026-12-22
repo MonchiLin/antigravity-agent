@@ -242,6 +242,22 @@ pub fn copy_appearance(
     Ok(())
 }
 
+/// Leaves updating to the user's own app. All accounts share one installation,
+/// so an update started from one window would close the others and could restart
+/// without the account's own data folder.
+pub fn stop_updates(app_data: &Path) -> io::Result<()> {
+    const UPDATES: &str = "autoCheckForUpdates";
+    let file = app_data.join("app_storage.json");
+    let mut own = read(&file)?;
+    // The app keeps its settings as text.
+    if own.get(UPDATES).and_then(Value::as_str) == Some("false") {
+        return Ok(());
+    }
+    own.insert(UPDATES.into(), "false".into());
+    fs::create_dir_all(app_data)?;
+    write(&file, &own)
+}
+
 fn fill(own: &mut Map<String, Value>, theirs: &Map<String, Value>, keys: &[&str]) -> bool {
     let mut changed = false;
     for key in keys {
