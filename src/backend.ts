@@ -47,7 +47,7 @@ export type State = {
   accounts: Account[];
   projects: Project[];
   settings: Settings;
-  agy: { path: string; version: string; supported: boolean } | null;
+  agy: { path: string; version: string; problem: Problem | null } | null;
   app: string | null;
   terminals: { id: string; label: string }[];
   refreshing: string[];

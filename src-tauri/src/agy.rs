@@ -4,19 +4,25 @@
 //! credential, when the user copies an existing sign-in.
 
 use std::ffi::OsString;
+use std::fs;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
 use tauri::AppHandle;
 use tokio::process::Command;
 
 use crate::model::{now, AgyInfo, Problem, Quota, QuotaBucket, QuotaGroup, Result};
-use crate::store::store;
+use crate::store::{publish, store};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
 const MINIMUM: (u32, u32, u32) = (1, 5, 28);
+
+/// Keeps the sign-in in the account's home. Without it agy uses the system
+/// credential store, which every account on this computer shares.
+const FILE_STORAGE: &str = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";
 
 /// Variables that would make agy use another sign-in, project or endpoint.
 pub const UNSET: &[&str] = &[
@@ -44,9 +50,7 @@ pub fn environment(
     let mut env: Vec<(&'static str, OsString)> = vec![
         ("HOME", home.into()),
         ("USERPROFILE", home.into()),
-        // Without this agy uses the system credential store, which every
-        // account on this computer shares.
-        ("AGY_CLI_FORCE_FILE_TOKEN_STORAGE", "true".into()),
+        (FILE_STORAGE, "true".into()),
     ];
     if share_dev_config {
         // These tools look in the home directory, which now points elsewhere.
@@ -100,7 +104,7 @@ struct Output {
 }
 
 async fn run(app: &AppHandle, home: &Path, args: &[&str], seconds: u64) -> Result<Output> {
-    let binary = binary(app)?;
+    let binary = ready(app).await?;
     let mut command = command(&binary, home, &store(app).real_home);
     command.args(args);
     let output = tokio::time::timeout(Duration::from_secs(seconds), command.output())
@@ -118,12 +122,61 @@ async fn run(app: &AppHandle, home: &Path, args: &[&str], seconds: u64) -> Resul
     })
 }
 
-/// The installed agy, or the reason it can't be used.
-pub fn binary(app: &AppHandle) -> Result<PathBuf> {
+/// The installed agy, or the reason it can't be used. An agy that was replaced
+/// since the last look is checked again first.
+pub async fn ready(app: &AppHandle) -> Result<PathBuf> {
+    let known = store(app).agy.lock().unwrap().clone();
+    if known.is_none_or(|agy| agy.stamp != stamp(Path::new(&agy.path))) {
+        detect(app).await;
+        publish(app);
+    }
     match store(app).agy.lock().unwrap().as_ref() {
         None => Err(Problem::new("agy_missing")),
-        Some(agy) if !agy.supported => Err(Problem::with("agy_outdated", &agy.version)),
+        Some(AgyInfo {
+            problem: Some(problem),
+            ..
+        }) => Err(problem.clone()),
         Some(agy) => Ok(PathBuf::from(&agy.path)),
+    }
+}
+
+fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
+    let meta = fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()?))
+}
+
+/// Whether the program knows the switch that keeps sign-ins apart. Programs
+/// ignore variables they don't know, so asking them would not reveal it.
+pub fn keeps_accounts_apart(program: &Path) -> io::Result<bool> {
+    let switch = memchr::memmem::Finder::new(FILE_STORAGE);
+    let mut file = fs::File::open(program)?;
+    let mut buffer = vec![0; 1024 * 1024];
+    let mut kept = 0;
+    loop {
+        let read = file.read(&mut buffer[kept..])?;
+        if read == 0 {
+            return Ok(false);
+        }
+        let end = kept + read;
+        if switch.find(&buffer[..end]).is_some() {
+            return Ok(true);
+        }
+        // The name may be split across two reads.
+        kept = end.min(FILE_STORAGE.len() - 1);
+        buffer.copy_within(end - kept..end, 0);
+    }
+}
+
+async fn check(path: &Path, version: &str) -> Option<Problem> {
+    if parse_version(version).is_none_or(|v| v < MINIMUM) {
+        return Some(Problem::with("agy_outdated", version));
+    }
+    let path = path.to_owned();
+    match tauri::async_runtime::spawn_blocking(move || keeps_accounts_apart(&path)).await {
+        Ok(Ok(true)) => None,
+        Ok(Ok(false)) => Some(Problem::with("agy_shared", version)),
+        Ok(Err(e)) => Some(Problem::with("agy_failed", e)),
+        Err(e) => Some(Problem::with("agy_failed", e)),
     }
 }
 
@@ -139,10 +192,13 @@ pub async fn detect(app: &AppHandle) {
     };
     let mut found = None;
     for path in candidates.into_iter().filter(|p| p.is_file()) {
+        // Taken first, so a change during the check is noticed next time.
+        let stamp = stamp(&path);
         if let Some(version) = version(&path).await {
             found = Some(AgyInfo {
                 path: path.to_string_lossy().into_owned(),
-                supported: parse_version(&version).is_some_and(|v| v >= MINIMUM),
+                problem: check(&path, &version).await,
+                stamp,
                 version,
             });
             break;

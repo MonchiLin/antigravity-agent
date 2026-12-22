@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -14,7 +14,6 @@ use crate::{accounts, agy};
 
 /// The app's own window data, kept inside the account's home.
 const USER_DATA: &str = "antigravity-app";
-const FILE_STORAGE: &str = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";
 /// The app and agy use the same sign-in format under different file names.
 /// The unified pair comes first, because agy prefers it.
 const SIGN_INS: [(&str, &str); 2] = [
@@ -156,26 +155,5 @@ fn keeps_sign_in_in_files(binary: &Path) -> io::Result<bool> {
     } else {
         "language_server"
     };
-    contains(
-        fs::File::open(resources.join("bin").join(name))?,
-        FILE_STORAGE.as_bytes(),
-    )
-}
-
-fn contains(mut reader: impl Read, text: &[u8]) -> io::Result<bool> {
-    let mut buffer = vec![0; 1024 * 1024];
-    let mut kept = 0;
-    loop {
-        let read = reader.read(&mut buffer[kept..])?;
-        if read == 0 {
-            return Ok(false);
-        }
-        let end = kept + read;
-        if buffer[..end].windows(text.len()).any(|w| w == text) {
-            return Ok(true);
-        }
-        // The text may be split across two reads.
-        kept = end.min(text.len() - 1);
-        buffer.copy_within(end - kept..end, 0);
-    }
+    agy::keeps_accounts_apart(&resources.join("bin").join(name))
 }

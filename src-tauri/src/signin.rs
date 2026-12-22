@@ -35,7 +35,7 @@ pub struct Started {
 
 pub async fn start(app: &AppHandle, account_id: Option<String>, name: String) -> Result<Started> {
     cancel(app).await;
-    let binary = agy::binary(app)?;
+    let binary = agy::ready(app).await?;
     let (account_id, new_name) = match account_id {
         Some(id) => {
             accounts::find(app, &id)?;

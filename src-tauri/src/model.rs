@@ -135,7 +135,11 @@ pub struct Data {
 pub struct AgyInfo {
     pub path: String,
     pub version: String,
-    pub supported: bool,
+    /// Why this agy can't be used, if it can't.
+    pub problem: Option<Problem>,
+    /// Shows when the file was replaced, for example by an update.
+    #[serde(skip)]
+    pub stamp: Option<(u64, SystemTime)>,
 }
 
 #[derive(Debug, Clone, Serialize)]

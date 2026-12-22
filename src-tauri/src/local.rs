@@ -27,7 +27,7 @@ struct SignIn {
 
 pub async fn import(app: &AppHandle, name: &str) -> Result<String> {
     let name = accounts::valid_name(name)?;
-    agy::binary(app)?;
+    agy::ready(app).await?;
     let real_home = store(app).real_home.clone();
     // The system may ask the user for permission, so don't block other work.
     let sign_in = tauri::async_runtime::spawn_blocking({

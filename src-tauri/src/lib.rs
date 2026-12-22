@@ -134,7 +134,7 @@ async fn remove_project(app: AppHandle, id: String) -> Result<()> {
 
 #[tauri::command]
 async fn open_project(app: AppHandle, id: String) -> Result<()> {
-    launch::open_project(&app, &id)
+    launch::open_project(&app, &id).await
 }
 
 #[tauri::command]

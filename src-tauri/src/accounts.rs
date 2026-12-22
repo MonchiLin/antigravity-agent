@@ -182,6 +182,8 @@ pub fn remove_sign_in(home: &Path) -> Result<()> {
 
 pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
     find(app, id)?;
+    // Not this account's problem, so it isn't stored with the account.
+    agy::ready(app).await?;
     {
         let store = store(app);
         if !store.refreshing.lock().unwrap().insert(id.to_owned()) {
@@ -228,13 +230,13 @@ pub async fn refresh_all(app: &AppHandle) {
 
 /// Checks accounts one at a time once their last check is old enough.
 pub async fn refresh_due(app: &AppHandle) {
+    if store(app).data().settings.refresh_minutes == 0 || agy::ready(app).await.is_err() {
+        return;
+    }
     let due: Vec<String> = {
         let store = store(app);
         let data = store.data();
         let minutes = data.settings.refresh_minutes;
-        if minutes == 0 || agy::binary(app).is_err() {
-            return;
-        }
         let attempts = store.attempts.lock().unwrap();
         data.accounts
             .iter()

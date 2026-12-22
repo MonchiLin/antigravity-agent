@@ -22,6 +22,8 @@ accounts/<账号 id>/           该账号的用户目录
 
 用户目录变了以后，Git 等工具找不到原来的配置。`share_dev_config` 用环境变量把 Git、npm、Cargo、Rustup、Go 和 Gradle 指回真实位置；`share_ssh` 在账号目录里建立到 `~/.ssh` 的链接。
 
+`agy` 也做同样的检查，不支持就不登录、不查额度、不打开项目。每次使用前比对文件大小和修改时间，`agy` 更新后会重新检查。
+
 ## 登录
 
 - **登录 Google**（`signin.rs`）：运行 `agy login --no-browser`，取出链接交给用户，再把授权码传回 `agy`。一个链接只能用一次，失败后要重新开始。

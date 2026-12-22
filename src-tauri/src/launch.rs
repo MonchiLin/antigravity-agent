@@ -10,7 +10,7 @@ use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
 use crate::{accounts, agy};
 
-pub fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
+pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
     let (project, terminal) = {
         let store = store(app);
         let data = store.data();
@@ -30,7 +30,7 @@ pub fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
     if !folder.is_dir() {
         return Err(Problem::with("folder_missing", &project.path));
     }
-    let binary = agy::binary(app)?;
+    let binary = agy::ready(app).await?;
     let (home, env) = {
         let store = store(app);
         let home = store.account_home(&account.id);
