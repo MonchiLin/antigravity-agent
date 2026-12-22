@@ -62,6 +62,7 @@ export type Settings = {
   appPath: string | null;
   closeToTray: boolean;
   refreshMinutes: number;
+  quotaAlerts: boolean;
 };
 
 /** Which Google account an open desktop app turned out to use. */

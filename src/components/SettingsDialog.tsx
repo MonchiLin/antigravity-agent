@@ -81,6 +81,12 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         </select>
       </label>
       <Check
+        label={t("quotaAlerts")}
+        hint={t("quotaAlertsHint")}
+        checked={settings.quotaAlerts}
+        onChange={(quotaAlerts) => change({ quotaAlerts })}
+      />
+      <Check
         label={t("closeToTray")}
         checked={settings.closeToTray}
         onChange={(closeToTray) => change({ closeToTray })}

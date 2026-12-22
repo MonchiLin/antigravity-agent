@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use crate::model::{now, Account, AccountEdit, Data, Problem, Result};
 use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
-use crate::{agy, desktop};
+use crate::{agy, alerts, desktop};
 
 /// Matches the account colours in styles.css.
 const COLORS: u8 = 6;
@@ -69,6 +69,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             created_at: now(),
             plan: None,
             quota: None,
+            alerts: Vec::new(),
             problem: None,
         });
         Ok(())
@@ -231,10 +232,18 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
         None
     };
     store(app).refreshing.lock().unwrap().remove(id);
-    update(app, |data| {
+    let mut news = Vec::new();
+    let account = update(app, |data| {
+        let wanted = data.settings.quota_alerts;
         let account = find_mut(data, id)?;
         match result {
             Ok(quota) => {
+                // Kept up to date while turned off, so turning it on again
+                // doesn't bring up old news.
+                let all = alerts::update(&mut account.alerts, &quota);
+                if wanted {
+                    news = all;
+                }
                 account.quota = Some(quota);
                 account.problem = None;
                 // Keep the last known plan when agy doesn't report one.
@@ -245,8 +254,10 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
             // Keep the last known numbers next to the problem.
             Err(problem) => account.problem = Some(problem),
         }
-        Ok(())
-    })
+        Ok(account.clone())
+    })?;
+    alerts::show(app, &account, &news);
+    Ok(())
 }
 
 /// Google's page for verifying the account or appealing. Without an account it
