@@ -174,6 +174,14 @@ pub struct Project {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum Theme {
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AccountOrder {
     Manual,
     Quota,
@@ -212,6 +220,7 @@ pub struct Settings {
     pub switch_mode: Mode,
     /// The accounts that may take over from each other.
     pub switch_accounts: Vec<String>,
+    pub theme: Theme,
     /// Size of the interface in percent.
     pub zoom: u32,
     /// Names of the groups of models whose quota isn't shown or acted on.
@@ -235,6 +244,7 @@ impl Default for Settings {
             quota_alerts: true,
             hide_private: false,
             zoom: 100,
+            theme: Theme::System,
             hidden_models: Vec::new(),
             account_order: AccountOrder::Manual,
             project_order: ProjectOrder::Manual,

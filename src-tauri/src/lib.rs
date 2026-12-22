@@ -23,7 +23,7 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use uuid::Uuid;
 
-use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
+use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot, Theme};
 use store::{publish, snapshot, store, update, Store};
 
 const ZOOM: (u32, u32) = (75, 150);
@@ -317,12 +317,26 @@ async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
     desktop::close(&app, &account_id).await
 }
 
-/// Lets the browser engine do it, so that every size and every breakpoint in the
-/// interface follows.
-fn zoom(app: &AppHandle) {
-    let percent = store(app).data().settings.zoom;
+/// Applies the size and the colours. The browser engine does both, so every
+/// breakpoint and every colour in the interface follows, and so does the title bar.
+fn appearance(app: &AppHandle) {
+    let (percent, theme) = {
+        let store = store(app);
+        let data = store.data();
+        (data.settings.zoom, data.settings.theme)
+    };
+    app.set_theme(match theme {
+        Theme::System => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    });
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_zoom(f64::from(percent.clamp(ZOOM.0, ZOOM.1)) / 100.0);
+        // Seen until the page is there. The same as --ground in styles.css.
+        let _ = window.set_background_color(Some(match window.theme() {
+            Ok(tauri::Theme::Dark) => tauri::window::Color(12, 26, 29, 255),
+            _ => tauri::window::Color(238, 243, 243, 255),
+        }));
     }
 }
 
@@ -335,7 +349,7 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
         data.settings = settings;
         Ok(())
     })?;
-    zoom(&app);
+    appearance(&app);
     if path_changed {
         agy::detect(&app).await;
         publish(&app);
@@ -443,7 +457,7 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(3));
             });
             tray::create(&handle)?;
-            zoom(&handle);
+            appearance(&handle);
             if !std::env::args().any(|arg| arg == IN_TRAY) {
                 tray::show_window(&handle);
             }
