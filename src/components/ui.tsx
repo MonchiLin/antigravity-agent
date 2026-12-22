@@ -1,5 +1,6 @@
 import { ArrowDownWideNarrow, Ellipsis, ExternalLink, GripVertical, X } from "lucide-react";
 import {
+  createContext,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -110,7 +111,12 @@ export function HelpLink({
 
 export type Notice = { text: string; undo?: () => void };
 
+/** Tells the user that something worked, where that isn't visible anyway. */
+export const Notify = createContext<(notice: Notice) => void>(() => {});
+
 const NOTICE_TIME = 8_000;
+/** With nothing to click there is no reason to stay longer than it takes to read. */
+const SHORT_NOTICE_TIME = 4_000;
 
 /** A short message at the bottom. It waits while the pointer or the keyboard is on it. */
 export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
@@ -118,7 +124,7 @@ export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose:
   const [held, setHeld] = useState(false);
   useEffect(() => {
     if (!notice || held) return;
-    const timer = setTimeout(onClose, NOTICE_TIME);
+    const timer = setTimeout(onClose, notice.undo ? NOTICE_TIME : SHORT_NOTICE_TIME);
     return () => clearTimeout(timer);
   }, [notice, held, onClose]);
   useEffect(() => {

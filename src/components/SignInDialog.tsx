@@ -1,8 +1,8 @@
 import { Copy, ExternalLink, Globe, Monitor } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useContext, useState } from "react";
 import { type Account, backend, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
-import { Dialog, HelpLink, ProblemNote } from "./ui";
+import { Dialog, HelpLink, Notify, ProblemNote } from "./ui";
 
 export function SignInDialog({
   account,
@@ -13,6 +13,7 @@ export function SignInDialog({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const notify = useContext(Notify);
   const [name, setName] = useState(account?.name ?? "");
   const [session, setSession] = useState<{ sessionId: string; url: string } | null>(null);
   const [code, setCode] = useState("");
@@ -26,6 +27,7 @@ export function SignInDialog({
     try {
       await backend.importLocalSignIn(name);
       onClose();
+      notify({ text: t("accountAdded") });
     } catch (error) {
       setProblem(toProblem(error));
       setBusy(null);
@@ -52,6 +54,7 @@ export function SignInDialog({
     try {
       await backend.finishSignIn(session.sessionId, code);
       onClose();
+      notify({ text: t(account ? "signedInAgain" : "accountAdded") });
       return;
     } catch (error) {
       // agy accepts one code per link, so go back and get a new link.

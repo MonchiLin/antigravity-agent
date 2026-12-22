@@ -7,11 +7,11 @@ import {
   Pencil,
   RefreshCw,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, moment, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { Grip, HelpLink, Menu, ProblemNote } from "./ui";
+import { Grip, HelpLink, Menu, Notify, ProblemNote } from "./ui";
 
 /** The tightest limit decides whether the account can still be used. */
 export function tightest(quota: Quota | null) {
@@ -66,6 +66,7 @@ export function AccountCard({
   const [closing, setClosing] = useState(false);
   const card = useRef<HTMLElement>(null);
   const shown = usePrivate();
+  const notify = useContext(Notify);
   const details = useId();
   const low = tightest(quota);
   const age = quota ? now / 1000 - quota.updatedAt : 0;
@@ -78,7 +79,10 @@ export function AccountCard({
 
   const openApp = async () => {
     setOpening(true);
-    await run(() => backend.openApp(account.id));
+    await run(async () => {
+      await backend.openApp(account.id);
+      notify({ text: t("appOpening", { name: account.name }) });
+    });
     setOpening(false);
   };
 

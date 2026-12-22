@@ -3,7 +3,7 @@ import { type FormEvent, useContext, useEffect, useState } from "react";
 import { type Account, type AccountEdit, backend, type McpServer, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
 import { Privacy, usePrivate } from "../privacy";
-import { Check, Dialog, ProblemNote } from "./ui";
+import { Check, Dialog, Notify, ProblemNote } from "./ui";
 
 export function AccountDialog({
   account,
@@ -17,6 +17,7 @@ export function AccountDialog({
   const { t } = useI18n();
   const shown = usePrivate();
   const hidden = useContext(Privacy);
+  const notify = useContext(Notify);
   const [edit, setEdit] = useState<AccountEdit>({
     name: account.name,
     note: account.note,
@@ -39,12 +40,13 @@ export function AccountDialog({
     backend.listMcpServers(account.id).then(setServers, (error) => setProblem(toProblem(error)));
   }, [account.id]);
 
-  const attempt = async (action: () => Promise<unknown>) => {
+  const attempt = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true);
     setProblem(null);
     try {
       await action();
       onClose();
+      notify({ text: done });
     } catch (error) {
       setProblem(toProblem(error));
       setBusy(false);
@@ -64,7 +66,10 @@ export function AccountDialog({
           <button
             className="button danger"
             disabled={busy}
-            onClick={() => attempt(() => backend.removeAccount(account.id))}
+            onClick={() => attempt(
+                () => backend.removeAccount(account.id),
+                t("accountRemoved", { name: account.name }),
+              )}
           >
             {t("removeAccount")}
           </button>
@@ -80,7 +85,7 @@ export function AccountDialog({
 
   const save = (event: FormEvent) => {
     event.preventDefault();
-    attempt(() => backend.editAccount(account.id, edit));
+    attempt(() => backend.editAccount(account.id, edit), t("saved"));
   };
 
   return (

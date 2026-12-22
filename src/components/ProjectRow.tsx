@@ -1,9 +1,9 @@
 import { AppWindow, Copy, FolderOpen, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useContext, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { Dialog, Grip, Menu } from "./ui";
+import { Dialog, Grip, Menu, Notify } from "./ui";
 
 export function ProjectRow({
   project,
@@ -15,7 +15,6 @@ export function ProjectRow({
   run,
   onRemoved,
   onCopy,
-  onNotice,
 }: {
   project: Project;
   accounts: Account[];
@@ -28,10 +27,10 @@ export function ProjectRow({
   run: (action: () => Promise<unknown>) => Promise<void>;
   onRemoved: (removed: RemovedProject) => void;
   onCopy: (text: string, done: string) => void;
-  onNotice: (text: string) => void;
 }) {
   const { t } = useI18n();
   const shown = usePrivate();
+  const notify = useContext(Notify);
   const [opening, setOpening] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -40,7 +39,10 @@ export function ProjectRow({
 
   const open = async () => {
     setOpening(true);
-    await run(() => backend.openProject(project.id));
+    await run(async () => {
+      await backend.openProject(project.id);
+      notify({ text: t("projectOpened", { name: project.name }) });
+    });
     setOpening(false);
   };
 
@@ -51,14 +53,18 @@ export function ProjectRow({
     await run(async () => {
       await backend.openApp(account.id);
       await backend.copyText(project.path);
-      onNotice(t("appOpenedFor"));
+      notify({ text: t("appOpenedFor") });
     });
     setOpening(false);
   };
 
   const switchAccount = async () => {
     setSwitching(true);
-    await run(() => backend.switchProject(project.id));
+    await run(async () => {
+      await backend.switchProject(project.id);
+      if (suggestion)
+        notify({ text: t("projectSwitched", { name: project.name, account: suggestion.name }) });
+    });
     setSwitching(false);
   };
 
