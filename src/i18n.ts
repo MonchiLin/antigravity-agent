@@ -4,6 +4,9 @@ import type { Problem } from "./backend";
 const en = {
   accounts: "Accounts",
   projects: "Projects",
+  search: "Search accounts and projects",
+  noResults: "Nothing matches “{text}”",
+  clearSearch: "Clear search",
   skipToProjects: "Skip to projects",
   openApp: "Open Antigravity",
   openAppFor: "Open Antigravity as {name}",
@@ -210,6 +213,9 @@ export type Key = keyof typeof en;
 const zhCN: Record<Key, string> = {
   accounts: "账号",
   projects: "项目",
+  search: "搜索账号和项目",
+  noResults: "没有找到“{text}”",
+  clearSearch: "清除搜索",
   skipToProjects: "跳到项目",
   openApp: "打开 Antigravity",
   openAppFor: "用 {name} 打开 Antigravity",
@@ -414,6 +420,9 @@ const zhCN: Record<Key, string> = {
 const zhTW: Record<Key, string> = {
   accounts: "帳號",
   projects: "專案",
+  search: "搜尋帳號和專案",
+  noResults: "找不到「{text}」",
+  clearSearch: "清除搜尋",
   skipToProjects: "跳到專案",
   openApp: "開啟 Antigravity",
   openAppFor: "用 {name} 開啟 Antigravity",
