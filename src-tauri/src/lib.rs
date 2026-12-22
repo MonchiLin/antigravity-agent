@@ -18,12 +18,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
 use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
 use store::{publish, snapshot, store, update, Store};
 
+/// Given when the system starts the app at login.
+const IN_TRAY: &str = "--in-tray";
 const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
 
 #[tauri::command]
@@ -324,6 +327,27 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     Ok(())
 }
 
+/// Asks the system, because the user can also change this in its settings.
+#[tauri::command]
+async fn starts_at_login(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+async fn start_at_login(app: AppHandle, on: bool) -> Result<()> {
+    let launch = app.autolaunch();
+    // Turning it off when it is off already is an error on some systems.
+    if launch.is_enabled().unwrap_or(false) == on {
+        return Ok(());
+    }
+    if on {
+        launch.enable()
+    } else {
+        launch.disable()
+    }
+    .map_err(|e| Problem::with("login_item_failed", e))
+}
+
 #[tauri::command]
 async fn detect_agy(app: AppHandle) {
     agy::detect(&app).await;
@@ -382,6 +406,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             tray::show_window(app)
         }))
+        .plugin(tauri_plugin_autostart::Builder::new().arg(IN_TRAY).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -396,7 +421,9 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(3));
             });
             tray::create(&handle)?;
-            tray::show_window(&handle);
+            if !std::env::args().any(|arg| arg == IN_TRAY) {
+                tray::show_window(&handle);
+            }
             tauri::async_runtime::spawn(async move {
                 agy::detect(&handle).await;
                 publish(&handle);
@@ -445,6 +472,8 @@ pub fn run() {
             copy_text,
             save_settings,
             detect_agy,
+            starts_at_login,
+            start_at_login,
             install_agy,
             open_download_page,
             open_help_link,

@@ -16,6 +16,21 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
   const [problem, setProblem] = useState<Problem | null>(null);
   const [agyCurrent, setAgyCurrent] = useState(false);
 
+  const [atLogin, setAtLogin] = useState<boolean | null>(null);
+  useEffect(() => {
+    backend.startsAtLogin().then(setAtLogin, () => {});
+  }, []);
+  const changeAtLogin = async (on: boolean) => {
+    setProblem(null);
+    try {
+      await backend.startAtLogin(on);
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+    // Whatever happened, show what the system says now.
+    setAtLogin(await backend.startsAtLogin());
+  };
+
   const models = [
     ...new Set(state.accounts.flatMap((a) => a.quota?.groups.map((group) => group.name) ?? [])),
   ];
@@ -154,6 +169,13 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
           ))}
         </fieldset>
       )}
+      <Check
+        label={t("startAtLogin")}
+        hint={t("startAtLoginHint")}
+        checked={atLogin === true}
+        disabled={atLogin === null}
+        onChange={changeAtLogin}
+      />
       <Check
         label={t("closeToTray")}
         checked={settings.closeToTray}
