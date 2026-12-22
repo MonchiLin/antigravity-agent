@@ -1,3 +1,4 @@
+import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { AppWindow, Copy, FolderOpen, History, Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useContext, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
@@ -12,6 +13,7 @@ export function ProjectRow({
   ready,
   canOpenApp,
   resumable,
+  missing,
   suggestion,
   reorder,
   run,
@@ -22,6 +24,8 @@ export function ProjectRow({
   accounts: Account[];
   ready: boolean;
   canOpenApp: boolean;
+  /** Its folder isn't there at the moment. */
+  missing: boolean;
   /** There is a conversation to go on with. */
   resumable: boolean;
   /** Has quota left while this project's account doesn't. */
@@ -76,6 +80,12 @@ export function ProjectRow({
     setOpening(false);
   };
 
+  const locate = () =>
+    run(async () => {
+      const path = await pickPath({ directory: true });
+      if (path) await backend.relocateProject(project.id, path);
+    });
+
   const switchAccount = async () => {
     setSwitching(true);
     await run(async () => {
@@ -97,7 +107,15 @@ export function ProjectRow({
           {project.name}
         </h2>
         <p title={shown(project.path)}>{shown(project.path)}</p>
-        {suggestion && account && (
+        {missing && (
+          <div className="suggestion">
+            <span>{t("folderGone")}</span>
+            <button className="button small" onClick={locate}>
+              {t("locate")}
+            </button>
+          </div>
+        )}
+        {suggestion && account && !missing && (
           <div className="suggestion">
             <span>{t("switchLow", { name: account.name })}</span>
             <button className="button small" disabled={!ready || switching} onClick={switchAccount}>
@@ -132,7 +150,11 @@ export function ProjectRow({
           ))}
         </select>
       </div>
-      <button className="button primary" disabled={!ready || !account || opening} onClick={open}>
+      <button
+        className="button primary"
+        disabled={!ready || !account || opening || missing}
+        onClick={open}
+      >
         <SquareTerminal />
         {t("open")}
       </button>

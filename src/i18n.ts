@@ -107,6 +107,8 @@ const en = {
   conversationsDeleted: "Deleted {n} conversations",
   loading: "Loading…",
   projectRemoved: "Removed {name} from the list",
+  folderGone: "Folder not found",
+  locate: "Choose folder…",
   openInTerminal: "Open in terminal",
   resume: "Continue last conversation",
   openAccountApp: "Open Antigravity",
@@ -287,6 +289,7 @@ const en = {
   "error.switch_failed": "Couldn't move the conversation, so nothing was changed",
   "error.project_missing": "This project no longer exists",
   "error.folder_missing": "Folder not found: {detail}",
+  "error.folder_taken": "{detail} already uses that folder",
   "error.not_a_folder": "Only folders can be added as projects",
   "error.ssh_missing": "You don't have an .ssh folder",
   "error.ssh_exists": "This account already has its own .ssh folder",
@@ -418,6 +421,8 @@ const zhCN: Record<Key, string> = {
   conversationsDeleted: "已删除 {n} 个对话",
   loading: "正在加载…",
   projectRemoved: "已从列表移除 {name}",
+  folderGone: "找不到文件夹",
+  locate: "选择文件夹…",
   openInTerminal: "在终端打开",
   resume: "继续上次的对话",
   openAccountApp: "打开 Antigravity",
@@ -598,6 +603,7 @@ const zhCN: Record<Key, string> = {
   "error.switch_failed": "无法转移对话，没有做任何更改",
   "error.project_missing": "这个项目已不存在",
   "error.folder_missing": "找不到文件夹：{detail}",
+  "error.folder_taken": "{detail} 已经在使用这个文件夹",
   "error.not_a_folder": "只能把文件夹添加为项目",
   "error.ssh_missing": "你的电脑上没有 .ssh 文件夹",
   "error.ssh_exists": "这个账号已有自己的 .ssh 文件夹",
@@ -727,6 +733,8 @@ const zhTW: Record<Key, string> = {
   conversationsDeleted: "已刪除 {n} 個對話",
   loading: "正在載入…",
   projectRemoved: "已從清單移除 {name}",
+  folderGone: "找不到資料夾",
+  locate: "選擇資料夾…",
   openInTerminal: "在終端機開啟",
   resume: "繼續上次的對話",
   openAccountApp: "開啟 Antigravity",
@@ -907,6 +915,7 @@ const zhTW: Record<Key, string> = {
   "error.switch_failed": "無法轉移對話，沒有做任何更改",
   "error.project_missing": "這個專案已不存在",
   "error.folder_missing": "找不到資料夾：{detail}",
+  "error.folder_taken": "{detail} 已經在使用這個資料夾",
   "error.not_a_folder": "只能將資料夾加入為專案",
   "error.ssh_missing": "你的電腦上沒有 .ssh 資料夾",
   "error.ssh_exists": "這個帳號已有自己的 .ssh 資料夾",
@@ -959,7 +968,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "folder_missing", "folder_taken", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

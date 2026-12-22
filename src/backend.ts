@@ -116,6 +116,8 @@ export type State = {
   unexplained: Problem | null;
   /** Set when the saved data was damaged, until it is dismissed. */
   recovery: "restored" | "lost" | null;
+  /** Projects whose folder isn't there at the moment. */
+  missing: string[];
   /** Projects with a conversation to go on with. */
   resumable: string[];
   /** The account each project could move to, by project. */
@@ -151,6 +153,7 @@ export const backend = {
   /** An empty name goes back to the folder's. */
   editProject: (id: string, name: string, pinned: boolean) =>
     invoke<void>("edit_project", { id, name, pinned }),
+  relocateProject: (id: string, path: string) => invoke<void>("relocate_project", { id, path }),
   /** Puts it in the place of `target`. */
   moveProject: (id: string, target: string) => invoke<void>("move_project", { id, target }),
   removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),

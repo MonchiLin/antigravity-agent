@@ -38,6 +38,8 @@ pub struct Store {
     pub sign_in_link: Mutex<Option<String>>,
     /// Kept open, because on Linux it hands out the copied text itself.
     pub clipboard: Mutex<Option<arboard::Clipboard>>,
+    /// Projects whose folder isn't there at the moment.
+    pub missing: Mutex<HashSet<String>>,
     /// Counts how often the window was shown or hidden, to tell whether it still
     /// is as it was.
     pub hides: AtomicU64,
@@ -72,6 +74,7 @@ impl Store {
             sign_in_link: Mutex::default(),
             clipboard: Mutex::default(),
             tray_menu: Mutex::default(),
+            missing: Mutex::default(),
             hides: AtomicU64::default(),
             dialog_open: AtomicBool::default(),
             unexplained: Mutex::default(),
@@ -191,11 +194,13 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let unexplained = store.unexplained.lock().unwrap().clone();
     let recovery = *store.recovery.lock().unwrap();
     let running = store.running.lock().unwrap().iter().cloned().collect();
+    let missing = store.missing.lock().unwrap().iter().cloned().collect();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
     Snapshot {
         unexplained,
+        missing,
         recovery,
         suggestions: switch::suggestions(&data),
         resumable: switch::resumable(&store, &data),
@@ -210,6 +215,21 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         installing: store.installing.load(Ordering::SeqCst),
         app_accounts,
         running,
+    }
+}
+
+/// Looks which project folders are gone. On its own thread, because a network
+/// drive that doesn't answer can take a long time.
+pub fn look_for_folders(app: &AppHandle) {
+    let projects = store(app).data().projects.clone();
+    let gone: HashSet<String> = projects
+        .into_iter()
+        .filter(|project| !Path::new(&project.path).is_dir())
+        .map(|project| project.id)
+        .collect();
+    let before = std::mem::replace(&mut *store(app).missing.lock().unwrap(), gone.clone());
+    if before != gone {
+        publish(app);
     }
 }
 
