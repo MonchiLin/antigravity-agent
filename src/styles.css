@@ -219,6 +219,7 @@ select option {
 }
 
 .projects {
+  container: projects / inline-size;
   background: var(--surface);
   border-left: 1px solid var(--line);
 }
@@ -517,6 +518,29 @@ progress::-webkit-progress-value {
 
 .picker select {
   width: 136px;
+}
+
+/* With little room, the name gets a line of its own above the controls. */
+@container projects (width < 520px) {
+  .project {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .project-name {
+    flex-basis: 100%;
+  }
+
+  .picker {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .picker select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
 }
 
 /* Dialogs */
