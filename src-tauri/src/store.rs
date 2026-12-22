@@ -28,6 +28,8 @@ pub struct Store {
     /// Accounts whose desktop app is open.
     pub running: Mutex<HashSet<String>>,
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
+    /// Google's page for the problem that ended the last sign-in.
+    pub sign_in_link: Mutex<Option<String>>,
 }
 
 impl Store {
@@ -55,6 +57,7 @@ impl Store {
             app_accounts: Mutex::default(),
             running: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
+            sign_in_link: Mutex::default(),
         };
         store.remove_abandoned_homes();
         Ok(store)

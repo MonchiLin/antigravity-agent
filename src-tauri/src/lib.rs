@@ -27,18 +27,27 @@ fn get_state(app: AppHandle) -> Snapshot {
     snapshot(&app)
 }
 
+/// Keeps Google's page for a failed sign-in, which has no account to keep it.
+fn sign_in_result<T>(app: &AppHandle, result: Result<T>) -> Result<T> {
+    *store(app).sign_in_link.lock().unwrap() = result
+        .as_ref()
+        .err()
+        .and_then(|problem| problem.link.clone());
+    result
+}
+
 #[tauri::command]
 async fn start_sign_in(
     app: AppHandle,
     account_id: Option<String>,
     name: String,
 ) -> Result<signin::Started> {
-    signin::start(&app, account_id, name).await
+    sign_in_result(&app, signin::start(&app, account_id, name).await)
 }
 
 #[tauri::command]
 async fn import_local_sign_in(app: AppHandle, name: String) -> Result<String> {
-    local::import(&app, &name).await
+    sign_in_result(&app, local::import(&app, &name).await)
 }
 
 #[tauri::command]
@@ -48,7 +57,7 @@ async fn open_sign_in_page(app: AppHandle) -> Result<()> {
 
 #[tauri::command]
 async fn finish_sign_in(app: AppHandle, session_id: String, code: String) -> Result<String> {
-    signin::finish(&app, &session_id, &code).await
+    sign_in_result(&app, signin::finish(&app, &session_id, &code).await)
 }
 
 #[tauri::command]
@@ -221,6 +230,27 @@ async fn install_agy(app: AppHandle) -> Result<()> {
     agy::install(&app).await
 }
 
+/// Opens Google's page for the account's problem. Does nothing when the problem
+/// turned out to be solved.
+#[tauri::command]
+async fn open_help_link(app: AppHandle, account_id: Option<String>) -> Result<()> {
+    let id = account_id.as_deref();
+    let Some(link) = accounts::help_link(&app, id).await? else {
+        let solved = match id {
+            Some(id) => accounts::find(&app, id)?.problem.is_none(),
+            None => false,
+        };
+        return if solved {
+            Ok(())
+        } else {
+            Err(Problem::new("no_link"))
+        };
+    };
+    app.opener()
+        .open_url(link, None::<&str>)
+        .map_err(|_| Problem::new("browser_failed"))
+}
+
 #[tauri::command]
 fn open_download_page(app: AppHandle) -> Result<()> {
     app.opener()
@@ -292,6 +322,7 @@ pub fn run() {
             detect_agy,
             install_agy,
             open_download_page,
+            open_help_link,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Antigravity Agent");

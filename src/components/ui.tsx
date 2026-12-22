@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Problem } from "../backend";
+import { backend, type Problem, toProblem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
 
 export function Dialog({
@@ -62,6 +62,36 @@ export function ProblemNote({ problem, onDismiss }: { problem: Problem; onDismis
         </button>
       )}
     </div>
+  );
+}
+
+/** For problems that only Google's own page can solve. */
+export function HelpLink({
+  problem,
+  accountId,
+  onProblem,
+}: {
+  problem: Problem | null;
+  accountId: string | null;
+  onProblem: (problem: Problem | null) => void;
+}) {
+  const { t } = useI18n();
+  const [opening, setOpening] = useState(false);
+  if (problem?.code !== "verify" && problem?.code !== "blocked") return null;
+  const open = async () => {
+    setOpening(true);
+    try {
+      await backend.openHelpLink(accountId);
+    } catch (error) {
+      onProblem(toProblem(error));
+    }
+    setOpening(false);
+  };
+  return (
+    <button type="button" className="button" disabled={opening} onClick={open}>
+      <ExternalLink />
+      {opening ? t("openingLink") : t(problem.code === "verify" ? "verifyAccount" : "appeal")}
+    </button>
   );
 }
 

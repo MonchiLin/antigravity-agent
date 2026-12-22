@@ -249,6 +249,21 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
     })
 }
 
+/// Google's page for verifying the account or appealing. Without an account it
+/// belongs to the sign-in that just failed.
+pub async fn help_link(app: &AppHandle, id: Option<&str>) -> Result<Option<String>> {
+    let Some(id) = id else {
+        return Ok(store(app).sign_in_link.lock().unwrap().clone());
+    };
+    let known = |app: &AppHandle| Ok(find(app, id)?.problem.and_then(|p| p.link));
+    if let Some(link) = known(app)? {
+        return Ok(Some(link));
+    }
+    // Links aren't saved, so after a restart agy is asked for it again.
+    refresh(app, id).await?;
+    known(app)
+}
+
 fn plan_is_due(app: &AppHandle, id: &str) -> bool {
     const DAY: u64 = 24 * 60 * 60;
     let store = store(app);

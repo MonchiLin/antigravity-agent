@@ -111,6 +111,8 @@ export const backend = {
   detectAgy: () => invoke<void>("detect_agy"),
   /** Installs agy, or updates it when it is already there. */
   installAgy: () => invoke<void>("install_agy"),
+  /** Google's page for verifying an account or appealing; without an ID, for the sign-in that just failed. */
+  openHelpLink: (accountId: string | null) => invoke<void>("open_help_link", { accountId }),
   openDownloadPage: () => invoke<void>("open_download_page"),
 };
 

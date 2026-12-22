@@ -2,7 +2,7 @@ import { Copy, ExternalLink, Globe, Monitor } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { type Account, backend, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
-import { Dialog, ProblemNote } from "./ui";
+import { Dialog, HelpLink, ProblemNote } from "./ui";
 
 export function SignInDialog({
   account,
@@ -71,6 +71,7 @@ export function SignInDialog({
   return (
     <Dialog title={account ? t("signInAgain") : t("addAccount")} busy={busy !== null} onClose={cancel}>
       {problem && <ProblemNote problem={problem} />}
+      <HelpLink problem={problem} accountId={null} onProblem={setProblem} />
       {!session ? (
         <form onSubmit={start}>
           <p>{account ? t("signInAgainIntro", { name: account.name }) : t("signInIntro")}</p>
