@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::hub::AppAccount;
 use crate::model::{now, AgyInfo, Data, Model, Problem, Recovery, Result, Snapshot};
 use crate::signin::Session;
-use crate::{desktop, launch, switch, tray};
+use crate::{accounts, desktop, launch, switch, tray};
 
 /// Marks a home created for a sign-in that has not finished yet.
 const PENDING: &str = ".pending-sign-in";
@@ -197,6 +197,14 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let unexplained = store.unexplained.lock().unwrap().clone();
     let recovery = *store.recovery.lock().unwrap();
     let running = store.running.lock().unwrap().iter().cloned().collect();
+    let expected = data
+        .projects
+        .iter()
+        .filter_map(|p| {
+            let account = accounts::for_folder(&data, &p.path)?;
+            (p.account_id.as_ref() != Some(&account.id)).then(|| (p.id.clone(), account.id.clone()))
+        })
+        .collect();
     let missing = store.missing.lock().unwrap().iter().cloned().collect();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
@@ -204,6 +212,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     Snapshot {
         unexplained,
         missing,
+        expected,
         recovery,
         suggestions: switch::suggestions(&data),
         resumable: switch::resumable(&store, &data),

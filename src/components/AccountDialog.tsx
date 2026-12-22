@@ -1,4 +1,5 @@
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
+import { FolderPlus, X } from "lucide-react";
 import { type FormEvent, useContext, useEffect, useState } from "react";
 import { type Account, type AccountEdit, backend, type McpServer, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
@@ -33,6 +34,7 @@ export function AccountDialog({
     gitName: account.gitName,
     gitEmail: account.gitEmail,
     sshKey: account.sshKey,
+    folders: account.folders,
   });
   const change = (next: Partial<AccountEdit>) => setEdit((edit) => ({ ...edit, ...next }));
   const [removing, setRemoving] = useState(false);
@@ -82,6 +84,10 @@ export function AccountDialog({
     );
   }
 
+  const addFolder = async () => {
+    const path = await pickPath({ directory: true });
+    if (path && !edit.folders.includes(path)) change({ folders: [...edit.folders, path] });
+  };
   const chooseKey = async () => {
     const path = await pickPath({ multiple: false });
     if (path) change({ sshKey: path });
@@ -136,6 +142,31 @@ export function AccountDialog({
           checked={edit.shareDevConfig}
           onChange={(shareDevConfig) => change({ shareDevConfig })}
         />
+        <fieldset>
+          <legend>{t("accountFolders")}</legend>
+          <small>{t("accountFoldersHint")}</small>
+          {edit.folders.map((folder) => (
+            <div className="row" key={folder}>
+              <div>
+                <small title={shown(folder)}>{shown(folder)}</small>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t("removeFolder", { name: shown(folder) })}
+                onClick={() => change({ folders: edit.folders.filter((f) => f !== folder) })}
+              >
+                <X />
+              </button>
+            </div>
+          ))}
+          <div>
+            <button type="button" className="button" onClick={addFolder}>
+              <FolderPlus />
+              {t("addProject")}
+            </button>
+          </div>
+        </fieldset>
         <fieldset>
           <legend>{t("gitIdentity")}</legend>
           <small>{t("gitIdentityHint")}</small>

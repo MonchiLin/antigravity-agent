@@ -23,6 +23,7 @@ export function ProjectRow({
   canOpenApp,
   resumable,
   missing,
+  expected,
   suggestion,
   reorder,
   run,
@@ -37,6 +38,8 @@ export function ProjectRow({
   missing: boolean;
   /** There is a conversation to go on with. */
   resumable: boolean;
+  /** The account of the folder it is in, when it uses another one. */
+  expected: Account | undefined;
   /** Has quota left while this project's account doesn't. */
   suggestion: Account | undefined;
   /** Missing when the list isn't in the user's own order. */
@@ -122,6 +125,17 @@ export function ProjectRow({
             <span>{t("folderGone")}</span>
             <button className="button small" onClick={locate}>
               {t("locate")}
+            </button>
+          </div>
+        )}
+        {expected && account && !missing && !suggestion && (
+          <div className="suggestion">
+            <span>{t("wrongAccount", { name: expected.name })}</span>
+            <button
+              className="button small"
+              onClick={() => run(() => backend.assignProject(project.id, expected.id))}
+            >
+              {t("useInstead", { name: expected.name })}
             </button>
           </div>
         )}

@@ -30,6 +30,8 @@ export type Account = {
   gitName: string;
   gitEmail: string;
   sshKey: string | null;
+  /** Projects added from inside these folders use this account. */
+  folders: string[];
   lastUsedAt: number | null;
   /** Set aside: keeps everything, but does nothing by itself and can't be opened. */
   paused: boolean;
@@ -40,7 +42,7 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "color" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey"
+  "name" | "color" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "folders"
 >;
 
 /** One of the user's own MCP servers. Its values never reach the interface. */
@@ -126,6 +128,8 @@ export type State = {
   recovery: "restored" | "lost" | null;
   /** Projects whose folder isn't there at the moment. */
   missing: string[];
+  /** The account of the folder a project is in, for projects that use another one. */
+  expected: Record<string, string>;
   /** Projects with a conversation to go on with. */
   resumable: string[];
   /** The account each project could move to, by project. */
