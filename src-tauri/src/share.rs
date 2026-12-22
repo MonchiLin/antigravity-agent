@@ -197,3 +197,58 @@ pub fn refresh_mcp(home: &Path, real_home: &Path, account: &Account) -> Result<(
         .collect();
     set_mcp(home, real_home, &kept, &kept).map(drop)
 }
+
+/// The only settings a new account takes over. Permissions, automatic execution
+/// and file access are left out on purpose: each account decides those itself.
+const THEME: &[&str] = &["themeMode", "customThemeSeedsLight", "customThemeSeedsDark"];
+const TEXT: &[&str] = &["jetski.fontSize", "jetski.contrast"];
+
+/// Gives a new account the look of the user's own app. Settings the account
+/// already has stay as they are.
+pub fn copy_appearance(
+    home: &Path,
+    real_home: &Path,
+    app_data: &Path,
+    real_app_data: &Path,
+) -> io::Result<()> {
+    const CONFIG: &str = ".gemini/config/config.json";
+    const USER: &str = "userSettings";
+    let settings = |root: &Map<String, Value>| {
+        root.get(USER)
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default()
+    };
+
+    let file = home.join(CONFIG);
+    let mut root = read(&file)?;
+    let mut own = settings(&root);
+    if fill(&mut own, &settings(&read(&real_home.join(CONFIG))?), THEME) {
+        root.insert(USER.into(), Value::Object(own));
+        fs::create_dir_all(home.join(".gemini/config"))?;
+        write(&file, &root)?;
+    }
+
+    let file = app_data.join("app_storage.json");
+    let mut own = read(&file)?;
+    if fill(
+        &mut own,
+        &read(&real_app_data.join("app_storage.json"))?,
+        TEXT,
+    ) {
+        fs::create_dir_all(app_data)?;
+        write(&file, &own)?;
+    }
+    Ok(())
+}
+
+fn fill(own: &mut Map<String, Value>, theirs: &Map<String, Value>, keys: &[&str]) -> bool {
+    let mut changed = false;
+    for key in keys {
+        if let (Some(value), false) = (theirs.get(*key), own.contains_key(*key)) {
+            own.insert((*key).into(), value.clone());
+            changed = true;
+        }
+    }
+    changed
+}
