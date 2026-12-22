@@ -1,18 +1,21 @@
-use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::lang::pick;
 use crate::store::store;
-use crate::{accounts, switch};
+use crate::{accounts, desktop, switch};
 
 const ID: &str = "main";
 const RECENT: usize = 6;
+/// No keyboard shortcut.
+const NONE: Option<&str> = None;
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let entries = entries(app);
     let mut tray = TrayIconBuilder::with_id(ID)
         .tooltip("Antigravity Agent")
-        .menu(&menu(app)?)
+        .menu(&build(app, &entries)?)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
@@ -31,26 +34,86 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    *store(app).tray_menu.lock().unwrap() = entries;
     Ok(())
 }
 
+/// Only replaces the menu when it reads differently, because that closes it for
+/// a user who has it open.
 pub fn rebuild(app: &AppHandle) {
-    if let (Some(tray), Ok(menu)) = (app.tray_by_id(ID), menu(app)) {
-        let _ = tray.set_menu(Some(menu));
+    let handle = app.clone();
+    // Menus belong to the main thread. Doing all of it there also keeps two
+    // changes from getting in each other's way.
+    let _ = app.run_on_main_thread(move || {
+        let app = &handle;
+        let entries = entries(app);
+        if *store(app).tray_menu.lock().unwrap() == entries {
+            return;
+        }
+        if let (Some(tray), Ok(menu)) = (app.tray_by_id(ID), build(app, &entries)) {
+            if tray.set_menu(Some(menu)).is_ok() {
+                *store(app).tray_menu.lock().unwrap() = entries;
+            }
+        }
+    });
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Entry {
+    Item {
+        id: String,
+        label: String,
+        enabled: bool,
+    },
+    /// A label that opens a menu of its own.
+    More(String, Vec<Entry>),
+    Line,
+}
+
+fn item(id: impl Into<String>, label: impl Into<String>) -> Entry {
+    Entry::Item {
+        id: id.into(),
+        label: label.into(),
+        enabled: true,
     }
 }
 
-fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let data = store(app).data().clone();
-    let [show, refresh, quit] = pick(
+fn entries(app: &AppHandle) -> Vec<Entry> {
+    let store = store(app);
+    let data = store.data().clone();
+    let running = store.running.lock().unwrap().clone();
+    let has_app = desktop::find(data.settings.app_path.as_deref(), &store.real_home).is_some();
+    let [show, refresh, quit, open_app, close_app, is_running] = pick(
         app,
         [
-            ["Open window", "Refresh quota", "Quit"],
-            ["打开主窗口", "刷新额度", "退出"],
-            ["開啟主視窗", "重新整理額度", "結束"],
+            [
+                "Open window",
+                "Refresh quota",
+                "Quit",
+                "Open Antigravity",
+                "Close Antigravity",
+                "running",
+            ],
+            [
+                "打开主窗口",
+                "刷新额度",
+                "退出",
+                "打开 Antigravity",
+                "关闭 Antigravity",
+                "正在运行",
+            ],
+            [
+                "開啟主視窗",
+                "重新整理額度",
+                "結束",
+                "開啟 Antigravity",
+                "關閉 Antigravity",
+                "正在執行",
+            ],
         ],
     );
-    let mut builder = MenuBuilder::new(app);
+
+    let mut entries = Vec::new();
     for account in &data.accounts {
         let left = match (
             &account.problem,
@@ -63,15 +126,33 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             (None, Some(left)) => format!("{:.0}%", (left * 100.0).floor()),
             (None, None) => "–".to_owned(),
         };
-        let item = MenuItemBuilder::with_id(
-            format!("account:{}", account.id),
-            format!("{}  {left}", account.name),
-        );
-        builder = builder.item(&item.build(app)?);
+        let open = running.contains(&account.id);
+        let mut label = format!("{}  {left}", account.name);
+        if open {
+            label += &format!("  · {is_running}");
+        }
+        if !has_app {
+            entries.push(item(format!("account:{}", account.id), label));
+            continue;
+        }
+        let signed_out = account
+            .problem
+            .as_ref()
+            .is_some_and(|p| p.code == "signed_out");
+        let mut more = vec![Entry::Item {
+            id: format!("app:{}", account.id),
+            label: open_app.to_owned(),
+            enabled: !signed_out,
+        }];
+        if open {
+            more.push(item(format!("close:{}", account.id), close_app));
+        }
+        entries.push(Entry::More(label, more));
     }
     if !data.accounts.is_empty() {
-        builder = builder.separator();
+        entries.push(Entry::Line);
     }
+
     let mut projects: Vec<_> = data
         .projects
         .iter()
@@ -85,39 +166,80 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             .iter()
             .find(|a| Some(&a.id) == project.account_id.as_ref());
         let label = format!("{} · {}", project.name, account.map_or("", |a| &a.name));
-        builder = builder
-            .item(&MenuItemBuilder::with_id(format!("project:{}", project.id), label).build(app)?);
+        entries.push(item(format!("project:{}", project.id), label));
     }
     if has_projects {
-        builder = builder.separator();
+        entries.push(Entry::Line);
     }
-    builder
-        .text("show", show)
-        .text("refresh", refresh)
-        .separator()
-        .text("quit", quit)
-        .build()
+    entries.extend([
+        item("show", show),
+        item("refresh", refresh),
+        Entry::Line,
+        item("quit", quit),
+    ]);
+    entries
+}
+
+fn build(app: &AppHandle, entries: &[Entry]) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::new(app)?;
+    for entry in entries {
+        match entry {
+            Entry::Item { id, label, enabled } => {
+                menu.append(&MenuItem::with_id(app, id, plain(label), *enabled, NONE)?)?;
+            }
+            Entry::Line => menu.append(&PredefinedMenuItem::separator(app)?)?,
+            Entry::More(label, more) => {
+                let submenu = Submenu::new(app, plain(label), true)?;
+                for entry in more {
+                    if let Entry::Item { id, label, enabled } = entry {
+                        submenu.append(&MenuItem::with_id(
+                            app,
+                            id,
+                            plain(label),
+                            *enabled,
+                            NONE,
+                        )?)?;
+                    }
+                }
+                menu.append(&submenu)?;
+            }
+        }
+    }
+    Ok(menu)
+}
+
+/// Menus underline the letter after "&", which names can contain.
+fn plain(label: &str) -> String {
+    label.replace('&', "&&")
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
-    if let Some(project) = id.strip_prefix("project:") {
-        let (app, project) = (app.clone(), project.to_owned());
-        tauri::async_runtime::spawn(async move {
-            // The window explains what is missing when the project can't open.
-            if switch::open_project(&app, &project).await.is_err() {
-                show_window(&app);
-            }
-        });
-        return;
-    }
-    match id {
-        "refresh" => {
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move { accounts::refresh_all(&app).await });
+    let (app, id) = (app.clone(), id.to_owned());
+    tauri::async_runtime::spawn(async move {
+        let result = match id.split_once(':') {
+            Some(("project", id)) => switch::open_project(&app, id).await,
+            Some(("app", id)) => desktop::open(&app, id),
+            Some(("close", id)) => desktop::close(&app, id).await,
+            _ => match id.as_str() {
+                "refresh" => {
+                    accounts::refresh_all(&app).await;
+                    Ok(())
+                }
+                "quit" => {
+                    app.exit(0);
+                    Ok(())
+                }
+                _ => {
+                    show_window(&app);
+                    Ok(())
+                }
+            },
+        };
+        if let Err(problem) = result {
+            show_window(&app);
+            let _ = app.emit("problem", problem);
         }
-        "quit" => app.exit(0),
-        _ => show_window(app),
-    }
+    });
 }
 
 pub fn show_window(app: &AppHandle) {
