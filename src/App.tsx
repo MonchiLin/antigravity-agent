@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -51,6 +52,7 @@ export function App() {
   const [now, setNow] = useState(Date.now);
   const [expanded, setExpanded] = useState(savedExpanded);
   const [search, setSearch] = useState("");
+  const [dropping, setDropping] = useState(false);
 
   useEffect(() => localStorage.setItem(EXPANDED, JSON.stringify(expanded)), [expanded]);
 
@@ -65,6 +67,36 @@ export function App() {
     };
   }, []);
 
+  const run = useCallback(async (action: () => Promise<unknown>) => {
+    setProblem(null);
+    try {
+      await action();
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  }, []);
+
+  // Dialogs cover the list, so nothing can be dropped behind them.
+  const droppable = open === null;
+  useEffect(() => {
+    if (!droppable) return;
+    const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === "enter") setDropping(payload.paths.length > 0);
+      if (payload.type === "leave") setDropping(false);
+      if (payload.type !== "drop") return;
+      setDropping(false);
+      if (payload.paths.length === 0) return;
+      run(async () => {
+        if ((await backend.addProjects(payload.paths)) === 0)
+          throw { code: "not_a_folder", detail: null } satisfies Problem;
+      });
+    });
+    return () => {
+      setDropping(false);
+      stop.then((unlisten) => unlisten());
+    };
+  }, [droppable, run]);
+
   const savedLanguage = state?.settings.language ?? null;
   const i18n = useMemo(() => {
     const language = resolveLanguage(savedLanguage);
@@ -76,14 +108,6 @@ export function App() {
     document.documentElement.lang = language;
   }, [language]);
 
-  const run = useCallback(async (action: () => Promise<unknown>) => {
-    setProblem(null);
-    try {
-      await action();
-    } catch (error) {
-      setProblem(toProblem(error));
-    }
-  }, []);
   const close = useCallback(() => setOpen(null), []);
   const [notice, setNotice] = useState<Notice | null>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
@@ -245,7 +269,13 @@ export function App() {
                             if (to >= 0 && to < accounts.length)
                               run(() => backend.moveAccount(account.id, to));
                           },
-                          onDrop: (id) => run(() => backend.moveAccount(id, index)),
+                          onDrop: (target) =>
+                            run(() =>
+                              backend.moveAccount(
+                                account.id,
+                                accounts.findIndex((a) => a.id === target),
+                              ),
+                            ),
                         }
                       : undefined
                   }
@@ -336,7 +366,8 @@ export function App() {
                                 if (other && other.pinned === project.pinned)
                                   run(() => backend.moveProject(project.id, other.id));
                               },
-                              onDrop: (id) => run(() => backend.moveProject(id, project.id)),
+                              onDrop: (target) =>
+                                run(() => backend.moveProject(project.id, target)),
                             }
                           : undefined
                       }
@@ -356,6 +387,14 @@ export function App() {
         </div>
       </div>
 
+      {dropping && (
+        <div className="dropping">
+          <p>
+            <FolderPlus />
+            {t("dropFolders")}
+          </p>
+        </div>
+      )}
       <NoticeBar notice={notice} onClose={closeNotice} />
 
       {open?.kind === "signIn" && <SignInDialog account={open.account} onClose={close} />}

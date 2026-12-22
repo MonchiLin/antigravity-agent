@@ -1,6 +1,6 @@
 import { ArrowDownWideNarrow, Ellipsis, ExternalLink, GripVertical, X } from "lucide-react";
 import {
-  type DragEvent,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -270,33 +270,91 @@ export function Menu({
   );
 }
 
-/** The handle for dragging, or for moving with the arrow keys. */
+/** Moves the element with `data-item` around it: by dragging, by touch, or with
+ * the arrow keys. The browser's own dragging isn't used, because it doesn't work
+ * together with dropping folders from outside. */
 export function Grip({
-  type,
-  id,
   name,
-  preview,
   onMove,
+  onDrop,
 }: {
-  type: string;
-  id: string;
   name: string;
-  /** Shown under the pointer while dragging. */
-  preview: RefObject<HTMLElement | null>;
   onMove: (step: -1 | 1) => void;
+  /** Called with the `data-id` of the item it was dropped on. */
+  onDrop: (target: string) => void;
 }) {
   const { t } = useI18n();
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
+  const start = (event: PointerEvent<HTMLButtonElement>) => {
+    const grip = event.currentTarget;
+    const item = grip.closest<HTMLElement>("[data-item]");
+    const list = grip.closest<HTMLElement>(".scroll");
+    if (event.button !== 0 || !item || !list) return;
+    grip.setPointerCapture(event.pointerId);
+    const from = { x: event.clientX, y: event.clientY, scroll: list.scrollTop };
+    let at = { x: from.x, y: from.y };
+    let target: HTMLElement | null = null;
+    let frame = 0;
+
+    const aim = (next: HTMLElement | null) => {
+      if (target === next) return;
+      target?.removeAttribute("data-drop");
+      next?.setAttribute("data-drop", "");
+      target = next;
+    };
+    const follow = () => {
+      const { top, bottom } = list.getBoundingClientRect();
+      if (at.y < top + 30) list.scrollTop -= 8;
+      if (at.y > bottom - 30) list.scrollTop += 8;
+      item.style.translate = `0 ${at.y - from.y + list.scrollTop - from.scroll}px`;
+      const below = document
+        .elementFromPoint(at.x, at.y)
+        ?.closest<HTMLElement>(`[data-item="${item.dataset.item}"]`);
+      aim(below && below !== item ? below : null);
+      frame = requestAnimationFrame(follow);
+    };
+    const move = (event: globalThis.PointerEvent) => {
+      at = { x: event.clientX, y: event.clientY };
+      // A click that slips a little isn't a drag.
+      if (!frame && Math.hypot(at.x - from.x, at.y - from.y) > 4) {
+        item.setAttribute("data-dragged", "");
+        frame = requestAnimationFrame(follow);
+      }
+    };
+    const end = () => {
+      cancelAnimationFrame(frame);
+      aim(null);
+      item.removeAttribute("data-dragged");
+      item.style.translate = "";
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", end);
+      document.removeEventListener("keydown", key, true);
+      stop.current = null;
+    };
+    const up = () => {
+      const id = target?.dataset.id;
+      end();
+      if (id) onDrop(id);
+    };
+    const key = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") end();
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", end);
+    document.addEventListener("keydown", key, true);
+    stop.current = end;
+  };
+
   return (
     <button
       className="grip"
-      draggable
       title={t("moveHint")}
       aria-label={t("moveAccount", { name })}
-      onDragStart={(event) => {
-        event.dataTransfer.setData(type, id);
-        event.dataTransfer.effectAllowed = "move";
-        if (preview.current) event.dataTransfer.setDragImage(preview.current, 12, 20);
-      }}
+      onPointerDown={start}
       onKeyDown={(event) => {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
@@ -306,29 +364,6 @@ export function Grip({
       <GripVertical />
     </button>
   );
-}
-
-/** Lets something with a grip of the same type be dropped here. */
-export function useDrop(type: string, id: string, onDrop: ((id: string) => void) | undefined) {
-  const [target, setTarget] = useState(false);
-  return {
-    "data-drop": target || undefined,
-    onDragOver: (event: DragEvent<HTMLElement>) => {
-      if (!onDrop || !event.dataTransfer.types.includes(type)) return;
-      event.preventDefault();
-      setTarget(true);
-    },
-    onDragLeave: (event: DragEvent<HTMLElement>) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(false);
-    },
-    onDrop: (event: DragEvent<HTMLElement>) => {
-      setTarget(false);
-      const dropped = event.dataTransfer.getData(type);
-      if (!onDrop || !dropped) return;
-      event.preventDefault();
-      if (dropped !== id) onDrop(dropped);
-    },
-  };
 }
 
 /** An icon that opens the system's list of choices. */

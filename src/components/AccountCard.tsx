@@ -1,10 +1,8 @@
 import { AppWindow, ChevronDown, FileText, Pencil, RefreshCw } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
-import { Grip, HelpLink, ProblemNote, useDrop } from "./ui";
-
-const DRAGGED = "application/x-antigravity-account";
+import { Grip, HelpLink, ProblemNote } from "./ui";
 
 /** The tightest limit decides whether the account can still be used. */
 export function tightest(quota: Quota | null) {
@@ -41,7 +39,7 @@ export function AccountCard({
   onExpand: (expanded: boolean) => void;
   run: (action: () => Promise<unknown>) => Promise<void>;
   /** Missing when there is nothing to reorder. */
-  reorder: { onMove: (step: -1 | 1) => void; onDrop: (id: string) => void } | undefined;
+  reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   onEdit: () => void;
   onSignIn: () => void;
 }) {
@@ -52,8 +50,7 @@ export function AccountCard({
   const [closing, setClosing] = useState(false);
   const details = useId();
   const low = tightest(quota);
-  const card = useRef<HTMLElement>(null);
-  const drop = useDrop(DRAGGED, account.id, reorder?.onDrop);
+
 
   const openApp = async () => {
     setOpening(true);
@@ -71,20 +68,14 @@ export function AccountCard({
 
   return (
     <article
-      ref={card}
       className="account"
       data-color={account.color}
-      {...drop}
+      data-item="account"
+      data-id={account.id}
     >
       <header>
         {reorder && (
-          <Grip
-            type={DRAGGED}
-            id={account.id}
-            name={account.name}
-            preview={card}
-            onMove={reorder.onMove}
-          />
+          <Grip name={account.name} {...reorder} />
         )}
         <div>
           <h2>
