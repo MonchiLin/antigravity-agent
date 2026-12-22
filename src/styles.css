@@ -308,6 +308,12 @@ select option {
   --account: light-dark(#3565b5, #84aef0);
 }
 
+/* Long names and addresses must not widen the column. */
+.account,
+.details {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .account {
   display: grid;
   gap: 6px;
@@ -345,7 +351,18 @@ select option {
   box-shadow: inset 0 0 0 1px var(--account, var(--soft));
 }
 
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .plan {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 1px 7px;
   border: 1px solid var(--line);
   border-radius: 5px;
