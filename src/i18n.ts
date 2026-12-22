@@ -90,6 +90,9 @@ const en = {
   finishing: "Finishing…",
   signIn: "Sign in",
   signInAgain: "Sign in again",
+  verifyAccount: "Verify with Google",
+  appeal: "Appeal to Google",
+  openingLink: "Opening…",
 
   shareDev: "Use my Git and tool settings",
   shareDevHint: "Git identity, npm, Cargo, Go and Gradle work the same as in your own terminal.",
@@ -140,7 +143,7 @@ const en = {
   "error.agy_failed": "agy reported an error",
   "error.blocked": "Google has suspended Antigravity access for this account",
   "error.region": "Antigravity isn't available in this location",
-  "error.verify": "Google wants you to verify this account. Open it in agy to continue.",
+  "error.verify": "Google wants you to verify this account. Refresh its quota afterwards.",
   "error.bad_code": "That code didn't work. Get a new link and try again.",
   "error.signed_out": "Signed out",
   "error.sign_in_expired": "This sign-in has ended. Start again.",
@@ -167,6 +170,8 @@ const en = {
   "error.terminal_missing": "No supported terminal was found",
   "error.terminal_failed": "Couldn't open the terminal",
   "error.browser": "Couldn't open the browser. Copy the link instead.",
+  "error.browser_failed": "Couldn't open the browser",
+  "error.no_link": "Google didn't give a link. Open this account in agy to see what to do.",
 };
 
 export type Key = keyof typeof en;
@@ -260,6 +265,9 @@ const zhCN: Record<Key, string> = {
   finishing: "正在登录…",
   signIn: "登录",
   signInAgain: "重新登录",
+  verifyAccount: "去 Google 验证",
+  appeal: "向 Google 申诉",
+  openingLink: "正在打开…",
 
   shareDev: "使用我的 Git 和开发工具配置",
   shareDevHint: "Git 身份、npm、Cargo、Go 和 Gradle 与你平时的终端一致。",
@@ -310,7 +318,7 @@ const zhCN: Record<Key, string> = {
   "error.agy_failed": "agy 返回了错误",
   "error.blocked": "Google 已停用这个账号的 Antigravity 权限",
   "error.region": "当前地区不能使用 Antigravity",
-  "error.verify": "Google 要求验证这个账号，请在 agy 中打开并完成验证。",
+  "error.verify": "Google 要求验证这个账号，完成后请刷新额度。",
   "error.bad_code": "授权码无效，请重新获取链接再试。",
   "error.signed_out": "已退出登录",
   "error.sign_in_expired": "这次登录已结束，请重新开始。",
@@ -337,6 +345,8 @@ const zhCN: Record<Key, string> = {
   "error.terminal_missing": "没有找到支持的终端",
   "error.terminal_failed": "无法打开终端",
   "error.browser": "无法打开浏览器，请复制链接。",
+  "error.browser_failed": "无法打开浏览器",
+  "error.no_link": "Google 没有给出链接。请用 agy 打开这个账号查看。",
 };
 
 const zhTW: Record<Key, string> = {
@@ -428,6 +438,9 @@ const zhTW: Record<Key, string> = {
   finishing: "正在登入…",
   signIn: "登入",
   signInAgain: "重新登入",
+  verifyAccount: "前往 Google 驗證",
+  appeal: "向 Google 申訴",
+  openingLink: "正在開啟…",
 
   shareDev: "使用我的 Git 和開發工具設定",
   shareDevHint: "Git 身分、npm、Cargo、Go 和 Gradle 與你平時的終端機一致。",
@@ -478,7 +491,7 @@ const zhTW: Record<Key, string> = {
   "error.agy_failed": "agy 回報了錯誤",
   "error.blocked": "Google 已停用這個帳號的 Antigravity 權限",
   "error.region": "目前地區無法使用 Antigravity",
-  "error.verify": "Google 要求驗證這個帳號，請在 agy 中開啟並完成驗證。",
+  "error.verify": "Google 要求驗證這個帳號，完成後請重新整理額度。",
   "error.bad_code": "授權碼無效，請重新取得連結再試。",
   "error.signed_out": "已登出",
   "error.sign_in_expired": "這次登入已結束，請重新開始。",
@@ -505,6 +518,8 @@ const zhTW: Record<Key, string> = {
   "error.terminal_missing": "找不到支援的終端機",
   "error.terminal_failed": "無法開啟終端機",
   "error.browser": "無法開啟瀏覽器，請複製連結。",
+  "error.browser_failed": "無法開啟瀏覽器",
+  "error.no_link": "Google 沒有提供連結。請用 agy 開啟這個帳號查看。",
 };
 
 const dictionaries = { en, "zh-CN": zhCN, "zh-TW": zhTW };

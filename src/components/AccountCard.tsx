@@ -2,7 +2,7 @@ import { AppWindow, ChevronDown, FileText, GripVertical, Pencil, RefreshCw } fro
 import { useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
-import { ProblemNote } from "./ui";
+import { HelpLink, ProblemNote } from "./ui";
 
 const DRAGGED = "application/x-antigravity-account";
 
@@ -149,6 +149,11 @@ export function AccountCard({
       </header>
 
       {problem && <ProblemNote problem={problem} />}
+      <HelpLink
+        problem={problem}
+        accountId={account.id}
+        onProblem={(problem) => run(() => Promise.reject(problem))}
+      />
       {signedOut && (
         <button className="button" onClick={onSignIn}>
           {t("signInAgain")}

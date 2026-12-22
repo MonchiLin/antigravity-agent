@@ -500,7 +500,11 @@ pub async fn stop_server(app: &AppHandle, home: &Path) {
 pub fn classify(text: &str) -> Problem {
     let lower = text.to_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|n| lower.contains(n));
-    let code = if has(&["terms of service violation", "tos_violation"]) {
+    let code = if has(&[
+        "terms of service violation",
+        "tos_violation",
+        "submit an appeal",
+    ]) {
         "blocked"
     } else if has(&["not currently available in your location"]) {
         "region"
@@ -547,7 +551,46 @@ pub fn classify(text: &str) -> Problem {
     Problem {
         code: code.into(),
         detail,
+        link: match code {
+            "verify" | "blocked" => google_link(text),
+            _ => None,
+        },
     }
+}
+
+/// The page where the user can verify the account or appeal. Other links in the
+/// message only explain the rules.
+fn google_link(text: &str) -> Option<String> {
+    let text = text.replace("\\u0026", "&");
+    let links: Vec<&str> = text
+        .match_indices("https://")
+        .map(|(start, _)| {
+            let link = &text[start..];
+            let end = link
+                .find(|c: char| c.is_whitespace() || c.is_control() || "\"'<>\\`".contains(c))
+                .unwrap_or(link.len());
+            link[..end].trim_end_matches(['.', ',', ';', ':', ')', ']', '}'])
+        })
+        .filter(|link| is_google(link))
+        .collect();
+    links
+        .iter()
+        .find(|link| link.starts_with("https://accounts.google.com/") || link.contains("appeal"))
+        .or(links.first())
+        .map(|link| (*link).to_owned())
+}
+
+fn is_google(link: &str) -> bool {
+    tauri::Url::parse(link).is_ok_and(|url| {
+        let host = url.host_str().unwrap_or_default();
+        url.scheme() == "https"
+            && url.username().is_empty()
+            && url.port().is_none()
+            && (host == "google.com"
+                || host.ends_with(".google.com")
+                || host.ends_with(".google")
+                || ["forms.gle", "goo.gle", "g.co"].contains(&host))
+    })
 }
 
 /// People paste error details into public issues, so anything that could be a

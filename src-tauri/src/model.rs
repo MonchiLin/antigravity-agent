@@ -18,6 +18,10 @@ pub fn now() -> u64 {
 pub struct Problem {
     pub code: String,
     pub detail: Option<String>,
+    /// Google's page for solving it. It can identify the account, so it stays in
+    /// memory: never saved, and never sent to the interface.
+    #[serde(skip)]
+    pub link: Option<String>,
 }
 
 pub type Result<T> = std::result::Result<T, Problem>;
@@ -27,6 +31,7 @@ impl Problem {
         Self {
             code: code.into(),
             detail: None,
+            link: None,
         }
     }
 
@@ -34,6 +39,7 @@ impl Problem {
         Self {
             code: code.into(),
             detail: Some(detail.to_string()),
+            link: None,
         }
     }
 }
