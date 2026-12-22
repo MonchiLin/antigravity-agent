@@ -155,6 +155,9 @@ pub struct Project {
     pub path: String,
     pub account_id: Option<String>,
     pub last_opened_at: Option<u64>,
+    /// Listed before the others.
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

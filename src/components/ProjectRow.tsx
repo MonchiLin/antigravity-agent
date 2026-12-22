@@ -1,13 +1,17 @@
-import { SquareTerminal, X } from "lucide-react";
-import { useState } from "react";
+import { Pencil, Pin, PinOff, SquareTerminal, X } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
 import { type Account, backend, type Project, type RemovedProject } from "../backend";
 import { useI18n } from "../i18n";
+import { Dialog, Grip, Menu, useDrop } from "./ui";
+
+const DRAGGED = "application/x-antigravity-project";
 
 export function ProjectRow({
   project,
   accounts,
   ready,
   suggestion,
+  reorder,
   run,
   onRemoved,
 }: {
@@ -16,12 +20,17 @@ export function ProjectRow({
   ready: boolean;
   /** Has quota left while this project's account doesn't. */
   suggestion: Account | undefined;
+  /** Missing when the list isn't in the user's own order. */
+  reorder: { onMove: (step: -1 | 1) => void; onDrop: (id: string) => void } | undefined;
   run: (action: () => Promise<unknown>) => Promise<void>;
   onRemoved: (removed: RemovedProject) => void;
 }) {
   const { t } = useI18n();
   const [opening, setOpening] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  const drop = useDrop(DRAGGED, project.id, reorder?.onDrop);
   const account = accounts.find((a) => a.id === project.accountId);
 
   const open = async () => {
@@ -37,9 +46,21 @@ export function ProjectRow({
   };
 
   return (
-    <li className="project">
+    <li ref={row} className="project" {...drop}>
+      {reorder && (
+        <Grip
+          type={DRAGGED}
+          id={project.id}
+          name={project.name}
+          preview={row}
+          onMove={reorder.onMove}
+        />
+      )}
       <div className="project-name">
-        <h2>{project.name}</h2>
+        <h2>
+          {project.pinned && <Pin aria-label={t("pinned")} />}
+          {project.name}
+        </h2>
         <p title={project.path}>{project.path}</p>
         {suggestion && account && (
           <div className="suggestion">
@@ -73,14 +94,67 @@ export function ProjectRow({
         <SquareTerminal />
         {t("open")}
       </button>
-      <button
-        className="icon-button"
-        title={t("removeProject", { name: project.name })}
-        aria-label={t("removeProject", { name: project.name })}
-        onClick={() => run(async () => onRemoved(await backend.removeProject(project.id)))}
-      >
-        <X />
-      </button>
+      <Menu
+        label={t("projectActions", { name: project.name })}
+        area={row}
+        items={[
+          { label: t("rename"), icon: <Pencil />, onSelect: () => setRenaming(true) },
+          {
+            label: t(project.pinned ? "unpin" : "pin"),
+            icon: project.pinned ? <PinOff /> : <Pin />,
+            onSelect: () =>
+              run(() => backend.editProject(project.id, project.name, !project.pinned)),
+          },
+          {
+            label: t("removeFromList"),
+            icon: <X />,
+            danger: true,
+            onSelect: () => run(async () => onRemoved(await backend.removeProject(project.id))),
+          },
+        ]}
+      />
+      {renaming && <RenameDialog project={project} run={run} onClose={() => setRenaming(false)} />}
     </li>
+  );
+}
+
+function RenameDialog({
+  project,
+  run,
+  onClose,
+}: {
+  project: Project;
+  run: (action: () => Promise<unknown>) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(project.name);
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    onClose();
+    run(() => backend.editProject(project.id, name, project.pinned));
+  };
+  return (
+    <Dialog title={t("rename")} onClose={onClose}>
+      <form onSubmit={save}>
+        <label className="field">
+          {t("name")}
+          <input
+            data-autofocus
+            maxLength={80}
+            value={name}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <small>{t("renameHint")}</small>
+        </label>
+        <footer>
+          <button type="button" className="button" onClick={onClose}>
+            {t("cancel")}
+          </button>
+          <button className="button primary">{t("save")}</button>
+        </footer>
+      </form>
+    </Dialog>
   );
 }

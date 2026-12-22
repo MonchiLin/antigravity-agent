@@ -1,8 +1,8 @@
-import { AppWindow, ChevronDown, FileText, GripVertical, Pencil, RefreshCw } from "lucide-react";
+import { AppWindow, ChevronDown, FileText, Pencil, RefreshCw } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
-import { HelpLink, ProblemNote } from "./ui";
+import { Grip, HelpLink, ProblemNote, useDrop } from "./ui";
 
 const DRAGGED = "application/x-antigravity-account";
 
@@ -53,7 +53,7 @@ export function AccountCard({
   const details = useId();
   const low = tightest(quota);
   const card = useRef<HTMLElement>(null);
-  const [target, setTarget] = useState(false);
+  const drop = useDrop(DRAGGED, account.id, reorder?.onDrop);
 
   const openApp = async () => {
     setOpening(true);
@@ -74,43 +74,17 @@ export function AccountCard({
       ref={card}
       className="account"
       data-color={account.color}
-      data-drop={target || undefined}
-      onDragOver={(event) => {
-        if (!reorder || !event.dataTransfer.types.includes(DRAGGED)) return;
-        event.preventDefault();
-        setTarget(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(false);
-      }}
-      onDrop={(event) => {
-        setTarget(false);
-        const id = event.dataTransfer.getData(DRAGGED);
-        if (!reorder || !id) return;
-        event.preventDefault();
-        if (id !== account.id) reorder.onDrop(id);
-      }}
+      {...drop}
     >
       <header>
         {reorder && (
-          <button
-            className="grip"
-            draggable
-            title={t("moveHint")}
-            aria-label={t("moveAccount", { name: account.name })}
-            onDragStart={(event) => {
-              event.dataTransfer.setData(DRAGGED, account.id);
-              event.dataTransfer.effectAllowed = "move";
-              if (card.current) event.dataTransfer.setDragImage(card.current, 12, 20);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-              event.preventDefault();
-              reorder.onMove(event.key === "ArrowUp" ? -1 : 1);
-            }}
-          >
-            <GripVertical />
-          </button>
+          <Grip
+            type={DRAGGED}
+            id={account.id}
+            name={account.name}
+            preview={card}
+            onMove={reorder.onMove}
+          />
         )}
         <div>
           <h2>

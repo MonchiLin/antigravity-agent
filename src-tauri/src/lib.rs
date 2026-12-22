@@ -114,9 +114,7 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
         if let Some(existing) = data.projects.iter().find(|p| p.path == path) {
             return Ok(existing.id.clone());
         }
-        let name = Path::new(&path)
-            .file_name()
-            .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+        let name = folder_name(&path);
         // With a single account there is nothing to choose.
         let account_id = match data.accounts.as_slice() {
             [only] => Some(only.id.clone()),
@@ -128,10 +126,55 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
             path,
             account_id,
             last_opened_at: None,
+            pinned: false,
         };
         let id = project.id.clone();
         data.projects.insert(0, project);
         Ok(id)
+    })
+}
+
+fn folder_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map_or_else(|| path.to_owned(), |n| n.to_string_lossy().into_owned())
+}
+
+/// Changes only what the list shows, never the folder. An empty name goes back
+/// to the folder's.
+#[tauri::command]
+async fn edit_project(app: AppHandle, id: String, name: String, pinned: bool) -> Result<()> {
+    update(&app, |data| {
+        let project = data
+            .projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        project.name = if name.is_empty() {
+            folder_name(&project.path)
+        } else {
+            name.chars().take(80).collect()
+        };
+        project.pinned = pinned;
+        Ok(())
+    })
+}
+
+/// Puts a project in the place of another one.
+#[tauri::command]
+async fn move_project(app: AppHandle, id: String, target: String) -> Result<()> {
+    update(&app, |data| {
+        let place = |id: &str| {
+            data.projects
+                .iter()
+                .position(|p| p.id == id)
+                .ok_or_else(|| Problem::new("project_missing"))
+        };
+        let (from, to) = (place(&id)?, place(&target)?);
+        let project = data.projects.remove(from);
+        data.projects.insert(to, project);
+        Ok(())
     })
 }
 
@@ -337,6 +380,8 @@ pub fn run() {
             refresh_all,
             add_project,
             assign_project,
+            edit_project,
+            move_project,
             remove_project,
             restore_project,
             open_project,

@@ -107,6 +107,8 @@ export function App() {
     shownProjects.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
   if (projectOrder === "name")
     shownProjects.sort((a, b) => a.name.localeCompare(b.name, language, { numeric: true }));
+  // Stable, so each part keeps the order from above.
+  shownProjects.sort((a, b) => Number(b.pinned) - Number(a.pinned));
   const setOrder = (order: Partial<Settings>) =>
     run(() => backend.saveSettings({ ...state.settings, ...order }));
   const noResults = (
@@ -318,13 +320,26 @@ export function App() {
                 noResults
               ) : (
                 <ul>
-                  {shownProjects.map((project) => (
+                  {shownProjects.map((project, index) => (
                     <ProjectRow
                       key={project.id}
                       project={project}
                       accounts={accounts}
                       ready={ready}
                       suggestion={accounts.find((a) => a.id === state.suggestions[project.id])}
+                      reorder={
+                        projects.length > 1 && !wanted && projectOrder === "manual"
+                          ? {
+                              onMove: (step) => {
+                                const other = shownProjects[index + step];
+                                // Pinned projects stay above the others.
+                                if (other && other.pinned === project.pinned)
+                                  run(() => backend.moveProject(project.id, other.id));
+                              },
+                              onDrop: (id) => run(() => backend.moveProject(id, project.id)),
+                            }
+                          : undefined
+                      }
                       run={run}
                       onRemoved={(removed) =>
                         setNotice({
