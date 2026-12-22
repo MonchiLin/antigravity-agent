@@ -70,6 +70,7 @@ export type Settings = {
   refreshMinutes: number;
   quotaAlerts: boolean;
   hidePrivate: boolean;
+  theme: "system" | "light" | "dark";
   /** Size of the interface in percent. */
   zoom: number;
   /** Names of the groups of models whose quota isn't shown. */

@@ -79,6 +79,17 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         </select>
       </label>
       <label className="row">
+        {t("theme")}
+        <select
+          value={settings.theme}
+          onChange={(event) => change({ theme: event.target.value as Settings["theme"] })}
+        >
+          <option value="system">{t("themeSystem")}</option>
+          <option value="light">{t("themeLight")}</option>
+          <option value="dark">{t("themeDark")}</option>
+        </select>
+      </label>
+      <label className="row">
         {t("zoom")}
         <select
           value={settings.zoom}
