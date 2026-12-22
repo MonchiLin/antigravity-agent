@@ -621,7 +621,8 @@ fn is_google(link: &str) -> bool {
 
 /// People paste error details into public issues, so anything that could be a
 /// sign-in or an email address is replaced. Hiding too much is fine here.
-fn hide_private(line: &str) -> String {
+pub fn hide_private(line: &str) -> String {
+    let line = &hide_user(line);
     let mut shown = String::new();
     let mut hide_next = false;
     for word in line.split_whitespace() {
@@ -670,6 +671,43 @@ fn hide_private(line: &str) -> String {
         }
     }
     shown
+}
+
+/// The folder below "Users" or "home" carries the user's name.
+fn hide_user(line: &str) -> String {
+    let lower = line.to_lowercase();
+    // Lower case can be longer in some languages, and then the places don't match.
+    if lower.len() != line.len() {
+        return line.to_owned();
+    }
+    let slash = |c: char| c == '/' || c == '\\';
+    let mut shown = String::new();
+    let mut done = 0;
+    for (start, _) in lower
+        .match_indices("users")
+        .chain(lower.match_indices("home"))
+        .collect::<std::collections::BTreeMap<_, _>>()
+    {
+        let word = if lower[start..].starts_with("users") {
+            5
+        } else {
+            4
+        };
+        let after = &line[start + word..];
+        let gap = after.len() - after.trim_start_matches(slash).len();
+        if start < done || gap == 0 || !line[..start].ends_with(slash) {
+            continue;
+        }
+        let from = start + word + gap;
+        // Names can contain spaces, so without another folder it ends with the line.
+        let end = line[from..]
+            .find(|c: char| slash(c) || "\"'<>|:;,".contains(c))
+            .map_or(line.len(), |i| from + i);
+        shown += &line[done..from];
+        shown += "[user]";
+        done = end;
+    }
+    shown + &line[done..]
 }
 
 fn is_separator(c: char) -> bool {

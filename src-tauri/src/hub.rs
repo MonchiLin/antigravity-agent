@@ -35,6 +35,19 @@ pub enum AppAccount {
     Stopped,
 }
 
+impl AppAccount {
+    /// For reports, which must not contain the address.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Checking => "checking",
+            Self::Match => "match",
+            Self::Different { .. } => "different account",
+            Self::Unknown => "unknown account",
+            Self::Stopped => "stopped",
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Hub {

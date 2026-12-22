@@ -9,20 +9,11 @@ body:
       description: 写出操作步骤和看到的提示，可以附截图。请遮住邮箱，不要贴登录文件。 / Steps and messages. Hide email addresses and never paste sign-in files.
     validations:
       required: true
-  - type: input
-    id: version
+  - type: textarea
+    id: diagnostics
     attributes:
-      label: 软件版本 / App version
-    validations:
-      required: true
-  - type: input
-    id: client
-    attributes:
-      label: agy 或 Antigravity 版本 / agy or Antigravity version
-  - type: dropdown
-    id: system
-    attributes:
-      label: 系统 / System
-      options: [Windows, macOS, Linux]
+      label: 诊断信息 / Diagnostic information
+      description: 在软件的“设置 › 诊断信息”里点“复制”，粘贴到这里，不含邮箱和登录信息。打不开软件时，写出系统、软件和 agy 的版本。 / In Settings › Diagnostic information, select Copy and paste it here. It has no addresses or sign-ins. If the app doesn't open, write down your system and the versions of the app and agy.
+      render: text
     validations:
       required: true

@@ -242,6 +242,7 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         </button>
       </div>
       <Updates />
+      <Diagnostics onProblem={setProblem} />
       <details>
         <summary>{t("shortcuts")}</summary>
         <dl className="shortcuts">
@@ -270,6 +271,39 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
         </dl>
       </details>
     </Dialog>
+  );
+}
+
+function Diagnostics({ onProblem }: { onProblem: (problem: Problem) => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState("");
+  const [copied, setCopied] = useState(false);
+  return (
+    <details
+      onToggle={(event) => {
+        if (!event.currentTarget.open) return;
+        setCopied(false);
+        backend.report().then(setText, (error) => onProblem(toProblem(error)));
+      }}
+    >
+      <summary>{t("diagnostics")}</summary>
+      <div className="diagnostics">
+        <small>{t("diagnosticsHint")}</small>
+        <pre tabIndex={0}>{text}</pre>
+        <button
+          className="button"
+          disabled={!text}
+          onClick={() =>
+            backend.copyText(text).then(
+              () => setCopied(true),
+              (error) => onProblem(toProblem(error)),
+            )
+          }
+        >
+          {copied ? t("copied") : t("copy")}
+        </button>
+      </div>
+    </details>
   );
 }
 

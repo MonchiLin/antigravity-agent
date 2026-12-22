@@ -152,6 +152,8 @@ export const backend = {
   startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
   explained: () => invoke<void>("explained"),
   dialogOpen: (open: boolean) => invoke<void>("dialog_open", { open }),
+  /** Facts for a bug report, without anything private. */
+  report: () => invoke<string>("report"),
   detectAgy: () => invoke<void>("detect_agy"),
   /** Installs agy, or updates it when it is already there. */
   installAgy: () => invoke<void>("install_agy"),

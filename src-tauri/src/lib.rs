@@ -8,6 +8,7 @@ mod lang;
 mod launch;
 mod local;
 mod model;
+mod report;
 mod share;
 mod signin;
 mod store;
@@ -366,6 +367,11 @@ async fn dialog_open(app: AppHandle, open: bool) {
 }
 
 #[tauri::command]
+async fn report(app: AppHandle) -> String {
+    report::text(&app)
+}
+
+#[tauri::command]
 async fn detect_agy(app: AppHandle) {
     agy::detect(&app).await;
     publish(&app);
@@ -497,6 +503,7 @@ pub fn run() {
             copy_text,
             save_settings,
             detect_agy,
+            report,
             explained,
             dialog_open,
             starts_at_login,

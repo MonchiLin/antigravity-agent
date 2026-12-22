@@ -752,6 +752,29 @@ progress::-webkit-progress-value {
 
 /* Projects */
 
+.diagnostics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.diagnostics pre {
+  width: 100%;
+  max-height: 180px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  font-family: "Cascadia Mono", ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  user-select: text;
+}
+
 .shortcuts {
   display: grid;
   gap: 7px;
