@@ -36,6 +36,8 @@ pub struct Store {
     pub sign_in_link: Mutex<Option<String>>,
     /// Kept open, because on Linux it hands out the copied text itself.
     pub clipboard: Mutex<Option<arboard::Clipboard>>,
+    /// The colour of the dot on the tray icon, and the text for the pointer.
+    pub tray_mark: Mutex<Option<(Option<[u8; 3]>, String)>>,
     /// What the tray menu shows now.
     pub tray_menu: Mutex<Vec<tray::Entry>>,
     /// Set when the saved data was damaged, until the user has seen it.
@@ -61,6 +63,7 @@ impl Store {
             sign_in_link: Mutex::default(),
             clipboard: Mutex::default(),
             tray_menu: Mutex::default(),
+            tray_mark: Mutex::default(),
             recovery: Mutex::new(recovery),
         };
         if recovery == Some(Recovery::Restored) {

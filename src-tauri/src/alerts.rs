@@ -11,7 +11,7 @@ use crate::model::{Account, Quota, QuotaBucket};
 use crate::tray;
 
 /// Remaining shares that are worth a notification, from the first to the last.
-const LEVELS: [f64; 2] = [0.25, 0.10];
+pub const LEVELS: [f64; 2] = [0.25, 0.10];
 /// The shortest limit lasts five hours, so a reset moves its time by more than
 /// this. Smaller changes are the same period reported slightly differently.
 const SAME_PERIOD: i64 = 2 * 60 * 60;

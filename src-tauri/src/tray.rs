@@ -1,12 +1,14 @@
+use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::lang::pick;
 use crate::store::store;
-use crate::{accounts, desktop, switch};
+use crate::{accounts, alerts, desktop, switch};
 
 const ID: &str = "main";
+const NAME: &str = "Antigravity Agent";
 const RECENT: usize = 6;
 /// No keyboard shortcut.
 const NONE: Option<&str> = None;
@@ -14,7 +16,7 @@ const NONE: Option<&str> = None;
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let entries = entries(app);
     let mut tray = TrayIconBuilder::with_id(ID)
-        .tooltip("Antigravity Agent")
+        .tooltip(NAME)
         .menu(&build(app, &entries)?)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
@@ -46,6 +48,7 @@ pub fn rebuild(app: &AppHandle) {
     // changes from getting in each other's way.
     let _ = app.run_on_main_thread(move || {
         let app = &handle;
+        mark(app);
         let entries = entries(app);
         if *store(app).tray_menu.lock().unwrap() == entries {
             return;
@@ -56,6 +59,91 @@ pub fn rebuild(app: &AppHandle) {
             }
         }
     });
+}
+
+/// Marks the icon while an account is nearly used up or needs the user, and says
+/// which one.
+fn mark(app: &AppHandle) {
+    let mut lines = Vec::new();
+    let mut urgent = false;
+    {
+        let store = store(app);
+        let data = store.data();
+        for account in &data.accounts {
+            let left = account
+                .quota
+                .as_ref()
+                .and_then(|q| q.without(&data.settings.hidden_models).lowest());
+            if account
+                .problem
+                .as_ref()
+                .is_some_and(|p| p.code != "network")
+            {
+                urgent = true;
+                lines.push(format!("{}  !", account.name));
+            } else if let Some(left) = left.filter(|left| *left < alerts::LEVELS[0]) {
+                urgent |= left < alerts::LEVELS[1];
+                lines.push(format!("{}  {:.0}%", account.name, (left * 100.0).floor()));
+            }
+        }
+    }
+    let mark = (!lines.is_empty()).then_some(if urgent { RED } else { AMBER });
+    // Windows cuts longer texts off, in the middle of a character if need be.
+    let mut text = String::from(NAME);
+    for line in lines {
+        if text.encode_utf16().count() + line.encode_utf16().count() > 120 {
+            text += "\n…";
+            break;
+        }
+        text = text + "\n" + &line;
+    }
+    let state = store(app);
+    let mut shown = state.tray_mark.lock().unwrap();
+    if *shown == Some((mark, text.clone())) {
+        return;
+    }
+    let (Some(tray), Some(icon)) = (app.tray_by_id(ID), app.default_window_icon()) else {
+        return;
+    };
+    let icon = match mark {
+        Some(colour) => dotted(icon, colour),
+        None => icon.clone().to_owned(),
+    };
+    if tray.set_icon(Some(icon)).is_ok() {
+        let _ = tray.set_tooltip(Some(&text));
+        *shown = Some((mark, text));
+    }
+}
+
+const RED: [u8; 3] = [226, 74, 58];
+const AMBER: [u8; 3] = [240, 170, 40];
+
+/// The icon with a dot in the corner. A white ring keeps the dot visible on any
+/// background.
+fn dotted(icon: &Image, colour: [u8; 3]) -> Image<'static> {
+    let (width, height) = (icon.width(), icon.height());
+    let mut pixels = icon.rgba().to_vec();
+    let size = width.min(height) as f32;
+    let (radius, ring) = (size * 0.23, size * 0.05);
+    let middle = (width as f32 - radius - ring, height as f32 - radius - ring);
+    for y in 0..height {
+        for x in 0..width {
+            let distance = (x as f32 + 0.5 - middle.0).hypot(y as f32 + 0.5 - middle.1);
+            // How much of the pixel each circle covers, which smooths the edge.
+            let whole = (radius + ring - distance + 0.5).clamp(0.0, 1.0);
+            let inner = (radius - distance + 0.5).clamp(0.0, 1.0);
+            if whole == 0.0 {
+                continue;
+            }
+            let pixel = &mut pixels[((y * width + x) * 4) as usize..][..4];
+            for (value, colour) in pixel.iter_mut().zip(colour) {
+                let dot = 255.0 + (f32::from(colour) - 255.0) * inner;
+                *value = (f32::from(*value) + (dot - f32::from(*value)) * whole) as u8;
+            }
+            pixel[3] = (f32::from(pixel[3]) + (255.0 - f32::from(pixel[3])) * whole) as u8;
+        }
+    }
+    Image::new_owned(pixels, width, height)
 }
 
 #[derive(Debug, Clone, PartialEq)]
