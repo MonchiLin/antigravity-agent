@@ -53,6 +53,17 @@ fn candidates(_real_home: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Where the user's own app keeps its window data.
+fn real_user_data(real_home: &Path) -> PathBuf {
+    real_home.join(if cfg!(windows) {
+        "AppData/Roaming/Antigravity"
+    } else if cfg!(target_os = "macos") {
+        "Library/Application Support/Antigravity"
+    } else {
+        ".config/Antigravity"
+    })
+}
+
 pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
     let account = accounts::find(app, account_id)?;
     let (binary, home, env) = {
@@ -71,6 +82,12 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
         Err(e) => return Err(Problem::with("app_failed", e)),
     }
     share::refresh_mcp(&home, &store(app).real_home, &account)?;
+    let app_data = home.join(USER_DATA);
+    if !app_data.exists() {
+        let real_app_data = real_user_data(&store(app).real_home);
+        // Only the look, so a problem here must not keep the app from opening.
+        let _ = share::copy_appearance(&home, &store(app).real_home, &app_data, &real_app_data);
+    }
     share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
     start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
     hub::check(app, &account.id, home);
