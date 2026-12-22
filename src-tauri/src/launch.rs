@@ -55,6 +55,7 @@ pub async fn open_project_at(
     open(&terminal, &title, &binary, &args, &home, folder, &env)
         .map_err(|e| Problem::with("terminal_failed", e))?;
     update(app, |data| {
+        accounts::mark_used(data, &account.id);
         if let Some(project) = data.projects.iter_mut().find(|p| p.id == project_id) {
             project.last_opened_at = Some(now());
         }

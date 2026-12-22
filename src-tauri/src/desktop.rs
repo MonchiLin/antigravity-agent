@@ -12,7 +12,7 @@ use tauri::AppHandle;
 
 use crate::hub::AppAccount;
 use crate::model::{Problem, Result};
-use crate::store::{publish, store};
+use crate::store::{publish, store, update};
 use crate::{accounts, agy, git, hub, share};
 
 /// The app's own window data, kept inside the account's home.
@@ -103,6 +103,11 @@ pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
     share_sign_in(&home).map_err(|e| Problem::with("storage", e))?;
     let mut child = start(&binary, &home, &env).map_err(|e| Problem::with("app_failed", e))?;
     hub::check(app, &account.id, home);
+    // The app is open, so failing to remember that isn't worth an error.
+    let _ = update(app, |data| {
+        accounts::mark_used(data, &account.id);
+        Ok(())
+    });
     let (app, started) = (app.clone(), Instant::now());
     // Also collects the exit status, so no zombie process is left behind.
     std::thread::spawn(move || {

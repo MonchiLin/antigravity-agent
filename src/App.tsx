@@ -2,13 +2,13 @@ import { listen } from "@tauri-apps/api/event";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type Account, backend, type Problem, type State, toProblem } from "./backend";
-import { AccountCard } from "./components/AccountCard";
+import { type Account, backend, type Problem, type Settings, type State, toProblem } from "./backend";
+import { AccountCard, tightest } from "./components/AccountCard";
 import { AccountDialog } from "./components/AccountDialog";
 import { ProjectRow } from "./components/ProjectRow";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
-import { type Notice, NoticeBar, ProblemNote } from "./components/ui";
+import { type Notice, NoticeBar, OrderMenu, ProblemNote } from "./components/ui";
 import { describe, I18n, resolveLanguage, translator } from "./i18n";
 
 type Open =
@@ -20,6 +20,14 @@ type Open =
 const EXPANDED = "expandedAccounts";
 /** With fewer accounts and projects than this, everything is visible anyway. */
 const SEARCH_FROM = 9;
+
+/** What an account can still do. Accounts that can't be used come last. */
+const left = (account: Account) =>
+  account.problem ? -2 : (tightest(account.quota)?.bucket.remaining ?? -1);
+const byAccount = {
+  quota: (a: Account, b: Account) => left(b) - left(a),
+  recent: (a: Account, b: Account) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0),
+};
 
 /** Every word has to appear somewhere, in any order. */
 function matches(text: string, ...fields: (string | null | undefined)[]) {
@@ -89,10 +97,18 @@ export function App() {
   const searchable = accounts.length + projects.length >= SEARCH_FROM;
   // The field goes away with its text when enough entries are removed.
   const wanted = searchable ? search.trim() : "";
+  const { accountOrder, projectOrder } = state.settings;
   const shownAccounts = accounts.filter((a) => matches(wanted, a.name, a.email, a.note));
+  if (accountOrder !== "manual") shownAccounts.sort(byAccount[accountOrder]);
   const shownProjects = projects.filter((p) =>
     matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name),
   );
+  if (projectOrder === "recent")
+    shownProjects.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+  if (projectOrder === "name")
+    shownProjects.sort((a, b) => a.name.localeCompare(b.name, language, { numeric: true }));
+  const setOrder = (order: Partial<Settings>) =>
+    run(() => backend.saveSettings({ ...state.settings, ...order }));
   const noResults = (
     <div className="empty">
       <p>{t("noResults", { text: wanted })}</p>
@@ -163,6 +179,17 @@ export function App() {
           <section className="accounts" aria-labelledby="accounts-title">
             <header>
               <h1 id="accounts-title">{t("accounts")}</h1>
+              {accounts.length > 1 && (
+                <OrderMenu
+                  value={accountOrder}
+                  options={[
+                    ["manual", t("orderManual")],
+                    ["quota", t("orderQuota")],
+                    ["recent", t("orderRecent")],
+                  ]}
+                  onChange={(accountOrder) => setOrder({ accountOrder })}
+                />
+              )}
               {accounts.length > 0 && (
                 <button
                   className="icon-button"
@@ -208,8 +235,8 @@ export function App() {
                   }
                   run={run}
                   reorder={
-                    // Positions in a filtered list say nothing about the real order.
-                    accounts.length > 1 && !wanted
+                    // Positions in a filtered or sorted list say nothing about the real order.
+                    accounts.length > 1 && !wanted && accountOrder === "manual"
                       ? {
                           onMove: (step) => {
                             const to = index + step;
@@ -240,6 +267,17 @@ export function App() {
           <section className="projects" aria-labelledby="projects-title">
             <header>
               <h1 id="projects-title" tabIndex={-1}>{t("projects")}</h1>
+              {projects.length > 1 && (
+                <OrderMenu
+                  value={projectOrder}
+                  options={[
+                    ["manual", t("orderManual")],
+                    ["recent", t("orderRecent")],
+                    ["name", t("orderName")],
+                  ]}
+                  onChange={(projectOrder) => setOrder({ projectOrder })}
+                />
+              )}
               {searchable && (
                 <div className="search">
                   <Search />

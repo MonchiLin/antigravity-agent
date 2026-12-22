@@ -1,4 +1,4 @@
-import { ExternalLink, X } from "lucide-react";
+import { ArrowDownWideNarrow, ExternalLink, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { backend, type Problem, toProblem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
@@ -154,6 +154,36 @@ export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose:
         </div>
       )}
     </div>
+  );
+}
+
+/** An icon that opens the system's list of choices. */
+export function OrderMenu<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <span className="icon-button order" data-active={value !== options[0]?.[0] || undefined}>
+      <ArrowDownWideNarrow />
+      <select
+        title={t("order")}
+        aria-label={t("order")}
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+      >
+        {options.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 

@@ -76,6 +76,9 @@ pub struct Account {
     #[serde(default)]
     pub ssh_key: Option<String>,
     pub created_at: u64,
+    /// When its desktop app or one of its projects was last opened from here.
+    #[serde(default)]
+    pub last_used_at: Option<u64>,
     /// The plan as agy names it, such as "Google AI Pro".
     #[serde(default)]
     pub plan: Option<Plan>,
@@ -154,6 +157,22 @@ pub struct Project {
     pub last_opened_at: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountOrder {
+    Manual,
+    Quota,
+    Recent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProjectOrder {
+    Manual,
+    Recent,
+    Name,
+}
+
 /// A project taken off the list, with what is needed to put it back.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct RemovedProject {
@@ -170,6 +189,10 @@ pub struct Settings {
     pub app_path: Option<String>,
     pub close_to_tray: bool,
     /// Minutes between quota checks. Zero turns them off.
+    /// How the window lists accounts and projects. The order the user made by
+    /// hand is kept whatever is chosen here.
+    pub account_order: AccountOrder,
+    pub project_order: ProjectOrder,
     /// What to do when a project's account is used up.
     pub switch_mode: Mode,
     /// The accounts that may take over from each other.
@@ -189,6 +212,8 @@ impl Default for Settings {
             close_to_tray: true,
             refresh_minutes: 15,
             quota_alerts: true,
+            account_order: AccountOrder::Manual,
+            project_order: ProjectOrder::Manual,
             switch_mode: Mode::Off,
             switch_accounts: Vec::new(),
         }

@@ -70,6 +70,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             plan: None,
             quota: None,
             alerts: Vec::new(),
+            last_used_at: None,
             git_name: String::new(),
             git_email: String::new(),
             ssh_key: None,
@@ -125,6 +126,12 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
         account.ssh_key = ssh_key;
         Ok(())
     })
+}
+
+pub fn mark_used(data: &mut Data, id: &str) {
+    if let Ok(account) = find_mut(data, id) {
+        account.last_used_at = Some(now());
+    }
 }
 
 /// Puts an account in another place in the list. The tray uses the same order.

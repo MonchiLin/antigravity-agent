@@ -7,7 +7,7 @@ import { HelpLink, ProblemNote } from "./ui";
 const DRAGGED = "application/x-antigravity-account";
 
 /** The tightest limit decides whether the account can still be used. */
-function tightest(quota: Quota | null) {
+export function tightest(quota: Quota | null) {
   return quota?.groups
     .flatMap((group) => group.buckets.map((bucket) => ({ group: group.name, bucket })))
     .reduce<{ group: string; bucket: Bucket } | undefined>(

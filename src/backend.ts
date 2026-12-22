@@ -30,6 +30,7 @@ export type Account = {
   gitName: string;
   gitEmail: string;
   sshKey: string | null;
+  lastUsedAt: number | null;
   plan: { id: string; name: string } | null;
   quota: Quota | null;
   problem: Problem | null;
@@ -67,6 +68,8 @@ export type Settings = {
   closeToTray: boolean;
   refreshMinutes: number;
   quotaAlerts: boolean;
+  accountOrder: "manual" | "quota" | "recent";
+  projectOrder: "manual" | "recent" | "name";
   /** What to do when a project's account is used up. */
   switchMode: "off" | "ask" | "auto";
   switchAccounts: string[];
