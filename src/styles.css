@@ -252,6 +252,56 @@ select option {
   white-space: nowrap;
 }
 
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 20px 10px;
+}
+
+.overview button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.overview button:hover {
+  border-color: var(--soft);
+}
+
+.overview button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.overview button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+/* The number and the words say the same, so the colour is only a help. */
+[data-group="ready"] {
+  --dot: light-dark(#2f8a4e, #6cc58a);
+}
+
+[data-group="low"] {
+  --dot: var(--medium);
+}
+
+[data-group="attention"] {
+  --dot: var(--danger);
+}
+
 .search {
   position: relative;
   flex: 0 1 260px;
