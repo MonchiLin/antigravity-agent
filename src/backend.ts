@@ -26,6 +26,10 @@ export type Account = {
   shareSkills: boolean;
   sharePlugins: boolean;
   sharedMcp: string[];
+  /** Empty when the user's own Git identity is used. */
+  gitName: string;
+  gitEmail: string;
+  sshKey: string | null;
   plan: { id: string; name: string } | null;
   quota: Quota | null;
   problem: Problem | null;
@@ -33,7 +37,7 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp"
+  "name" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey"
 >;
 
 /** One of the user's own MCP servers. Its values never reach the interface. */

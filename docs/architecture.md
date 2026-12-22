@@ -30,6 +30,8 @@ Antigravity 更新后，旧版本留下的缓存可能让窗口白屏。所以�
 
 用户目录变了以后，Git 等工具找不到原来的配置。`share_dev_config` 用环境变量把 Git、npm、Cargo、Rustup、Go 和 Gradle 指回真实位置；`share_ssh` 在账号目录里建立到 `~/.ssh` 的链接。
 
+账号可以有自己的 Git 姓名、邮箱和 SSH 密钥（`git.rs`）。打开账号前，在账号目录里生成 `account.gitconfig`，先引入用户自己的 Git 配置，再覆盖这几项，并让 `GIT_CONFIG_GLOBAL` 指向它。选择的密钥不存在时不打开，避免用别的密钥推送。
+
 `agy` 也做同样的检查，不支持就不登录、不查额度、不打开项目。每次使用前比对文件大小和修改时间，`agy` 更新后会重新检查。
 
 官方没有公开说明这个开关，所以 GitHub 每天用最新版 `agy` 检查一次（`.github/scripts/check-isolation.mjs`）：在系统凭据里放一份假登录，确认账号目录里的 `agy` 读不到它。失效时自动建 issue。
@@ -76,5 +78,6 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `desktop.rs`、`hub.rs` | 打开桌面 App，核对它登录的账号 |
 | `share.rs` | 共享 Skills、插件和 MCP 服务，沿用外观设置 |
 | `switch.rs` | 额度不足时，把项目和最近的对话换到另一个账号 |
+| `git.rs` | 账号自己的 Git 身份和 SSH 密钥 |
 | `signin.rs`、`local.rs` | 两种登录方式 |
 | `src/App.tsx` | 主界面，状态来自后端的 `state` 事件 |

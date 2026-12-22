@@ -8,7 +8,7 @@ use tauri::AppHandle;
 
 use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
-use crate::{accounts, agy, share};
+use crate::{accounts, agy, git, share};
 
 /// Opens the project, at one of its earlier conversations if given.
 pub async fn open_project_at(
@@ -39,7 +39,7 @@ pub async fn open_project_at(
     let (home, env) = {
         let store = store(app);
         let home = store.account_home(&account.id);
-        let env = agy::environment(&home, &store.real_home, account.share_dev_config);
+        let env = git::environment(&home, &store.real_home, &account)?;
         (home, env)
     };
     share::refresh_mcp(&home, &store(app).real_home, &account)?;

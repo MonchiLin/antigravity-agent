@@ -1,3 +1,4 @@
+import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { type FormEvent, useEffect, useState } from "react";
 import { type Account, type AccountEdit, backend, type McpServer, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
@@ -21,6 +22,9 @@ export function AccountDialog({
     shareSkills: account.shareSkills,
     sharePlugins: account.sharePlugins,
     sharedMcp: account.sharedMcp,
+    gitName: account.gitName,
+    gitEmail: account.gitEmail,
+    sshKey: account.sshKey,
   });
   const change = (next: Partial<AccountEdit>) => setEdit((edit) => ({ ...edit, ...next }));
   const [removing, setRemoving] = useState(false);
@@ -65,6 +69,11 @@ export function AccountDialog({
     );
   }
 
+  const chooseKey = async () => {
+    const path = await pickPath({ multiple: false });
+    if (path) change({ sshKey: path });
+  };
+
   const save = (event: FormEvent) => {
     event.preventDefault();
     attempt(() => backend.editAccount(account.id, edit));
@@ -99,6 +108,39 @@ export function AccountDialog({
           checked={edit.shareDevConfig}
           onChange={(shareDevConfig) => change({ shareDevConfig })}
         />
+        <fieldset>
+          <legend>{t("gitIdentity")}</legend>
+          <small>{t("gitIdentityHint")}</small>
+          <input
+            aria-label={t("gitName")}
+            placeholder={t("gitName")}
+            maxLength={100}
+            value={edit.gitName}
+            onChange={(event) => change({ gitName: event.target.value })}
+          />
+          <input
+            aria-label={t("gitEmail")}
+            placeholder={t("gitEmail")}
+            type="email"
+            maxLength={200}
+            value={edit.gitEmail}
+            onChange={(event) => change({ gitEmail: event.target.value })}
+          />
+          <div className="row">
+            <div>
+              {t("sshKey")}
+              <small title={edit.sshKey ?? undefined}>{edit.sshKey ?? t("sshKeyOwn")}</small>
+            </div>
+            {edit.sshKey && (
+              <button type="button" className="button" onClick={() => change({ sshKey: null })}>
+                {t("clear")}
+              </button>
+            )}
+            <button type="button" className="button" onClick={chooseKey}>
+              {t("choose")}
+            </button>
+          </div>
+        </fieldset>
         <Check
           label={t("shareSkills")}
           hint={t("shareSkillsHint")}

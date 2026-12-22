@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use crate::model::{now, Account, AccountEdit, Data, Problem, Result};
 use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
-use crate::{agy, alerts, desktop, switch};
+use crate::{agy, alerts, desktop, git, switch};
 
 /// Matches the account colours in styles.css.
 const COLORS: u8 = 6;
@@ -70,6 +70,9 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             plan: None,
             quota: None,
             alerts: Vec::new(),
+            git_name: String::new(),
+            git_email: String::new(),
+            ssh_key: None,
             problem: None,
         });
         Ok(())
@@ -78,7 +81,14 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
 
 pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
     let name = valid_name(&edit.name)?;
+    let (git_name, git_email) = (git::valid(&edit.git_name)?, git::valid(&edit.git_email)?);
     let current = find(app, id)?;
+    // A key that has gone missing must not block other changes.
+    let ssh_key = if current.ssh_key == edit.ssh_key {
+        edit.ssh_key
+    } else {
+        git::valid_key(edit.ssh_key)?
+    };
     let (home, real_home) = {
         let store = store(app);
         (store.account_home(id), store.real_home.clone())
@@ -110,6 +120,9 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
         account.share_skills = edit.share_skills;
         account.share_plugins = edit.share_plugins;
         account.shared_mcp = shared_mcp;
+        account.git_name = git_name;
+        account.git_email = git_email;
+        account.ssh_key = ssh_key;
         Ok(())
     })
 }
