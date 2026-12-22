@@ -775,6 +775,26 @@ progress::-webkit-progress-value {
   user-select: text;
 }
 
+.conversations {
+  display: grid;
+  gap: 2px;
+  max-height: 46vh;
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+  list-style: none;
+}
+
+.conversations .check {
+  padding: 6px 2px;
+}
+
+.conversations .check > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .shortcuts {
   display: grid;
   gap: 7px;
