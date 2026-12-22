@@ -184,6 +184,15 @@ async fn check(path: &Path, version: &str) -> Option<Problem> {
 }
 
 pub async fn detect(app: &AppHandle) {
+    store(app).detecting.store(true, Ordering::SeqCst);
+    publish(app);
+    let found = look(app).await;
+    let state = store(app);
+    *state.agy.lock().unwrap() = found;
+    state.detecting.store(false, Ordering::SeqCst);
+}
+
+async fn look(app: &AppHandle) -> Option<AgyInfo> {
     let (custom, real_home) = {
         let store = store(app);
         let custom = store.data().settings.agy_path.clone();
@@ -207,7 +216,7 @@ pub async fn detect(app: &AppHandle) {
             break;
         }
     }
-    *store(app).agy.lock().unwrap() = found;
+    found
 }
 
 /// The download is over 100 MB, which takes a while on a slow connection.
@@ -325,6 +334,10 @@ fn candidates(real_home: &Path) -> Vec<PathBuf> {
     dirs.into_iter().map(|dir| dir.join(name)).collect()
 }
 
+/// macOS and virus scanners check a new program before it runs for the first time,
+/// which has taken over half a minute.
+const FIRST_RUN: Duration = Duration::from_secs(120);
+
 async fn version(binary: &Path) -> Option<String> {
     let mut command = Command::new(binary);
     command
@@ -334,7 +347,7 @@ async fn version(binary: &Path) -> Option<String> {
         .kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
-    let output = tokio::time::timeout(Duration::from_secs(15), command.output())
+    let output = tokio::time::timeout(FIRST_RUN, command.output())
         .await
         .ok()?
         .ok()?;

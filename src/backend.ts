@@ -96,6 +96,8 @@ export type State = {
   app: string | null;
   terminals: { id: string; label: string }[];
   refreshing: string[];
+  /** Still looking for agy. */
+  detecting: boolean;
   installing: boolean;
   /** A problem from outside the window, such as the tray menu, until it is dismissed. */
   unexplained: Problem | null;
