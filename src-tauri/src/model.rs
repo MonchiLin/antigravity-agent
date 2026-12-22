@@ -190,6 +190,9 @@ pub struct Project {
     pub model: Option<Model>,
     #[serde(default)]
     pub mode: Option<PermissionMode>,
+    /// More arguments for agy, as the user typed them.
+    #[serde(default)]
+    pub args: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

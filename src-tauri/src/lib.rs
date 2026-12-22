@@ -144,6 +144,7 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
             pinned: false,
             model: None,
             mode: None,
+            args: String::new(),
         };
         let id = project.id.clone();
         data.projects.insert(0, project);
@@ -200,7 +201,10 @@ async fn set_project_start(
     id: String,
     model: Option<Model>,
     mode: Option<PermissionMode>,
+    args: String,
 ) -> Result<()> {
+    let args = args.trim().to_owned();
+    launch::arguments(&args)?;
     let model = model.filter(|model| agy::valid_model(&model.id));
     update(&app, |data| {
         let project = data
@@ -208,7 +212,7 @@ async fn set_project_start(
             .iter_mut()
             .find(|p| p.id == id)
             .ok_or_else(|| Problem::new("project_missing"))?;
-        (project.model, project.mode) = (model, mode);
+        (project.model, project.mode, project.args) = (model, mode, args);
         Ok(())
     })
 }

@@ -225,7 +225,6 @@ export function ProjectRow({
         <StartDialog
           project={project}
           accountId={account.id}
-          run={run}
           onClose={() => setStarting(false)}
         />
       )}
@@ -237,28 +236,33 @@ export function ProjectRow({
 function StartDialog({
   project,
   accountId,
-  run,
   onClose,
 }: {
   project: Project;
   accountId: string;
-  run: (action: () => Promise<unknown>) => Promise<void>;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const [models, setModels] = useState<Model[] | null>(null);
   const [model, setModel] = useState(project.model);
   const [mode, setMode] = useState(project.mode);
+  const [args, setArgs] = useState(project.args);
+  const notify = useContext(Notify);
   const [problem, setProblem] = useState<Problem | null>(null);
   useEffect(() => {
     backend.listModels(accountId).then(setModels, (error) => setProblem(toProblem(error)));
   }, [accountId]);
   // Chosen for another account, or gone since.
   const missing = model && models && !models.some((m) => m.id === model.id);
-  const save = (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    onClose();
-    run(() => backend.setProjectStart(project.id, model, mode));
+    try {
+      await backend.setProjectStart(project.id, { model, mode, args });
+      onClose();
+      notify({ text: t("saved") });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
   };
   return (
     <Dialog title={t("startTitle", { name: project.name })} onClose={onClose}>
@@ -298,6 +302,16 @@ function StartDialog({
             <option value="accept-edits">{t("modeEdits")}</option>
             <option value="auto">{t("modeAuto")}</option>
           </select>
+        </label>
+        <label className="field">
+          {t("moreArgs")}
+          <input
+            spellCheck={false}
+            maxLength={1000}
+            value={args}
+            onChange={(event) => setArgs(event.target.value)}
+          />
+          <small>{t("moreArgsHint")}</small>
         </label>
         <footer>
           <button type="button" className="button" onClick={onClose}>

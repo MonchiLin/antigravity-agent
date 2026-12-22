@@ -95,6 +95,8 @@ const en = {
   modePlan: "Plan first, change nothing",
   modeEdits: "Edit files without asking",
   modeAuto: "Decide by itself when to ask",
+  moreArgs: "More arguments",
+  moreArgsHint: "Passed to agy as they are, such as --sandbox or --add-dir \"D:\\Shared files\".",
   openedWithoutModel: "Opened {name}, but this account can't use {model}",
   removeFromList: "Remove from list",
   openInFiles: "Open folder",
@@ -302,6 +304,10 @@ const en = {
   "error.folder_missing": "Folder not found: {detail}",
   "error.folder_taken": "{detail} already uses that folder",
   "error.not_a_folder": "Only folders can be added as projects",
+  "error.args_quote": "A quotation mark in the arguments has no end",
+  "error.args_command": "Arguments have to start with “-”, not with {detail}",
+  "error.args_dangerous": "{detail} would let agy do anything without asking, so it can't be used here",
+  "error.args_managed": "{detail} is set by this app or doesn't fit here",
   "error.ssh_missing": "You don't have an .ssh folder",
   "error.ssh_exists": "This account already has its own .ssh folder",
   "error.ssh_key_missing": "The SSH key chosen for this account is gone: {detail}",
@@ -420,6 +426,8 @@ const zhCN: Record<Key, string> = {
   modePlan: "先做计划，不改文件",
   modeEdits: "直接修改文件，其他操作仍询问",
   modeAuto: "由 agy 判断何时询问",
+  moreArgs: "其他参数",
+  moreArgsHint: "原样传给 agy，例如 --sandbox 或 --add-dir \"D:\\Shared files\"。",
   openedWithoutModel: "已打开 {name}，但这个账号不能使用 {model}",
   removeFromList: "从列表移除",
   openInFiles: "打开文件夹",
@@ -627,6 +635,10 @@ const zhCN: Record<Key, string> = {
   "error.folder_missing": "找不到文件夹：{detail}",
   "error.folder_taken": "{detail} 已经在使用这个文件夹",
   "error.not_a_folder": "只能把文件夹添加为项目",
+  "error.args_quote": "参数里的引号没有成对",
+  "error.args_command": "参数要以“-”开头，不能是 {detail}",
+  "error.args_dangerous": "{detail} 会让 agy 不经确认执行任何操作，这里不能使用",
+  "error.args_managed": "{detail} 由本软件设置，或不适合在这里使用",
   "error.ssh_missing": "你的电脑上没有 .ssh 文件夹",
   "error.ssh_exists": "这个账号已有自己的 .ssh 文件夹",
   "error.ssh_key_missing": "找不到为这个账号选择的 SSH 密钥：{detail}",
@@ -743,6 +755,8 @@ const zhTW: Record<Key, string> = {
   modePlan: "先做計畫，不改檔案",
   modeEdits: "直接修改檔案，其他操作仍詢問",
   modeAuto: "由 agy 判斷何時詢問",
+  moreArgs: "其他參數",
+  moreArgsHint: "原樣傳給 agy，例如 --sandbox 或 --add-dir \"D:\\Shared files\"。",
   openedWithoutModel: "已開啟 {name}，但這個帳號不能使用 {model}",
   removeFromList: "從清單移除",
   openInFiles: "開啟資料夾",
@@ -950,6 +964,10 @@ const zhTW: Record<Key, string> = {
   "error.folder_missing": "找不到資料夾：{detail}",
   "error.folder_taken": "{detail} 已經在使用這個資料夾",
   "error.not_a_folder": "只能將資料夾加入為專案",
+  "error.args_quote": "參數裡的引號沒有成對",
+  "error.args_command": "參數要以「-」開頭，不能是 {detail}",
+  "error.args_dangerous": "{detail} 會讓 agy 不經確認執行任何操作，這裡不能使用",
+  "error.args_managed": "{detail} 由本軟體設定，或不適合在這裡使用",
   "error.ssh_missing": "你的電腦上沒有 .ssh 資料夾",
   "error.ssh_exists": "這個帳號已有自己的 .ssh 資料夾",
   "error.ssh_key_missing": "找不到為這個帳號選擇的 SSH 金鑰：{detail}",
@@ -1001,7 +1019,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "folder_missing", "folder_taken", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "folder_missing", "folder_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;
