@@ -43,6 +43,11 @@ export type Settings = {
   refreshMinutes: number;
 };
 
+/** Which Google account an open desktop app turned out to use. */
+export type AppAccount =
+  | { kind: "checking" | "match" | "unknown" }
+  | { kind: "different"; email: string };
+
 export type State = {
   accounts: Account[];
   projects: Project[];
@@ -51,6 +56,7 @@ export type State = {
   app: string | null;
   terminals: { id: string; label: string }[];
   refreshing: string[];
+  appAccounts: Record<string, AppAccount>;
 };
 
 export const backend = {

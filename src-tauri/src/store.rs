@@ -5,6 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::hub::AppAccount;
 use crate::model::{AgyInfo, Data, Problem, Result, Snapshot};
 use crate::signin::Session;
 use crate::{desktop, launch, tray};
@@ -19,6 +20,7 @@ pub struct Store {
     pub agy: Mutex<Option<AgyInfo>>,
     pub refreshing: Mutex<HashSet<String>>,
     pub attempts: Mutex<HashMap<String, u64>>,
+    pub app_accounts: Mutex<HashMap<String, AppAccount>>,
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
 }
 
@@ -42,6 +44,7 @@ impl Store {
             agy: Mutex::default(),
             refreshing: Mutex::default(),
             attempts: Mutex::default(),
+            app_accounts: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
         };
         store.remove_abandoned_homes();
@@ -115,6 +118,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let store = store(app);
     let data = store.data().clone();
     let agy = store.agy.lock().unwrap().clone();
+    let app_accounts = store.app_accounts.lock().unwrap().clone();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
@@ -126,6 +130,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         app,
         terminals: launch::terminals(),
         refreshing,
+        app_accounts,
     }
 }
 

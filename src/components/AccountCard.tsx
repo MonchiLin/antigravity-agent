@@ -1,6 +1,6 @@
 import { AppWindow, Pencil, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { type Account, backend, type Bucket } from "../backend";
+import { type Account, type AppAccount, backend, type Bucket } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
 import { ProblemNote } from "./ui";
 
@@ -8,6 +8,7 @@ export function AccountCard({
   account,
   refreshing,
   now,
+  appAccount,
   canOpenApp,
   run,
   onEdit,
@@ -16,6 +17,7 @@ export function AccountCard({
   account: Account;
   refreshing: boolean;
   now: number;
+  appAccount: AppAccount | undefined;
   canOpenApp: boolean;
   run: (action: () => Promise<unknown>) => Promise<void>;
   onEdit: () => void;
@@ -89,6 +91,17 @@ export function AccountCard({
           <AppWindow />
           {t("openApp")}
         </button>
+      )}
+      {appAccount?.kind === "different" ? (
+        <p className="problem" role="alert">
+          {t("appDifferent", { email: appAccount.email })}
+        </p>
+      ) : (
+        appAccount && (
+          <p className="muted" role="status">
+            {t(({ checking: "appChecking", match: "appMatch", unknown: "appUnknown" } as const)[appAccount.kind])}
+          </p>
+        )
       )}
     </article>
   );

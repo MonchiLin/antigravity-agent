@@ -125,6 +125,7 @@ export function App() {
                   account={account}
                   refreshing={state.refreshing.includes(account.id)}
                   now={now}
+                  appAccount={state.appAccounts[account.id]}
                   canOpenApp={state.app !== null}
                   run={run}
                   onEdit={() => setOpen({ kind: "account", id: account.id })}
