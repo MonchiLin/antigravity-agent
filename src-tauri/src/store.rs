@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -36,6 +36,12 @@ pub struct Store {
     pub sign_in_link: Mutex<Option<String>>,
     /// Kept open, because on Linux it hands out the copied text itself.
     pub clipboard: Mutex<Option<arboard::Clipboard>>,
+    /// Counts how often the window was shown or hidden, to tell whether it still
+    /// is as it was.
+    pub hides: AtomicU64,
+    pub dialog_open: AtomicBool,
+    /// A problem from outside the window that the user hasn't seen yet.
+    pub unexplained: Mutex<Option<Problem>>,
     /// The colour of the dot on the tray icon, and the text for the pointer.
     pub tray_mark: Mutex<Option<(Option<[u8; 3]>, String)>>,
     /// What the tray menu shows now.
@@ -63,6 +69,9 @@ impl Store {
             sign_in_link: Mutex::default(),
             clipboard: Mutex::default(),
             tray_menu: Mutex::default(),
+            hides: AtomicU64::default(),
+            dialog_open: AtomicBool::default(),
+            unexplained: Mutex::default(),
             tray_mark: Mutex::default(),
             recovery: Mutex::new(recovery),
         };
@@ -176,12 +185,14 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let data = store.data().clone();
     let agy = store.agy.lock().unwrap().clone();
     let app_accounts = store.app_accounts.lock().unwrap().clone();
+    let unexplained = store.unexplained.lock().unwrap().clone();
     let recovery = *store.recovery.lock().unwrap();
     let running = store.running.lock().unwrap().iter().cloned().collect();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
     Snapshot {
+        unexplained,
         recovery,
         suggestions: switch::suggestions(&data),
         accounts: data.accounts,

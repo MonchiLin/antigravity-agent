@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Antigravity Agent",
         "width": 980,
         "height": 660,

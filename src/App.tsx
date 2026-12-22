@@ -63,12 +63,9 @@ export function App() {
     const stop = listen<State>("state", (event) => setState(event.payload));
     // Ask only after listening, so no change slips in between.
     stop.then(backend.state).then(setState, (error) => setProblem(toProblem(error)));
-    // From the tray menu, which has no place to explain anything.
-    const stopProblems = listen<Problem>("problem", (event) => setProblem(event.payload));
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => {
       clearInterval(timer);
-      stopProblems.then((unlisten) => unlisten());
       stop.then((unlisten) => unlisten());
     };
   }, []);
@@ -81,6 +78,10 @@ export function App() {
       setProblem(toProblem(error));
     }
   }, []);
+
+  useEffect(() => {
+    backend.dialogOpen(open !== null).catch(() => {});
+  }, [open]);
 
   // Dialogs cover the list, so nothing can be dropped behind them.
   const droppable = open === null;
@@ -250,6 +251,12 @@ export function App() {
               {t("checkAgain")}
             </button>
           </div>
+        )}
+        {state.unexplained && (
+          <ProblemNote
+            problem={state.unexplained}
+            onDismiss={() => run(backend.explained)}
+          />
         )}
         {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
 

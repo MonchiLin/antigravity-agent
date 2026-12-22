@@ -96,6 +96,8 @@ export type State = {
   terminals: { id: string; label: string }[];
   refreshing: string[];
   installing: boolean;
+  /** A problem from outside the window, such as the tray menu, until it is dismissed. */
+  unexplained: Problem | null;
   /** Set when the saved data was damaged, until it is dismissed. */
   recovery: "restored" | "lost" | null;
   /** The account each project could move to, by project. */
@@ -145,6 +147,8 @@ export const backend = {
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   startsAtLogin: () => invoke<boolean>("starts_at_login"),
   startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
+  explained: () => invoke<void>("explained"),
+  dialogOpen: (open: boolean) => invoke<void>("dialog_open", { open }),
   detectAgy: () => invoke<void>("detect_agy"),
   /** Installs agy, or updates it when it is already there. */
   installAgy: () => invoke<void>("install_agy"),
