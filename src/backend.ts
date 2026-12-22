@@ -86,6 +86,8 @@ export type State = {
   terminals: { id: string; label: string }[];
   refreshing: string[];
   installing: boolean;
+  /** Set when the saved data was damaged, until it is dismissed. */
+  recovery: "restored" | "lost" | null;
   /** The account each project could move to, by project. */
   suggestions: Record<string, string>;
   appAccounts: Record<string, AppAccount>;
@@ -124,6 +126,8 @@ export const backend = {
   installAgy: () => invoke<void>("install_agy"),
   /** Google's page for verifying an account or appealing; without an ID, for the sign-in that just failed. */
   openHelpLink: (accountId: string | null) => invoke<void>("open_help_link", { accountId }),
+  openDataFolder: () => invoke<void>("open_data_folder"),
+  dismissRecovery: () => invoke<void>("dismiss_recovery"),
   openDownloadPage: () => invoke<void>("open_download_page"),
 };
 

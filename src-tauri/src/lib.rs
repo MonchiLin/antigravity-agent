@@ -241,6 +241,19 @@ async fn install_agy(app: AppHandle) -> Result<()> {
     agy::install(&app).await
 }
 
+#[tauri::command]
+async fn open_data_folder(app: AppHandle) -> Result<()> {
+    app.opener()
+        .open_path(store(&app).root.to_string_lossy(), None::<&str>)
+        .map_err(|e| Problem::with("folder_failed", e))
+}
+
+#[tauri::command]
+async fn dismiss_recovery(app: AppHandle) {
+    store(&app).recovery.lock().unwrap().take();
+    publish(&app);
+}
+
 /// Opens Google's page for the account's problem. Does nothing when the problem
 /// turned out to be solved.
 #[tauri::command]
@@ -336,6 +349,8 @@ pub fn run() {
             install_agy,
             open_download_page,
             open_help_link,
+            open_data_folder,
+            dismiss_recovery,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Antigravity Agent");
