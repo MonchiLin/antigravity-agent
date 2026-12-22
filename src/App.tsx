@@ -158,6 +158,7 @@ export function App() {
                   now={now}
                   appAccount={state.appAccounts[account.id]}
                   canOpenApp={state.app !== null}
+                  running={state.running.includes(account.id)}
                   expanded={expanded.includes(account.id)}
                   onExpand={(open) =>
                     setExpanded((ids) =>

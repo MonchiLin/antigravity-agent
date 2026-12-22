@@ -25,6 +25,8 @@ pub struct Store {
     pub attempts: Mutex<HashMap<String, u64>>,
     pub plan_checks: Mutex<HashMap<String, u64>>,
     pub app_accounts: Mutex<HashMap<String, AppAccount>>,
+    /// Accounts whose desktop app is open.
+    pub running: Mutex<HashSet<String>>,
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
 }
 
@@ -51,6 +53,7 @@ impl Store {
             attempts: Mutex::default(),
             plan_checks: Mutex::default(),
             app_accounts: Mutex::default(),
+            running: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
         };
         store.remove_abandoned_homes();
@@ -125,6 +128,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     let data = store.data().clone();
     let agy = store.agy.lock().unwrap().clone();
     let app_accounts = store.app_accounts.lock().unwrap().clone();
+    let running = store.running.lock().unwrap().iter().cloned().collect();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
@@ -138,6 +142,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         refreshing,
         installing: store.installing.load(Ordering::SeqCst),
         app_accounts,
+        running,
     }
 }
 

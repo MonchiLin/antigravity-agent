@@ -206,4 +206,6 @@ pub struct Snapshot {
     pub installing: bool,
     /// For accounts whose desktop app was opened from here.
     pub app_accounts: HashMap<String, AppAccount>,
+    /// Accounts whose desktop app is open.
+    pub running: Vec<String>,
 }

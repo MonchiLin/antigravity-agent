@@ -1,15 +1,17 @@
 //! Opens the Antigravity desktop app with an account's own home and data.
 
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use tauri::AppHandle;
 
 use crate::model::{Problem, Result};
-use crate::store::store;
+use crate::store::{publish, store};
 use crate::{accounts, agy, hub, share};
 
 /// The app's own window data, kept inside the account's home.
@@ -189,12 +191,118 @@ pub fn is_running(home: &Path) -> bool {
     }
     #[cfg(unix)]
     {
-        // A link to "host-pid", which also stays behind after a crash.
-        fs::read_link(data.join("SingletonLock"))
-            .ok()
-            .and_then(|target| target.to_str()?.rsplit('-').next()?.parse().ok())
-            // SAFETY: signal 0 only checks whether the process exists.
-            .is_some_and(|pid| unsafe { libc::kill(pid, 0) } == 0)
+        process(&data).is_some()
+    }
+}
+
+/// The app that has this data folder open.
+#[cfg(unix)]
+fn process(data: &Path) -> Option<i32> {
+    // A link to "host-pid". It stays behind after a crash, and another program
+    // may have that number by now, so the command line has to match as well.
+    let target = fs::read_link(data.join("SingletonLock")).ok()?;
+    let pid: i32 = target.to_str()?.rsplit('-').next()?.parse().ok()?;
+    let ps = Command::new("ps")
+        .args(["-ww", "-o", "command=", "-p", &pid.to_string()])
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&ps.stdout)
+        .contains(&format!("--user-data-dir={}", data.display()))
+        .then_some(pid)
+}
+
+/// Asks the app to quit the way closing its last window does, so it can save.
+#[cfg(unix)]
+fn ask_to_quit(data: &Path) {
+    if let Some(pid) = process(data) {
+        // SAFETY: only sends a signal, to a process that was just identified.
+        unsafe { libc::kill(pid, libc::SIGTERM) };
+    }
+}
+
+/// Asks the app to quit the way closing its last window does, so it can save.
+#[cfg(windows)]
+fn ask_to_quit(data: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, FindWindowExW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW,
+        HWND_MESSAGE, WM_CLOSE,
+    };
+
+    unsafe extern "system" fn close(window: HWND, wanted: LPARAM) -> i32 {
+        let mut pid = 0;
+        // SAFETY: `window` comes from EnumWindows and `pid` outlives the call.
+        unsafe {
+            GetWindowThreadProcessId(window, &mut pid);
+            if pid as LPARAM == wanted && IsWindowVisible(window) != 0 {
+                PostMessageW(window, WM_CLOSE, 0, 0);
+            }
+        }
+        1
+    }
+
+    // Chromium names a hidden window after its data folder, which is also how it
+    // finds an instance that is already open.
+    let class: Vec<u16> = "Chrome_MessageWindow\0".encode_utf16().collect();
+    let title: Vec<u16> = data.as_os_str().encode_wide().chain([0]).collect();
+    let mut pid = 0;
+    // SAFETY: both names end with a null and outlive the calls.
+    unsafe {
+        let found = FindWindowExW(
+            HWND_MESSAGE,
+            std::ptr::null_mut(),
+            class.as_ptr(),
+            title.as_ptr(),
+        );
+        if found.is_null() {
+            return;
+        }
+        GetWindowThreadProcessId(found, &mut pid);
+        EnumWindows(Some(close), pid as LPARAM);
+    }
+}
+
+/// Closes the account's window and waits until its app is gone.
+pub async fn close(app: &AppHandle, account_id: &str) -> Result<()> {
+    accounts::find(app, account_id)?;
+    let home = store(app).account_home(account_id);
+    ask_to_quit(&home.join(USER_DATA));
+    for _ in 0..40 {
+        if !is_running(&home) {
+            look_for_windows(app);
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    // It may be asking something, or be set to stay in the background.
+    Err(Problem::new("app_still_open"))
+}
+
+/// Finds out which accounts have their window open, also when it was opened
+/// before this program started or closed without it.
+pub fn look_for_windows(app: &AppHandle) {
+    let store = store(app);
+    let ids: Vec<String> = store.data().accounts.iter().map(|a| a.id.clone()).collect();
+    let now: HashSet<String> = ids
+        .into_iter()
+        .filter(|id| is_running(&store.account_home(id)))
+        .collect();
+    let before = std::mem::replace(&mut *store.running.lock().unwrap(), now.clone());
+    if before == now {
+        return;
+    }
+    let mut unchecked = Vec::new();
+    {
+        let mut known = store.app_accounts.lock().unwrap();
+        for id in before.difference(&now) {
+            known.remove(id);
+        }
+        unchecked.extend(now.iter().filter(|id| !known.contains_key(*id)).cloned());
+    }
+    publish(app);
+    for id in unchecked {
+        hub::check(app, &id, store.account_home(&id));
     }
 }
 
