@@ -17,11 +17,25 @@ type Open =
   | { kind: "settings" }
   | null;
 
+const EXPANDED = "expandedAccounts";
+
+function savedExpanded(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(EXPANDED) ?? "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
 export function App() {
   const [state, setState] = useState<State | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [now, setNow] = useState(Date.now);
+  const [expanded, setExpanded] = useState(savedExpanded);
+
+  useEffect(() => localStorage.setItem(EXPANDED, JSON.stringify(expanded)), [expanded]);
 
   useEffect(() => {
     const stop = listen<State>("state", (event) => setState(event.payload));
@@ -127,6 +141,12 @@ export function App() {
                   now={now}
                   appAccount={state.appAccounts[account.id]}
                   canOpenApp={state.app !== null}
+                  expanded={expanded.includes(account.id)}
+                  onExpand={(open) =>
+                    setExpanded((ids) =>
+                      open ? [...ids, account.id] : ids.filter((id) => id !== account.id),
+                    )
+                  }
                   run={run}
                   reorder={
                     accounts.length > 1

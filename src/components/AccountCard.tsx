@@ -1,10 +1,20 @@
-import { AppWindow, GripVertical, Pencil, RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
-import { type Account, type AppAccount, backend, type Bucket } from "../backend";
+import { AppWindow, ChevronDown, GripVertical, Pencil, RefreshCw } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { type Account, type AppAccount, backend, type Bucket, type Quota } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
 import { ProblemNote } from "./ui";
 
 const DRAGGED = "application/x-antigravity-account";
+
+/** The tightest limit decides whether the account can still be used. */
+function tightest(quota: Quota | null) {
+  return quota?.groups
+    .flatMap((group) => group.buckets.map((bucket) => ({ group: group.name, bucket })))
+    .reduce<{ group: string; bucket: Bucket } | undefined>(
+      (low, next) => (low && low.bucket.remaining <= next.bucket.remaining ? low : next),
+      undefined,
+    );
+}
 
 export function AccountCard({
   account,
@@ -12,6 +22,8 @@ export function AccountCard({
   now,
   appAccount,
   canOpenApp,
+  expanded,
+  onExpand,
   run,
   reorder,
   onEdit,
@@ -22,6 +34,8 @@ export function AccountCard({
   now: number;
   appAccount: AppAccount | undefined;
   canOpenApp: boolean;
+  expanded: boolean;
+  onExpand: (expanded: boolean) => void;
   run: (action: () => Promise<unknown>) => Promise<void>;
   /** Missing when there is nothing to reorder. */
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (id: string) => void } | undefined;
@@ -32,6 +46,8 @@ export function AccountCard({
   const { quota, problem } = account;
   const signedOut = problem?.code === "signed_out";
   const [opening, setOpening] = useState(false);
+  const details = useId();
+  const low = tightest(quota);
   const card = useRef<HTMLElement>(null);
   const [target, setTarget] = useState(false);
 
@@ -94,26 +110,27 @@ export function AccountCard({
               </span>
             )}
           </h2>
-          {account.email && <p title={account.email}>{account.email}</p>}
-          {account.note && <p className="note">{account.note}</p>}
         </div>
+        {canOpenApp && !signedOut && (
+          <button
+            className="icon-button"
+            title={t("openApp")}
+            aria-label={t("openAppFor", { name: account.name })}
+            disabled={opening}
+            onClick={openApp}
+          >
+            <AppWindow />
+          </button>
+        )}
         <button
           className="icon-button"
-          title={t("refreshAccount", { name: account.name })}
-          aria-label={t("refreshAccount", { name: account.name })}
-          disabled={refreshing}
-          // The result, including any problem, arrives with the next state.
-          onClick={() => backend.refreshAccount(account.id).catch(() => {})}
+          title={t(expanded ? "showLess" : "showMore")}
+          aria-label={t("detailsOf", { name: account.name })}
+          aria-expanded={expanded}
+          aria-controls={details}
+          onClick={() => onExpand(!expanded)}
         >
-          <RefreshCw className={refreshing ? "spin" : undefined} />
-        </button>
-        <button
-          className="icon-button"
-          title={t("editAccount", { name: account.name })}
-          aria-label={t("editAccount", { name: account.name })}
-          onClick={onEdit}
-        >
-          <Pencil />
+          <ChevronDown className="chevron" />
         </button>
       </header>
 
@@ -123,31 +140,45 @@ export function AccountCard({
           {t("signInAgain")}
         </button>
       )}
-      {!signedOut &&
-        quota?.groups.map((group) => (
-          <div className="group" key={group.name}>
-            <h3>{group.name}</h3>
-            {group.buckets.map((bucket) => (
-              <Meter key={bucket.id} bucket={bucket} now={now} />
-            ))}
-          </div>
-        ))}
+      {!signedOut && !expanded && low && <Meter bucket={low.bucket} group={low.group} now={now} />}
       {!problem && !quota && (
         <p className="muted">{refreshing ? t("checking") : t("quotaUnknown")}</p>
       )}
-      {quota && !signedOut && (
-        <p className="muted">
-          {now / 1000 - quota.updatedAt < 60
-            ? t("justNow")
-            : t("updated", { time: ago(language, quota.updatedAt, now) })}
-        </p>
-      )}
-      {canOpenApp && !signedOut && (
-        <button className="button" disabled={opening} onClick={openApp}>
-          <AppWindow />
-          {t("openApp")}
-        </button>
-      )}
+      <div className="details" id={details} hidden={!expanded}>
+        {account.email && <p title={account.email}>{account.email}</p>}
+        {account.note && <p className="note">{account.note}</p>}
+        {!signedOut &&
+          quota?.groups.map((group) => (
+            <div className="group" key={group.name}>
+              <h3>{group.name}</h3>
+              {group.buckets.map((bucket) => (
+                <Meter key={bucket.id} bucket={bucket} now={now} />
+              ))}
+            </div>
+          ))}
+        {quota && !signedOut && (
+          <p className="muted">
+            {now / 1000 - quota.updatedAt < 60
+              ? t("justNow")
+              : t("updated", { time: ago(language, quota.updatedAt, now) })}
+          </p>
+        )}
+        <div className="actions">
+          <button className="button" onClick={onEdit}>
+            <Pencil />
+            {t("edit")}
+          </button>
+          <button
+            className="button"
+            disabled={refreshing}
+            // The result, including any problem, arrives with the next state.
+            onClick={() => backend.refreshAccount(account.id).catch(() => {})}
+          >
+            <RefreshCw className={refreshing ? "spin" : undefined} />
+            {t("refreshAll")}
+          </button>
+        </div>
+      </div>
       {appAccount?.kind === "different" ? (
         <p className="problem" role="alert">
           {t("appDifferent", { email: appAccount.email })}
@@ -163,21 +194,24 @@ export function AccountCard({
   );
 }
 
-function Meter({ bucket, now }: { bucket: Bucket; now: number }) {
+function Meter({ bucket, group, now }: { bucket: Bucket; group?: string; now: number }) {
   const { t, language } = useI18n();
   // Round down so an account never looks fuller than it is.
   const percent = Math.floor(bucket.remaining * 100);
-  const label =
+  const window =
     bucket.window === "weekly" ? t("weekly") : bucket.window === "5h" ? t("fiveHour") : bucket.name;
+  const label = group ?? window;
+  const left = t("left", { percent });
   const until = bucket.resetsAt ? Date.parse(bucket.resetsAt) - now : Number.NaN;
   return (
     <div className="meter" data-level={percent < 10 ? "low" : percent < 30 ? "medium" : "high"}>
       <div>
-        <span>{label}</span>
-        <strong>{t("left", { percent })}</strong>
+        <span title={group}>{label}</span>
+        <strong>{group ? `${window} · ${left}` : left}</strong>
       </div>
-      <progress max={100} value={percent} aria-label={label} />
-      {!Number.isNaN(until) && percent < 100 && (
+      <progress max={100} value={percent} aria-label={group ? `${group} · ${window}` : window} />
+      {/* A closed card only makes room for this when the account is about to run out. */}
+      {!Number.isNaN(until) && percent < (group ? 10 : 100) && (
         <small>{until > 0 ? t("resetsIn", { time: duration(language, until) }) : t("resetDue")}</small>
       )}
     </div>
