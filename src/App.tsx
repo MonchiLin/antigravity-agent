@@ -115,7 +115,16 @@ export function App() {
 
   if (!state) return problem && <ProblemNote problem={problem} />;
 
-  const { accounts, projects, agy } = state;
+  const { projects, agy } = state;
+  const { hiddenModels } = state.settings;
+  // Everything below only sees the quota the user wants to see.
+  const accounts = state.accounts.map((account) => {
+    const groups = account.quota?.groups.filter(({ name }) => !hiddenModels.includes(name));
+    // An account that has no other models keeps what it has.
+    return account.quota && groups?.length
+      ? { ...account, quota: { ...account.quota, groups } }
+      : account;
+  });
   const ready = agy !== null && !agy.problem;
   const editing = open?.kind === "account" && accounts.find((a) => a.id === open.id);
 

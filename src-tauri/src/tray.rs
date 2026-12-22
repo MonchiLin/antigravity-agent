@@ -54,7 +54,10 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     for account in &data.accounts {
         let left = match (
             &account.problem,
-            account.quota.as_ref().and_then(|q| q.lowest()),
+            account
+                .quota
+                .as_ref()
+                .and_then(|q| q.without(&data.settings.hidden_models).lowest()),
         ) {
             (Some(_), _) => "!".to_owned(),
             (None, Some(left)) => format!("{:.0}%", (left * 100.0).floor()),

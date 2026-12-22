@@ -38,6 +38,14 @@ pub struct News {
 /// Compares the new quota with what the user already knows.
 pub fn update(alerts: &mut Vec<Alert>, quota: &Quota) -> Vec<News> {
     let mut news = Vec::new();
+    // Limits that are gone or no longer shown shouldn't come back as news.
+    alerts.retain(|alert| {
+        quota
+            .groups
+            .iter()
+            .flat_map(|group| &group.buckets)
+            .any(|bucket| bucket.id == alert.bucket)
+    });
     for group in &quota.groups {
         for bucket in &group.buckets {
             let level = LEVELS.iter().filter(|l| bucket.remaining < **l).count();

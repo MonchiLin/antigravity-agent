@@ -15,6 +15,11 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
   const [problem, setProblem] = useState<Problem | null>(null);
   const [agyCurrent, setAgyCurrent] = useState(false);
 
+  const models = [
+    ...new Set(state.accounts.flatMap((a) => a.quota?.groups.map((group) => group.name) ?? [])),
+  ];
+  const visible = models.filter((name) => !settings.hiddenModels.includes(name));
+
   const change = async (next: Partial<Settings>) => {
     setProblem(null);
     try {
@@ -82,6 +87,31 @@ export function SettingsDialog({ state, onClose }: { state: State; onClose: () =
           <option value={0}>{t("never")}</option>
         </select>
       </label>
+      {models.length > 1 && (
+        <fieldset>
+          <legend>{t("shownModels")}</legend>
+          <small>{t("shownModelsHint")}</small>
+          {models.map((name) => {
+            const shown = !settings.hiddenModels.includes(name);
+            return (
+              <Check
+                key={name}
+                label={name}
+                checked={shown}
+                // With nothing left there would be no quota at all.
+                disabled={shown && visible.length === 1}
+                onChange={(on) =>
+                  change({
+                    hiddenModels: on
+                      ? settings.hiddenModels.filter((other) => other !== name)
+                      : [...settings.hiddenModels, name],
+                  })
+                }
+              />
+            );
+          })}
+        </fieldset>
+      )}
       <Check
         label={t("quotaAlerts")}
         hint={t("quotaAlertsHint")}

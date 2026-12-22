@@ -256,12 +256,13 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
     let mut news = Vec::new();
     let account = update(app, |data| {
         let wanted = data.settings.quota_alerts;
+        let hidden = data.settings.hidden_models.clone();
         let account = find_mut(data, id)?;
         match result {
             Ok(quota) => {
                 // Kept up to date while turned off, so turning it on again
                 // doesn't bring up old news.
-                let all = alerts::update(&mut account.alerts, &quota);
+                let all = alerts::update(&mut account.alerts, &quota.without(&hidden));
                 if wanted {
                     news = all;
                 }
