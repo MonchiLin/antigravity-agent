@@ -1212,6 +1212,10 @@ fieldset > .check {
   white-space: nowrap;
 }
 
+.row small.wrap {
+  white-space: normal;
+}
+
 .row select {
   width: 190px;
 }

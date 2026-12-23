@@ -208,6 +208,9 @@ export const backend = {
   installAgy: () => invoke<void>("install_agy"),
   /** Google's page for verifying an account or appealing; without an ID, for the sign-in that just failed. */
   openHelpLink: (accountId: string | null) => invoke<void>("open_help_link", { accountId }),
+  saveBackup: (path: string) => invoke<void>("save_backup", { path }),
+  restoreBackup: (path: string) =>
+    invoke<{ accounts: number; projects: number }>("restore_backup", { path }),
   openReleaseNotes: (version: string) => invoke<void>("open_release_notes", { version }),
   openDataFolder: () => invoke<void>("open_data_folder"),
   dismissRecovery: () => invoke<void>("dismiss_recovery"),
