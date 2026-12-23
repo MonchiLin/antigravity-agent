@@ -1,10 +1,11 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { IconButton, Letter, levelOf, Meter } from "@antigravity-agent/ui";
 import { AppWindow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type State } from "./backend";
 import { resolveLanguage, translator } from "./i18n";
-import { level, needsUser, percent as whole, tightest, visibleQuota } from "./quota";
+import { needsUser, percent, tightest, visibleQuota } from "./quota";
 
 /** The small window that stays in front of the others. */
 export function Mini() {
@@ -68,50 +69,38 @@ export function Mini() {
     >
       <header>
         <span>{t("miniWindow")}</span>
-        <button className="icon-button" title={t("openMain")} aria-label={t("openMain")} onClick={backend.showWindow}>
+        <IconButton small name={t("openMain")} onClick={() => backend.showWindow()}>
           <AppWindow />
-        </button>
-        <button
-          className="icon-button"
-          title={t("close")}
-          aria-label={t("close")}
+        </IconButton>
+        <IconButton
+          small
+          name={t("close")}
           onClick={() => backend.saveSettings({ ...state.settings, miniWindow: false })}
         >
           <X />
-        </button>
+        </IconButton>
       </header>
-      {accounts.length === 0 && <p className="muted">{t("noAccounts")}</p>}
+      {accounts.length === 0 && <p className="page-note">{t("noAccounts")}</p>}
       <ul>
         {accounts.map((account) => {
           const quota = visibleQuota(account, hiddenModels);
           const low = tightest(quota);
-          const percent = low && whole(low.bucket.remaining);
-          const problem = needsUser(account);
+          const left = low && low.bucket.remaining;
           return (
-            <li
-              key={account.id}
-              className="meter"
-              data-color={account.color}
-              data-level={low ? level(low.bucket.remaining) : "high"}
-            >
-              <div>
-                <span>{account.name}</span>
-                <strong>
-                  {problem
-                    ? t("needsAttention")
-                    : percent !== undefined
-                      ? `${percent}%`
-                      : quota
-                        ? t("wasReset")
-                        : "–"}
-                </strong>
-              </div>
-              {!problem && percent !== undefined && (
-                <progress
-                  max={100}
-                  value={percent}
-                  aria-label={`${account.name} · ${low?.group}`}
-                />
+            <li key={account.id}>
+              <Letter name={account.name} hue={account.color} />
+              <span title={account.name}>{account.name}</span>
+              {needsUser(account) ? (
+                <small className="bad">{t("needsAttention")}</small>
+              ) : left !== undefined ? (
+                <>
+                  <Meter name={`${account.name}, ${low?.group}`} left={left} />
+                  <b className="value" data-level={levelOf(left)}>
+                    {percent(left)}
+                  </b>
+                </>
+              ) : (
+                <small>{quota ? t("wasReset") : "–"}</small>
               )}
             </li>
           );

@@ -1,51 +1,9 @@
 import { Button, type Message, Note } from "@antigravity-agent/ui";
 import { ExternalLink, GripVertical } from "lucide-react";
 import { createContext, type PointerEvent, useEffect, useRef, useState } from "react";
-import { type Bucket, backend, type Problem, toProblem } from "../backend";
-import { describe, detailOf, moment, useI18n } from "../i18n";
+import { backend, type Problem, toProblem } from "../backend";
+import { describe, detailOf, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { level, percent, wasReset } from "../quota";
-
-/** What is left of one limit, on two lines. */
-export function Limit({
-  bucket,
-  name,
-  now,
-  short,
-}: {
-  bucket?: Bucket;
-  name: string;
-  now: number;
-  /** Only the day of a reset that is further away. */
-  short?: boolean;
-}) {
-  const { t, language } = useI18n();
-  if (!bucket) {
-    return (
-      <div className="limit" data-none>
-        <span className="limit-name">{name}</span>
-        <span aria-label={t("noLimit")}>–</span>
-      </div>
-    );
-  }
-  const left = percent(bucket.remaining);
-  const reset = wasReset(bucket);
-  const at = bucket.resetsAt ? Date.parse(bucket.resetsAt) : null;
-  return (
-    <div className="limit" data-level={reset ? undefined : level(bucket.remaining)}>
-      <span className="limit-name">{name}</span>
-      {reset ? <span>{t("resetNow")}</span> : <strong>{left}%</strong>}
-      {!reset && at !== null && (
-        <span className="limit-reset" title={t("resetsAt", { at: moment(language, at, now) })}>
-          {short && at - now > 86_400_000
-            ? new Date(at).toLocaleDateString(language, { weekday: "short" })
-            : moment(language, at, now)}
-        </span>
-      )}
-      <progress max={100} value={reset ? 0 : left} aria-label={name} />
-    </div>
-  );
-}
 
 export function ProblemNote({ problem, onDismiss }: { problem: Problem; onDismiss?: () => void }) {
   const { t } = useI18n();
