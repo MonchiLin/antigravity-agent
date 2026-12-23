@@ -19,12 +19,13 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Overview**: starts with what needs your attention, then the quota of each account, recent projects and today's usage.
 - **Quota**: see what each account has left for 5 hours and for the week, and when that resets, also in the panel of the tray icon and in a mini window that stays on top. You are notified when quota is low and when it is back.
 - **History and forecast**: see how quota changed, and whether it is likely to run out before the reset.
-- **Usage statistics**: tokens by account and model, with an estimate at API prices and a CSV export.
+- **Usage statistics**: tokens and cache hits by account, project and model, with an estimate at API prices, the activity of the last six months, and a CSV export.
 - **Switching accounts when quota runs out**: off by default, see [the risks](#switching-accounts-when-quota-runs-out).
 
 **Projects**
 
 - **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model and permissions, or have the account chosen by folder.
+- **Project details**: the conversations and Git commits of a project on one timeline, with the tokens and cost.
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
 - **Conversations**: read and search those of all accounts in one place, continue them with the account they belong to, or export them as Markdown. You see when the context is nearly full.
 - **Tasks**: see what runs, waits for you or has ended, for all accounts, and go to its terminal with one click. Waiting tasks also appear in the overview and the panel of the tray icon, and notifications can be turned on.

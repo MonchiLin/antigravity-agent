@@ -87,7 +87,8 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `vscode/` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 | `cli.rs`、`bin/antigravity-agent-cli.rs` | 命令行程序：只读取保存的额度；打开项目时把编号交给主程序，由它检查和打开 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
-| `usage.rs` | 按账号和模型统计对话记录里的 token；换账号时复制的对话只算一次。折算费用的单价在 `src/prices.ts` |
+| `commits.rs` | 用用户自己的 git 读取项目最近的提交，只读，并关掉仓库配置里会启动其他程序的选项 |
+| `usage.rs` | 按账号、对话、文件夹和模型统计对话记录里的 token；换账号时复制的对话只算一次。折算费用的单价在 `src/prices.ts` |
 | `git.rs` | 账号自己的 Git 身份和 SSH 密钥 |
 | `signin.rs`、`local.rs` | 两种登录方式 |
 | `window.rs` | 主窗口、置顶小窗（`Mini.tsx`）和托盘面板（`Panel.tsx`）。Linux 的托盘图标不报告点击，所以只有菜单。主窗口收到托盘 60 秒后释放，再次打开时重建；正在登录或有弹出窗口时不释放 |

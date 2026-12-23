@@ -12,16 +12,19 @@ use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-/// The terminal's and the desktop app's.
-const FOLDERS: [&str; 2] = [".gemini/antigravity-cli/brain", ".gemini/antigravity/brain"];
+use crate::talks::{self, Place};
+
 /// All time zones differ by a multiple of this, so the page can make local days.
 const QUARTER: i64 = 15 * 60;
 
-/// What one account used of one model in a quarter of an hour.
+/// What one conversation used of one model in a quarter of an hour.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Used {
     pub account_id: String,
+    pub conversation_id: String,
+    /// Where it took place. Conversations of the desktop app often have none.
+    pub folder: Option<String>,
     /// Empty when the transcript doesn't say.
     pub model: String,
     /// When the quarter began, in seconds since 1970.
@@ -57,9 +60,12 @@ struct Counted {
 pub fn usage(accounts: &[(String, PathBuf)]) -> Vec<Used> {
     // Switching accounts copies the conversation, so an answer can be in several.
     let mut answers: HashMap<(String, u64, i64), Counted> = HashMap::new();
+    let mut folders: HashMap<String, String> = HashMap::new();
     for (account, (_, home)) in accounts.iter().enumerate() {
-        for folder in FOLDERS {
-            for entry in fs::read_dir(home.join(folder)).into_iter().flatten() {
+        for place in Place::ALL {
+            let data = home.join(place.data());
+            folders.extend(talks::folders(&data).unwrap_or_default());
+            for entry in fs::read_dir(data.join("brain")).into_iter().flatten() {
                 let Ok(entry) = entry else { continue };
                 let since = made(&entry.path());
                 let id = entry.file_name().to_string_lossy().into_owned();
@@ -83,26 +89,30 @@ pub fn usage(accounts: &[(String, PathBuf)]) -> Vec<Used> {
         }
     }
 
-    let mut sums: BTreeMap<(i64, usize, String), [u64; 3]> = BTreeMap::new();
-    for ((_, _, at), counted) in answers {
+    let mut sums: BTreeMap<(i64, usize, String, String), [u64; 3]> = BTreeMap::new();
+    for ((conversation, _, at), counted) in answers {
         let answer = counted.answer;
         let quarter = at - at.rem_euclid(QUARTER);
         let sum = sums
-            .entry((quarter, counted.account, answer.model))
+            .entry((quarter, counted.account, conversation, answer.model))
             .or_default();
         sum[0] += answer.input_tokens.unwrap_or(0);
         sum[1] += answer.cache_read_tokens;
         sum[2] += answer.output_tokens;
     }
     sums.into_iter()
-        .map(|((at, account, model), [input, cached, output])| Used {
-            account_id: accounts[account].0.clone(),
-            model,
-            at,
-            input,
-            cached,
-            output,
-        })
+        .map(
+            |((at, account, conversation, model), [input, cached, output])| Used {
+                account_id: accounts[account].0.clone(),
+                folder: folders.get(&conversation).cloned(),
+                conversation_id: conversation,
+                model,
+                at,
+                input,
+                cached,
+                output,
+            },
+        )
         .collect()
 }
 

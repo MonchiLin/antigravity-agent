@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend, isRemote, onSsh, type Project } from "../backend";
 import { Guide, type Step } from "../components/Guide";
 import { AccountPicker, ProjectNotes, useProjectMenu } from "../components/project";
+import { ProjectDetail } from "../components/ProjectDetail";
 import { Grip, Menu, OrderMenu, Page, SearchField } from "../components/ui";
 import { ago, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
@@ -196,6 +197,7 @@ function Detail({ project }: { project: Project }) {
         <Menu label={t("projectActions", { name: project.name })} area={pane} items={items} />
       </div>
       <ProjectNotes project={project} />
+      <ProjectDetail key={project.id} project={project} />
       <dl className="facts">
         <div>
           <dt>{t("lastOpened")}</dt>

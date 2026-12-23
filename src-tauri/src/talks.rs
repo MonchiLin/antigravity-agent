@@ -147,6 +147,21 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
         .collect())
 }
 
+/// The folder of each conversation, also of those that were deleted.
+pub fn folders(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
+    let db = open(&data.join("conversation_summaries.db"))?;
+    let mut query =
+        db.prepare("select conversation_id, workspace_uris from conversation_summaries")?;
+    let rows = query.query_map([], |row| {
+        let folders = row.get::<_, Option<String>>(1)?.unwrap_or_default();
+        Ok((row.get(0)?, folder(&folders)))
+    })?;
+    Ok(rows
+        .flatten()
+        .filter_map(|(id, folder)| Some((id, folder?)))
+        .collect())
+}
+
 /// Whether agy has a conversation of the terminal open. One that was ended while it
 /// worked stays "running" in the list for good.
 pub fn is_open(data: &Path, id: &str) -> bool {
