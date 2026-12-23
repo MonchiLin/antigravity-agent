@@ -86,6 +86,16 @@ pub fn arguments(text: &str) -> Result<Vec<String>> {
 /// Opens the project in a terminal. Tells whether it got the model that was chosen
 /// for it.
 pub async fn open_project_at(app: &AppHandle, project_id: &str, start: Start<'_>) -> Result<bool> {
+    open_as(app, project_id, start, None).await
+}
+
+/// The same, but with another account than the project's. The project keeps its own.
+pub async fn open_as(
+    app: &AppHandle,
+    project_id: &str,
+    start: Start<'_>,
+    account: Option<&str>,
+) -> Result<bool> {
     let (project, terminal) = {
         let store = store(app);
         let data = store.data();
@@ -97,8 +107,9 @@ pub async fn open_project_at(app: &AppHandle, project_id: &str, start: Start<'_>
             .ok_or_else(|| Problem::new("project_missing"))?;
         (project, data.settings.terminal.clone())
     };
-    let account_id = project
-        .account_id
+    let account_id = account
+        .map(str::to_owned)
+        .or(project.account_id)
         .ok_or_else(|| Problem::new("account_required"))?;
     let account = accounts::usable(app, &account_id)?;
     let folder = Path::new(&project.path);

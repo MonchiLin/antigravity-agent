@@ -13,6 +13,7 @@ mod local;
 mod model;
 mod proxy;
 mod report;
+mod search;
 mod share;
 mod shortcut;
 mod signin;
@@ -330,6 +331,51 @@ async fn open_project(app: AppHandle, id: String) -> Result<bool> {
 #[tauri::command]
 async fn resume_project(app: AppHandle, id: String) -> Result<bool> {
     switch::resume(&app, &id).await
+}
+
+/// Looks through the conversations of all accounts.
+#[tauri::command]
+async fn search_conversations(app: AppHandle, text: String) -> Result<Vec<search::Found>> {
+    let accounts: Vec<_> = {
+        let store = store(&app);
+        let accounts = store.data().accounts.clone();
+        accounts
+            .into_iter()
+            .map(|account| (store.account_home(&account.id), account))
+            .map(|(home, account)| (account, home))
+            .collect()
+    };
+    tauri::async_runtime::spawn_blocking(move || search::search(&accounts, &text))
+        .await
+        .map_err(|e| Problem::with("unknown", e))
+}
+
+/// Goes on with a conversation that was found. Its folder becomes a project, if it
+/// isn't one already.
+#[tauri::command]
+async fn resume_found(
+    app: AppHandle,
+    account_id: String,
+    conversation_id: String,
+    folder: String,
+) -> Result<bool> {
+    switch::can_resume(&app, &account_id, &conversation_id).await?;
+    let known = store(&app)
+        .data()
+        .projects
+        .iter()
+        .find(|p| switch::plain(Path::new(&p.path)) == switch::plain(Path::new(&folder)))
+        .map(|p| p.id.clone());
+    let project = match known {
+        Some(id) => id,
+        None => {
+            let id = add_project(app.clone(), folder).await?;
+            assign_project(app.clone(), id.clone(), account_id.clone()).await?;
+            id
+        }
+    };
+    let start = launch::Start::Conversation(&conversation_id);
+    launch::open_as(&app, &project, start, Some(&account_id)).await
 }
 
 /// Starts agy's web page for the project.
@@ -720,6 +766,8 @@ pub fn run() {
             switch_project,
             resume_project,
             open_in_browser,
+            search_conversations,
+            resume_found,
             open_app,
             close_app,
             open_app_logs,

@@ -104,6 +104,17 @@ export type Settings = {
   switchAccounts: string[];
 };
 
+/** A conversation that contains what was searched for. */
+export type Found = {
+  accountId: string;
+  conversationId: string;
+  title: string;
+  folder: string | null;
+  changed: string;
+  /** Text before the match, the match, and after it. */
+  snippet: [string, string, string] | null;
+};
+
 /** A skill, plugin or MCP server an account has. */
 export type Extra = {
   name: string;
@@ -196,6 +207,13 @@ export const backend = {
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
   /** Starts agy's web page for the project in a terminal, which shows its address. */
   openInBrowser: (id: string) => invoke<boolean>("open_in_browser", { id }),
+  searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
+  resumeFound: (found: Found) =>
+    invoke<boolean>("resume_found", {
+      accountId: found.accountId,
+      conversationId: found.conversationId,
+      folder: found.folder,
+    }),
   setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "args">) =>
     invoke<void>("set_project_start", { id, ...start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
