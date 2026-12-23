@@ -236,6 +236,7 @@ export const backend = {
   showWindow: () => invoke<void>("show_window"),
   fitMini: (height: number) => invoke<void>("fit_mini", { height }),
   quotaHistory: (accountId: string) => invoke<QuotaPoint[]>("quota_history", { accountId }),
+  saveTable: (path: string, text: string) => invoke<void>("save_table", { path, text }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   resumeFound: (found: Found) =>

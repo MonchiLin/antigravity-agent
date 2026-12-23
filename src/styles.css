@@ -860,7 +860,8 @@ progress::-webkit-progress-value {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  max-height: 60vh;
+  /* The rest of the dialog, so that only this part scrolls. */
+  max-height: max(180px, calc(100vh - 340px));
   overflow-y: auto;
 }
 

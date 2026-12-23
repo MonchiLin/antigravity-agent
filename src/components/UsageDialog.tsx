@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { save as pickTarget } from "@tauri-apps/plugin-dialog";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { type Account, backend, type Problem, toProblem, type Used } from "../backend";
 import { useI18n } from "../i18n";
-import { Dialog, ProblemNote } from "./ui";
+import { cost } from "../prices";
+import { Dialog, Notify, ProblemNote } from "./ui";
 
 const RANGES = [7, 30, null];
 /** With more days than this the bars get too thin, so they are months. */
@@ -16,6 +18,14 @@ const add = (sum: Sum, used: Sum) => {
 };
 const all = (sum: Sum) => sum.input + sum.cached + sum.output;
 
+/** One field of a CSV file. */
+function field(value: string | number): string {
+  const text = String(value);
+  // A spreadsheet would run a name that starts like a formula.
+  const safe = typeof value === "string" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
 /** The top of the scale: 1, 2 or 5 with zeros behind it. */
 function roundUp(value: number): number {
   const ten = 10 ** Math.floor(Math.log10(Math.max(value, 1)));
@@ -29,12 +39,13 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
   const [problem, setProblem] = useState<Problem | null>(null);
   const [range, setRange] = useState<number | null>(30);
   const [pointed, setPointed] = useState<number | null>(null);
+  const notify = useContext(Notify);
 
   useEffect(() => {
     backend.tokenUsage().then(setUsed, (error) => setProblem(toProblem(error)));
   }, []);
 
-  const { bars, rows, total, monthly } = useMemo(() => {
+  const { bars, rows, total, monthly, days } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const first = new Date(today);
@@ -53,9 +64,11 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
     }
     const rows = new Map<string, { account: string; model: string; sum: Sum }>();
     const total = none();
+    const days = new Map<string, { day: number; account: string; model: string; sum: Sum }>();
     for (const item of used ?? []) {
       const day = new Date(item.at * 1000);
       day.setHours(0, 0, 0, 0);
+      const date = day.getTime();
       if (monthly) day.setDate(1);
       const bar = bars.get(day.getTime());
       if (!bar) continue;
@@ -65,12 +78,21 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
       const row = rows.get(key) ?? { account: item.accountId, model: item.model, sum: none() };
       add(row.sum, item);
       rows.set(key, row);
+      const line = days.get(`${date} ${key}`) ?? {
+        day: date,
+        account: item.accountId,
+        model: item.model,
+        sum: none(),
+      };
+      add(line.sum, item);
+      days.set(`${date} ${key}`, line);
     }
     return {
       bars: [...bars],
       rows: [...rows.values()].sort((a, b) => all(b.sum) - all(a.sum)),
       total,
       monthly,
+      days: [...days.values()],
     };
   }, [used, range]);
 
@@ -87,6 +109,44 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
     ["tokensCached", "cached"],
     ["tokensOutput", "output"],
   ] as const;
+  const dollars = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
+  const money = (value: number) =>
+    // Small amounts would all look like nothing.
+    value > 0 && value < 0.01 ? `< ${dollars.format(0.01)}` : dollars.format(value);
+  const costs = rows.map((row) => cost(row.model, row.sum));
+  const price = costs.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+
+  const exportTable = async () => {
+    setProblem(null);
+    try {
+      const path = await pickTarget({
+        defaultPath: "antigravity-usage.csv",
+        filters: [{ name: "CSV", extensions: ["csv"] }],
+      });
+      if (!path) return;
+      const heads = ["date", "account", "model", "tokensInput", "tokensCached", "tokensOutput", "costUsd"] as const;
+      const lines = days.map(({ day, account, model, sum }) => {
+        const date = new Date(day);
+        const two = (n: number) => String(n).padStart(2, "0");
+        return [
+          `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`,
+          accounts.find((a) => a.id === account)?.name ?? "",
+          model,
+          sum.input,
+          sum.cached,
+          sum.output,
+          // Always with a point, whatever the language.
+          cost(model, sum)?.toFixed(6) ?? "",
+        ];
+      });
+      const table = [heads.map((key) => t(key)), ...lines];
+      await backend.saveTable(path, table.map((line) => `${line.map(field).join(",")}\r\n`).join(""));
+      notify({ text: t("exported") });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  };
+
   const shown = pointed === null ? null : bars[pointed];
 
   return (
@@ -122,6 +182,12 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
                 <dd title={exact.format(total[key])}>{short.format(total[key])}</dd>
               </div>
             ))}
+            {costs.some((value) => value !== null) && (
+              <div>
+                <dt>{t("cost")}</dt>
+                <dd>{money(price)}</dd>
+              </div>
+            )}
           </dl>
 
           <h3>{t(monthly ? "perMonth" : "perDay")}</h3>
@@ -209,10 +275,12 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
                 {kinds.map(([label, key]) => (
                   <th key={key}>{t(label)}</th>
                 ))}
+                <th>{t("cost")}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ account: id, model, sum }) => {
+              {rows.map(({ account: id, model, sum }, i) => {
+                const value = costs[i];
                 const account = accounts.find((a) => a.id === id);
                 return (
                   <tr key={`${id} ${model}`}>
@@ -226,6 +294,7 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
                         {short.format(sum[key])}
                       </td>
                     ))}
+                    <td>{value === null ? "–" : money(value)}</td>
                   </tr>
                 );
               })}
@@ -233,7 +302,16 @@ export function UsageDialog({ accounts, onClose }: { accounts: Account[]; onClos
           </table>
         </div>
       )}
-      <small>{t("usageHint")}</small>
+      <small>
+        {t("usageHint")} {t("costHint")} {costs.includes(null) && t("costPart")}
+      </small>
+      {used && all(total) > 0 && (
+        <footer>
+          <button className="button" onClick={exportTable}>
+            {t("exportCsv")}
+          </button>
+        </footer>
+      )}
     </Dialog>
   );
 }
