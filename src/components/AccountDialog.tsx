@@ -11,10 +11,13 @@ const COLORS = ["color0", "color1", "color2", "color3", "color4", "color5"] as c
 
 export function AccountDialog({
   account,
+  others,
   onClose,
   onSignIn,
 }: {
   account: Account;
+  /** Accounts whose options can be taken over. */
+  others: Account[];
   onClose: () => void;
   onSignIn: () => void;
 }) {
@@ -38,6 +41,7 @@ export function AccountDialog({
   });
   const change = (next: Partial<AccountEdit>) => setEdit((edit) => ({ ...edit, ...next }));
   const [removing, setRemoving] = useState(false);
+  const [source, setSource] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -136,6 +140,41 @@ export function AccountDialog({
             onChange={(event) => change({ note: event.target.value })}
           />
         </label>
+        {others.length > 0 && (
+          <label className="row">
+            <div>
+              {t("copyFrom")}
+              <small className="wrap">{t("copyFromHint")}</small>
+            </div>
+            <select
+              value={source}
+              onChange={(event) => {
+                setSource(event.target.value);
+                const other = others.find((a) => a.id === event.target.value);
+                if (!other) return;
+                // The Git identity stays: it says who this account is.
+                change({
+                  shareDevConfig: other.shareDevConfig,
+                  shareSsh: other.shareSsh,
+                  shareSkills: other.shareSkills,
+                  sharePlugins: other.sharePlugins,
+                  sharedMcp: other.sharedMcp.filter((name) =>
+                    servers.some((server) => server.name === name && !server.taken),
+                  ),
+                });
+              }}
+            >
+              <option value="" disabled>
+                {t("copyFromChoose")}
+              </option>
+              {others.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Check
           label={t("shareDev")}
           hint={t("shareDevHint")}

@@ -662,6 +662,7 @@ export function App() {
       {editing && (
         <AccountDialog
           account={editing}
+          others={accounts.filter((a) => a.id !== editing.id)}
           onClose={close}
           onSignIn={() => setOpen({ kind: "signIn", account: editing })}
         />
