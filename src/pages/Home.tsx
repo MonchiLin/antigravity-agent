@@ -11,6 +11,8 @@ import { usePrivate } from "../privacy";
 import { left, needsUser, percent } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
+import { waiting } from "../tasks";
+import { Doing, ShowTask } from "./Tasks";
 
 const RECENT = 5;
 /** The days next to today's numbers. */
@@ -18,7 +20,7 @@ const DAYS = 14;
 /** More than this would push the rest of the page out of sight. */
 const FIRST = 4;
 
-type Item = { id: string; color?: number; title: string; text: string; action: ReactNode };
+type Item = { id: string; color?: number; title: string; text: ReactNode; action: ReactNode };
 
 /** Everything the user should do something about, the most urgent first. */
 function useTodo(): Item[] {
@@ -27,6 +29,23 @@ function useTodo(): Item[] {
   const notify = useContext(Notify);
   const { accounts, state, now, ready, run, go, signIn } = useShell();
   const active = accounts.filter((a) => !a.paused);
+
+  const asks = waiting(state.tasks).map((task): Item => {
+    const account = accounts.find((a) => a.id === task.accountId);
+    return {
+      id: `asks ${task.id}`,
+      color: account?.color,
+      title: shown(task.title) || t("untitled"),
+      text: (
+        <>
+          {t("talkWaiting")}
+          {task.doing && " · "}
+          <Doing task={task} />
+        </>
+      ),
+      action: <ShowTask task={task} />,
+    };
+  });
 
   const broken = active.filter(needsUser).map((account): Item => {
     const signedOut = account.problem?.code === "signed_out";
@@ -136,7 +155,7 @@ function useTodo(): Item[] {
       ),
     }),
   );
-  return [...broken, ...wrong, ...moves, ...ending, ...gone];
+  return [...asks, ...broken, ...wrong, ...moves, ...ending, ...gone];
 }
 
 export function Home({ steps }: { steps: Step[] | null }) {

@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::hub::AppAccount;
 use crate::model::{now, AgyInfo, Data, Model, Problem, Recovery, Result, Snapshot};
 use crate::signin::Session;
+use crate::tasks::Task;
 use crate::{accounts, agy, desktop, launch, switch, tray};
 
 /// Marks a home created for a sign-in that has not finished yet.
@@ -50,6 +51,8 @@ pub struct Store {
     pub unexplained: Mutex<Option<Problem>>,
     /// The colour of the dot on the tray icon, and the text for the pointer.
     pub tray_mark: Mutex<Option<(Option<[u8; 3]>, String)>>,
+    /// What agy works on, and what has ended lately.
+    pub tasks: Mutex<Vec<Task>>,
     /// What the tray menu shows now.
     pub tray_menu: Mutex<Vec<tray::Entry>>,
     /// Set when the saved data was damaged, until the user has seen it.
@@ -64,6 +67,7 @@ impl Store {
             root,
             real_home,
             data: Mutex::new(data),
+            tasks: Mutex::default(),
             agy: Mutex::default(),
             installing: AtomicBool::default(),
             detecting: AtomicBool::default(),
@@ -214,10 +218,12 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         .is_some_and(|agy| agy::has_browser(&agy.version));
     let missing = store.missing.lock().unwrap().iter().cloned().collect();
     let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
+    let tasks = store.tasks.lock().unwrap().clone();
     let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
         .map(|path| path.to_string_lossy().into_owned());
     Snapshot {
         unexplained,
+        tasks,
         missing,
         has_browser,
         expected,

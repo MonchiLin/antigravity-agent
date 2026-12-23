@@ -6,6 +6,7 @@ import {
   Folder,
   FolderPlus,
   LayoutDashboard,
+  ListChecks,
   LogIn,
   type LucideIcon,
   MessageSquareText,
@@ -268,7 +269,7 @@ function useCommands(): Command[] {
         })),
     ];
 
-    const page = (key: Key, icon: LucideIcon, name: "home" | "accounts" | "projects" | "talks" | "usage" | "settings"): Command => ({
+    const page = (key: Key, icon: LucideIcon, name: "home" | "tasks" | "accounts" | "projects" | "talks" | "usage" | "settings"): Command => ({
       id: `page ${name}`,
       group: "goTo",
       icon,
@@ -279,6 +280,7 @@ function useCommands(): Command[] {
     });
     const places: Command[] = [
       page("home", LayoutDashboard, "home"),
+      page("tasks", ListChecks, "tasks"),
       page("accounts", Users, "accounts"),
       page("projects", Folder, "projects"),
       page("conversations", MessageSquareText, "talks"),

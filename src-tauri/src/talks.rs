@@ -1,10 +1,10 @@
 //! The conversations of all accounts, in the terminal and in the desktop app, and what
 //! is in one of them. Only reads, and nothing leaves this computer.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
@@ -15,6 +15,8 @@ use crate::tasks::{last_step, open, WAITING};
 
 /// Longer messages are cut. Nobody reads more than that in a list.
 const LONGEST: usize = 20_000;
+/// How agy calls a conversation it is at work in.
+pub const RUNNING: &str = "CASCADE_RUN_STATUS_RUNNING";
 /// Files agy writes for itself, not for the user.
 const OWN: &str = "/.gemini/";
 
@@ -69,12 +71,17 @@ pub struct Talk {
 
 /// All conversations, the latest first. One that was copied to another account is
 /// only listed where it went on.
-pub fn list(accounts: &[(String, PathBuf)]) -> Vec<Talk> {
+///
+/// `apps` are the accounts whose desktop app is open.
+pub fn list(accounts: &[(String, PathBuf)], apps: &HashSet<String>) -> Vec<Talk> {
     let mut latest: HashMap<String, Talk> = HashMap::new();
     for (account, home) in accounts {
         for place in Place::ALL {
             // Without a list there are no conversations yet.
-            for talk in one(account, home, place).unwrap_or_default() {
+            for mut talk in one(account, home, place).unwrap_or_default() {
+                if place == Place::App && !apps.contains(account) {
+                    talk.state = State::Idle;
+                }
                 match latest.get(&talk.id) {
                     Some(old) if old.changed >= talk.changed => {}
                     _ => {
@@ -119,7 +126,7 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
             if !file.is_file() {
                 return None;
             }
-            let state = if status != "CASCADE_RUN_STATUS_RUNNING" {
+            let state = if status != RUNNING || (place == Place::Terminal && !is_open(&data, &id)) {
                 State::Idle
             } else if last_step(&data, &id) == Some(WAITING) {
                 State::Waiting
@@ -138,6 +145,26 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
             })
         })
         .collect())
+}
+
+/// Whether agy has a conversation of the terminal open. One that was ended while it
+/// worked stays "running" in the list for good.
+pub fn is_open(data: &Path, id: &str) -> bool {
+    File::open(data.join(format!("presence/{id}.lock"))).is_ok_and(|file| is_locked(&file))
+}
+
+/// The file stays behind, but nobody can read it while agy has it locked.
+#[cfg(windows)]
+fn is_locked(mut file: &File) -> bool {
+    file.read(&mut [0]).is_err()
+}
+
+/// Only used while agy should be at work, so agy never finds the lock taken.
+#[cfg(unix)]
+fn is_locked(file: &File) -> bool {
+    use std::os::fd::AsRawFd;
+    // SAFETY: the file is open. Closing it gives the lock back.
+    unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_SH | libc::LOCK_NB) != 0 }
 }
 
 /// From the notes agy keeps about its last answer.
@@ -235,7 +262,7 @@ pub enum Block {
     },
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Tool {
     pub name: String,
     /// The file, the command or the search it was used with.
@@ -334,6 +361,38 @@ fn cut(text: &str, most: usize) -> String {
     }
 }
 
+impl From<&Call> for Tool {
+    fn from(call: &Call) -> Self {
+        Self {
+            name: call.name.clone(),
+            about: call.about(),
+        }
+    }
+}
+
+/// The tool agy used last in a conversation, or asks about. Only looks at the end of
+/// the transcript, which can be long.
+pub fn doing(data: &Path, id: &str) -> Option<Tool> {
+    const END: u64 = 256 * 1024;
+    let logs = data.join(format!("brain/{id}/.system_generated/logs"));
+    let mut file = File::open(logs.join("transcript_full.jsonl"))
+        .or_else(|_| File::open(logs.join("transcript.jsonl")))
+        .ok()?;
+    let length = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(length.saturating_sub(END)))
+        .ok()?;
+    let mut end = Vec::new();
+    file.read_to_end(&mut end).ok()?;
+    end.rsplit(|b| *b == b'\n')
+        .filter_map(|line| serde_json::from_slice::<Step>(line).ok())
+        // What came before the user's last message is over.
+        .take_while(|step| step.kind != "USER_INPUT")
+        .find(|step| step.kind == "PLANNER_RESPONSE")?
+        .tool_calls
+        .last()
+        .map(Tool::from)
+}
+
 /// Reads a conversation from its transcript. None when there is none.
 pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
     uuid::Uuid::parse_str(id).ok()?;
@@ -383,10 +442,7 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
                             None => files.push((path.to_owned(), 1)),
                         }
                     }
-                    let tool = Tool {
-                        name: call.name.clone(),
-                        about: call.about(),
-                    };
+                    let tool = Tool::from(call);
                     match blocks.last_mut() {
                         Some(Block::Tools { tools, .. }) => tools.push(tool),
                         _ => blocks.push(Block::Tools {

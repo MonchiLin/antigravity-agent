@@ -15,7 +15,7 @@ export const SECTIONS = [
 export type Section = (typeof SECTIONS)[number];
 
 export type Page =
-  | { name: "home" | "usage" }
+  | { name: "home" | "tasks" | "usage" }
   /** `from` is the account whose page was just left. */
   | { name: "accounts"; from?: string }
   | { name: "account"; id: string; tab?: AccountTab }
