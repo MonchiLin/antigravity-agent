@@ -3,10 +3,13 @@ import { createRoot } from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { App } from "./App";
 import { Mini } from "./Mini";
+import { Panel } from "./Panel";
 import "./styles.css";
+
+const { label } = getCurrentWebviewWindow();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {getCurrentWebviewWindow().label === "mini" ? <Mini /> : <App />}
+    {label === "mini" ? <Mini /> : label === "panel" ? <Panel /> : <App />}
   </StrictMode>,
 );

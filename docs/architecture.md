@@ -90,7 +90,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `usage.rs` | 按账号和模型统计对话记录里的 token；换账号时复制的对话只算一次。折算费用的单价在 `src/prices.ts` |
 | `git.rs` | 账号自己的 Git 身份和 SSH 密钥 |
 | `signin.rs`、`local.rs` | 两种登录方式 |
-| `window.rs` | 主窗口和置顶小窗（`Mini.tsx`）。主窗口收到托盘 60 秒后释放，再次打开时重建；正在登录或有弹出窗口时不释放 |
+| `window.rs` | 主窗口、置顶小窗（`Mini.tsx`）和托盘面板（`Panel.tsx`）。Linux 的托盘图标不报告点击，所以只有菜单。主窗口收到托盘 60 秒后释放，再次打开时重建；正在登录或有弹出窗口时不释放 |
 | `src/App.tsx`、`src/shell.ts` | 主窗口的外框：侧边栏、当前页面、消息和快捷键。状态来自后端的 `state` 事件，各页面用 `useShell` 读取 |
 | `src/pages/` | 每个页面一个文件，`Page` 类型列出所有页面 |
 | `src/quota.ts`、`src/format.ts` | 额度高低的判断，以及 token 和费用的合计与显示，所有页面共用 |

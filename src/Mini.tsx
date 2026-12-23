@@ -4,7 +4,7 @@ import { AppWindow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type State } from "./backend";
 import { resolveLanguage, translator } from "./i18n";
-import { level, needsUser, percent as whole, tightest } from "./quota";
+import { level, needsUser, percent as whole, tightest, visibleQuota } from "./quota";
 
 /** The small window that stays in front of the others. */
 export function Mini() {
@@ -83,8 +83,7 @@ export function Mini() {
       {accounts.length === 0 && <p className="muted">{t("noAccounts")}</p>}
       <ul>
         {accounts.map((account) => {
-          const shown = account.quota?.groups.filter(({ name }) => !hiddenModels.includes(name));
-          const quota = account.quota && shown?.length ? { ...account.quota, groups: shown } : account.quota;
+          const quota = visibleQuota(account, hiddenModels);
           const low = tightest(quota);
           const percent = low && whole(low.bucket.remaining);
           const problem = needsUser(account);
