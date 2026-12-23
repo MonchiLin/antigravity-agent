@@ -28,7 +28,8 @@
 .ui-frame [data-scroll],
 .ui-sidebar-group > div {
   min-height: 0;
-  overflow-y: auto;
+  /* Never sideways: WebKit rounds a zoomed width and would allow a pixel. */
+  overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ui-ink) 22%, transparent) transparent;
 }
