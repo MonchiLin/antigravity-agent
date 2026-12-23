@@ -186,6 +186,7 @@ export const backend = {
   copyText: (text: string) => invoke<void>("copy_text", { text }),
   /** Takes the ID of a project or an account. */
   openFolder: (id: string) => invoke<void>("open_folder", { id }),
+  createShortcut: (accountId: string) => invoke<void>("create_shortcut", { accountId }),
   openAppLogs: (accountId: string) => invoke<void>("open_app_logs", { accountId }),
   closeApp: (accountId: string) => invoke<void>("close_app", { accountId }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),

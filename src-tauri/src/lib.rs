@@ -11,6 +11,7 @@ mod local;
 mod model;
 mod report;
 mod share;
+mod shortcut;
 mod signin;
 mod store;
 mod switch;
@@ -392,6 +393,11 @@ async fn open_in_editor(app: AppHandle, id: String, editor: String) -> Result<()
 }
 
 #[tauri::command]
+async fn create_shortcut(app: AppHandle, account_id: String) -> Result<()> {
+    shortcut::create(&app, &account_id)
+}
+
+#[tauri::command]
 async fn open_app_logs(app: AppHandle, account_id: String) -> Result<()> {
     accounts::find(&app, &account_id)?;
     let logs = desktop::logs(&store(&app).account_home(&account_id))
@@ -538,8 +544,10 @@ fn open_download_page(app: AppHandle) -> Result<()> {
 pub fn run() {
     tauri::Builder::default()
         // Must stay first so a second start only brings up the open window.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            window::show(app)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if !shortcut::follow(app, &args) {
+                window::show(app);
+            }
         }))
         .plugin(tauri_plugin_autostart::Builder::new().arg(IN_TRAY).build())
         .plugin(tauri_plugin_dialog::init())
@@ -569,7 +577,9 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(3));
             });
             tray::create(&handle)?;
-            if !std::env::args().any(|arg| arg == IN_TRAY) {
+            let args: Vec<String> = std::env::args().collect();
+            let quiet = shortcut::follow(&handle, &args);
+            if !quiet && !args.iter().any(|arg| arg == IN_TRAY) {
                 window::show(&handle);
             }
             tauri::async_runtime::spawn(async move {
@@ -622,6 +632,7 @@ pub fn run() {
             close_app,
             open_app_logs,
             open_folder,
+            create_shortcut,
             list_editors,
             open_in_editor,
             copy_text,
