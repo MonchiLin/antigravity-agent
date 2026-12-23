@@ -9,6 +9,7 @@ import { AccountDialog } from "./components/AccountDialog";
 import { ConversationsDialog } from "./components/ConversationsDialog";
 import { ExtrasDialog } from "./components/ExtrasDialog";
 import { Guide, type Step } from "./components/Guide";
+import { HistoryDialog } from "./components/HistoryDialog";
 import { ProjectRow } from "./components/ProjectRow";
 import { SearchDialog } from "./components/SearchDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -23,7 +24,7 @@ import { useUpdates } from "./updates";
 type Open =
   | { kind: "signIn"; account: Account | null }
   | { kind: "account"; id: string }
-  | { kind: "conversations" | "extras"; id: string }
+  | { kind: "conversations" | "extras" | "history"; id: string }
   | { kind: "settings" | "search" | "usage" }
   | null;
 
@@ -224,6 +225,7 @@ export function App() {
     });
 
   const equipped = open?.kind === "extras" && accounts.find((a) => a.id === open.id);
+  const measured = open?.kind === "history" && accounts.find((a) => a.id === open.id);
   const talking = open?.kind === "conversations" && accounts.find((a) => a.id === open.id);
 
   const addProject = () =>
@@ -538,6 +540,7 @@ export function App() {
                   }
                   onEdit={() => setOpen({ kind: "account", id: account.id })}
                   onExtras={() => setOpen({ kind: "extras", id: account.id })}
+                  onHistory={() => setOpen({ kind: "history", id: account.id })}
                   onConversations={() => setOpen({ kind: "conversations", id: account.id })}
                   onSignIn={() => setOpen({ kind: "signIn", account })}
                   onCopy={copy}
@@ -695,6 +698,7 @@ export function App() {
         />
       )}
       {equipped && <ExtrasDialog account={equipped} onClose={close} />}
+      {measured && <HistoryDialog account={measured} onClose={close} />}
       {talking && <ConversationsDialog account={talking} onClose={close} />}
       {open?.kind === "usage" && <UsageDialog accounts={accounts} onClose={close} />}
       {open?.kind === "search" && <SearchDialog accounts={accounts} onClose={close} />}

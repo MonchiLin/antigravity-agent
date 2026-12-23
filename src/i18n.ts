@@ -136,6 +136,11 @@ const en = {
   makeShortcut: "Add desktop shortcut",
   shortcutMade: "Shortcut for {name} added to the desktop",
   conversations: "Conversations",
+  history: "Quota history",
+  historyOf: "Quota history of {name}",
+  historyHint: "Recorded at each quota check while this app is running, and kept for 30 days on this computer.",
+  historyNone: "Nothing recorded in this period yet",
+  lastDay: "Last 24 hours",
   conversationsOf: "Conversations of {name}",
   extras: "Skills, plugins and MCP",
   extrasOf: "What {name} can use",
@@ -195,6 +200,7 @@ const en = {
   weekly: "Weekly",
   left: "{percent}% left",
   resetsIn: "resets in {time} ({at})",
+  runsOut: "At this pace used up in {time} ({at})",
   wasReset: "Reset since the last check",
   freePlan: "Free",
   credits: "AI credits",
@@ -544,6 +550,11 @@ const zhCN: Record<Key, string> = {
   makeShortcut: "添加桌面快捷方式",
   shortcutMade: "已在桌面添加 {name} 的快捷方式",
   conversations: "对话",
+  history: "额度历史",
+  historyOf: "{name} 的额度历史",
+  historyHint: "本软件运行时，每次查询额度都会记录，在本机保留 30 天。",
+  historyNone: "这段时间还没有记录",
+  lastDay: "最近 24 小时",
   conversationsOf: "{name} 的对话",
   extras: "Skills、插件和 MCP",
   extrasOf: "{name} 可以使用的内容",
@@ -603,6 +614,7 @@ const zhCN: Record<Key, string> = {
   weekly: "每周",
   left: "剩余 {percent}%",
   resetsIn: "{time}后重置（{at}）",
+  runsOut: "按最近的速度，约{time}后用完（{at}）",
   wasReset: "上次查询后已重置",
   freePlan: "免费版",
   credits: "AI 点数",
@@ -950,6 +962,11 @@ const zhTW: Record<Key, string> = {
   makeShortcut: "新增桌面捷徑",
   shortcutMade: "已在桌面新增 {name} 的捷徑",
   conversations: "對話",
+  history: "額度歷史",
+  historyOf: "{name} 的額度歷史",
+  historyHint: "本軟體執行時，每次查詢額度都會記錄，在本機保留 30 天。",
+  historyNone: "這段時間還沒有記錄",
+  lastDay: "最近 24 小時",
   conversationsOf: "{name} 的對話",
   extras: "Skills、外掛和 MCP",
   extrasOf: "{name} 可以使用的內容",
@@ -1009,6 +1026,7 @@ const zhTW: Record<Key, string> = {
   weekly: "每週",
   left: "剩餘 {percent}%",
   resetsIn: "{time}後重設（{at}）",
+  runsOut: "按最近的速度，約{time}後用完（{at}）",
   wasReset: "上次查詢後已重設",
   freePlan: "免費版",
   credits: "AI 點數",
@@ -1274,7 +1292,8 @@ export function duration(language: Language, milliseconds: number): string {
     .join(" ");
 }
 
-/** A time soon to come, such as "tomorrow 09:30" or "Tue 09:30". */
+/** A time, such as "tomorrow 09:30", "Tue 09:30" or "Dec 3 09:30". A weekday is always
+ * one to come. */
 export function moment(language: Language, time: number, now: number): string {
   const day = (value: number) => new Date(value).setHours(0, 0, 0, 0);
   // Rounded, because days are an hour longer or shorter when the clocks change.
@@ -1286,7 +1305,7 @@ export function moment(language: Language, time: number, now: number): string {
       ? new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(1, "day")
       : new Intl.DateTimeFormat(
           language,
-          days < 7 ? { weekday: "short" } : { month: "short", day: "numeric" },
+          days > 0 && days < 7 ? { weekday: "short" } : { month: "short", day: "numeric" },
         ).format(time);
   return `${date} ${clock}`;
 }

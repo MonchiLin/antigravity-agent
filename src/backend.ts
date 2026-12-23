@@ -8,6 +8,8 @@ export type Bucket = {
   window: string;
   remaining: number;
   resetsAt: string | null;
+  /** When it is used up at the recent pace, if that is before the reset. In seconds. */
+  runsOut: number | null;
 };
 
 export type Quota = {
@@ -102,6 +104,13 @@ export type Settings = {
   /** What to do when a project's account is used up. */
   switchMode: "off" | "ask" | "auto";
   switchAccounts: string[];
+};
+
+/** What a quota check said about each limit. */
+export type QuotaPoint = {
+  /** In seconds since 1970. */
+  at: number;
+  limits: Record<string, { left: number; resets: number | null }>;
 };
 
 /** What one account used of one model in a quarter of an hour. */
@@ -220,6 +229,7 @@ export const backend = {
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
   /** Starts agy's web page for the project in a terminal, which shows its address. */
   openInBrowser: (id: string) => invoke<boolean>("open_in_browser", { id }),
+  quotaHistory: (accountId: string) => invoke<QuotaPoint[]>("quota_history", { accountId }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   resumeFound: (found: Found) =>

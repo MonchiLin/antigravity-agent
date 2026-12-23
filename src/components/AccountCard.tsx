@@ -1,6 +1,7 @@
 import {
   AppWindow,
   Blocks,
+  ChartLine,
   ChevronDown,
   Copy,
   FileText,
@@ -44,6 +45,7 @@ export function AccountCard({
   reorder,
   onEdit,
   onConversations,
+  onHistory,
   onExtras,
   onSignIn,
   onCopy,
@@ -64,6 +66,7 @@ export function AccountCard({
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
   onEdit: () => void;
   onConversations: () => void;
+  onHistory: () => void;
   onExtras: () => void;
   onSignIn: () => void;
   onCopy: (text: string, done: string) => void;
@@ -162,6 +165,7 @@ export function AccountCard({
               icon: <Copy />,
               onSelect: () => onCopy(account.email ?? "", t("emailCopied")),
             },
+            quota && { label: t("history"), icon: <ChartLine />, onSelect: onHistory },
             { label: t("extras"), icon: <Blocks />, onSelect: onExtras },
             { label: t("conversations"), icon: <MessagesSquare />, onSelect: onConversations },
             {
@@ -295,6 +299,7 @@ function Meter({ bucket, group, now }: { bucket: Bucket; group?: string; now: nu
   const label = group ?? window;
   const left = t("left", { percent });
   const until = bucket.resetsAt ? Date.parse(bucket.resetsAt) - now : Number.NaN;
+  const runsOut = bucket.runsOut ? bucket.runsOut * 1000 : 0;
   // After its reset the old number says nothing any more.
   if (until <= 0) {
     return (
@@ -319,6 +324,14 @@ function Meter({ bucket, group, now }: { bucket: Bucket; group?: string; now: nu
           {t("resetsIn", {
             time: duration(language, until),
             at: moment(language, now + until, now),
+          })}
+        </small>
+      )}
+      {runsOut > now && (
+        <small className="forecast">
+          {t("runsOut", {
+            time: duration(language, runsOut - now),
+            at: moment(language, runsOut, now),
           })}
         </small>
       )}
