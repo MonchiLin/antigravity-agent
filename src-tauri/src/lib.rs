@@ -354,8 +354,12 @@ async fn restore_project(app: AppHandle, removed: RemovedProject) -> Result<()> 
 }
 
 #[tauri::command]
-async fn open_project(app: AppHandle, id: String) -> Result<bool> {
-    switch::open_project(&app, &id).await
+async fn open_project(app: AppHandle, id: String, account_id: Option<String>) -> Result<bool> {
+    match account_id {
+        // Only this time: the project keeps its account.
+        Some(account) => launch::open_as(&app, &id, launch::Start::New, Some(&account)).await,
+        None => switch::open_project(&app, &id).await,
+    }
 }
 
 /// Opens the project at its last conversation.

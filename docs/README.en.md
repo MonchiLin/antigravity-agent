@@ -28,6 +28,10 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
 - **Conversations**: continue the last one, search those of all accounts, and delete old ones. You can be notified when a task ends or waits for your answer, off by default.
 
+**Quick actions**
+
+- **Command palette**: press Ctrl+K (⌘K on a Mac) and type a few letters to open a project, open it once with another account, change a setting or go on with a conversation.
+
 **Elsewhere**
 
 - **VS Code extension**: see the quota and change a folder's account in the editor. See its [description](../vscode/README.md).

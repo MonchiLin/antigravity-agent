@@ -20,7 +20,7 @@ const names: Record<Section, Key> = {
 };
 
 const KEYS = [
-  ["Mod+K", "searchTalks"],
+  ["Mod+K", "palette"],
   ["Mod+F", "findSomething"],
   ["Mod+O", "addProject"],
   ["Mod+N", "addAccount"],

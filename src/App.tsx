@@ -14,7 +14,7 @@ import {
   ZOOMS,
 } from "./backend";
 import type { Step } from "./components/Guide";
-import { SearchDialog } from "./components/SearchDialog";
+import { Palette } from "./components/Palette";
 import { Sidebar } from "./components/Sidebar";
 import { SignInDialog } from "./components/SignInDialog";
 import { SshDialog } from "./components/SshDialog";
@@ -377,7 +377,7 @@ export function App() {
                 }}
               />
             )}
-            {open?.kind === "search" && <SearchDialog accounts={accounts} onClose={close} />}
+            {open?.kind === "search" && <Palette onClose={close} />}
           </ShellContext>
         </Notify>
       </Privacy>
@@ -396,7 +396,7 @@ function Keys({ onSearch }: { onSearch: () => void }) {
   actions.current = {
     "Mod+F": () => document.getElementById("page-search")?.focus(),
     "Mod+O": addProject,
-    "Mod+K": accounts.length > 0 ? onSearch : undefined,
+    "Mod+K": onSearch,
     "Mod+N": ready ? () => signIn(null) : undefined,
     "Mod+R":
       ready && accounts.length > 0 && state.refreshing.length === 0
