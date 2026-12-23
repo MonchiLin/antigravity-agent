@@ -12,15 +12,18 @@ import {
 import { useI18n } from "../i18n";
 import { Privacy, usePrivate } from "../privacy";
 import { useShell } from "../shell";
+import { allTags, TagField } from "./Tags";
 import { Dialog, Notify, ProblemNote, SavedText, Setting, Toggle } from "./ui";
 
 /** In the order of the colours in styles.css. */
 const COLORS = ["color0", "color1", "color2", "color3", "color4", "color5"] as const;
 
-const editOf = (account: Account): AccountEdit => ({
+/** What `editAccount` takes, as it is now. */
+export const editOf = (account: Account): AccountEdit => ({
   name: account.name,
   color: account.color,
   note: account.note,
+  tags: account.tags,
   shareDevConfig: account.shareDevConfig,
   shareSsh: account.shareSsh,
   shareSkills: account.shareSkills,
@@ -116,6 +119,13 @@ export function AccountOptions({ account }: { account: Account }) {
             ))}
           </div>
         </div>
+        <Setting label={t("tags")} hint={t("tagsHint")}>
+          <TagField
+            value={account.tags}
+            known={allTags(accounts)}
+            onChange={(tags) => change({ tags })}
+          />
+        </Setting>
         <Setting label={t("note")} hint={t("notePlaceholder")}>
           <SavedText
             aria-label={t("note")}

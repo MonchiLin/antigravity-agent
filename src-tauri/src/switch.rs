@@ -16,7 +16,7 @@ use tauri::AppHandle;
 
 use crate::lang::pick;
 use crate::launch::Start;
-use crate::model::{now, Account, Data, Problem, Project, Quota, Result};
+use crate::model::{now, Account, Data, Problem, Project, Quota, Result, Switch};
 use crate::store::{store, update, Store};
 use crate::{accounts, agy, alerts, launch};
 
@@ -26,6 +26,8 @@ const EMPTY: f64 = 0.05;
 /// forth between two accounts that are both almost used up.
 const ENOUGH: f64 = 0.25;
 const DATA: &str = ".gemini/antigravity-cli";
+/// Switches that are remembered.
+const KEPT: usize = 100;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -114,7 +116,7 @@ fn left(quota: &Quota) -> impl Iterator<Item = (&str, f64)> {
 }
 
 /// Moves the project and its last conversation, then opens it.
-pub async fn switch(app: &AppHandle, project_id: &str) -> Result<Account> {
+pub async fn switch(app: &AppHandle, project_id: &str, auto: bool) -> Result<Account> {
     let (project, target) = {
         let store = store(app);
         let data = store.data();
@@ -160,6 +162,23 @@ pub async fn switch(app: &AppHandle, project_id: &str) -> Result<Account> {
         let _ = assign(app, project_id, &from);
         return Err(problem);
     }
+    let _ = update(app, |data| {
+        let old = data.accounts.iter().find(|a| a.id == from);
+        let entry = Switch {
+            at: now(),
+            project: project.name.clone(),
+            from: old.map_or_else(String::new, |a| a.name.clone()),
+            to: target.name.clone(),
+            left: old
+                .and_then(|a| a.quota.as_ref())
+                .and_then(|q| q.without(&data.settings.hidden_models).lowest()),
+            auto,
+            conversation: conversation.is_some(),
+        };
+        data.switches.insert(0, entry);
+        data.switches.truncate(KEPT);
+        Ok(())
+    });
     Ok(target)
 }
 
@@ -199,7 +218,7 @@ pub async fn run_due(app: &AppHandle) {
         if state(app, &home, &id).await != Ok(State::Waiting) {
             continue;
         }
-        if let Ok(target) = switch(app, &project.id).await {
+        if let Ok(target) = switch(app, &project.id, true).await {
             tell(app, &project, &target);
         }
     }
@@ -365,7 +384,7 @@ pub fn forget(data: &mut Data, id: &str) {
 /// Opens a project, on another account first when that is wanted.
 pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<bool> {
     if moves_on_open(app, project_id) {
-        match switch(app, project_id).await {
+        match switch(app, project_id, true).await {
             Ok(_) => return Ok(true),
             // Still working or open elsewhere: open it as it is.
             Err(p)

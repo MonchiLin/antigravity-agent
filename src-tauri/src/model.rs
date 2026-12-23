@@ -55,6 +55,9 @@ pub struct Account {
     pub email: Option<String>,
     #[serde(default)]
     pub note: String,
+    /// To find several accounts at once.
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub color: u8,
     /// Point git, cargo, npm and similar tools at the user's real configuration.
     pub share_dev_config: bool,
@@ -119,6 +122,7 @@ pub struct AccountEdit {
     pub name: String,
     pub color: u8,
     pub note: String,
+    pub tags: Vec<String>,
     pub share_dev_config: bool,
     pub share_ssh: bool,
     pub share_skills: bool,
@@ -345,6 +349,25 @@ pub struct Data {
     pub accounts: Vec<Account>,
     pub projects: Vec<Project>,
     pub settings: Settings,
+    /// The latest first.
+    pub switches: Vec<Switch>,
+}
+
+/// A project that went on with another account.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Switch {
+    pub at: u64,
+    pub project: String,
+    /// The names, because the accounts can be renamed or removed.
+    pub from: String,
+    pub to: String,
+    /// What the old account had left, from 0 to 1.
+    pub left: Option<f64>,
+    /// Without asking the user.
+    pub auto: bool,
+    /// The conversation went along.
+    pub conversation: bool,
 }
 
 /// What happened to damaged data.
@@ -382,6 +405,7 @@ pub struct Snapshot {
     pub accounts: Vec<Account>,
     pub projects: Vec<Project>,
     pub settings: Settings,
+    pub switches: Vec<Switch>,
     pub agy: Option<AgyInfo>,
     /// Where the Antigravity desktop app is installed.
     pub app: Option<String>,

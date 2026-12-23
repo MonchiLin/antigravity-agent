@@ -38,6 +38,7 @@ struct AccountCopy {
     id: String,
     name: String,
     note: String,
+    tags: Vec<String>,
     color: u8,
     share_dev_config: bool,
     folders: Vec<String>,
@@ -50,6 +51,7 @@ impl Default for AccountCopy {
             id: String::new(),
             name: String::new(),
             note: String::new(),
+            tags: Vec::new(),
             color: 0,
             share_dev_config: true,
             folders: Vec::new(),
@@ -108,6 +110,7 @@ pub fn save(app: &AppHandle, path: &Path) -> Result<()> {
                 id: a.id,
                 name: a.name,
                 note: a.note,
+                tags: a.tags,
                 color: a.color,
                 share_dev_config: a.share_dev_config,
                 folders: a.folders,
@@ -202,6 +205,7 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
             let folders = copy.folders.iter().filter(|f| !taken(f)).cloned().collect();
             let mut account = accounts::blank(id, name);
             account.note = copy.note.chars().take(200).collect();
+            account.tags = accounts::valid_tags(copy.tags.clone());
             account.color = copy.color.min(accounts::COLORS - 1);
             account.share_dev_config = copy.share_dev_config;
             account.folders = folders;

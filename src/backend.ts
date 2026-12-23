@@ -22,6 +22,8 @@ export type Account = {
   name: string;
   email: string | null;
   note: string;
+  /** To find several accounts at once. */
+  tags: string[];
   color: number;
   shareDevConfig: boolean;
   shareSsh: boolean;
@@ -48,8 +50,25 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "color" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "proxy" | "folders"
+  "name" | "color" | "note" | "tags" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "proxy" | "folders"
 >;
+
+/** One thing the health check looked at. */
+export type Finding = { id: string; state: "good" | "notice" | "bad"; detail: string | null };
+
+/** A project that went on with another account. */
+export type Switch = {
+  at: number;
+  project: string;
+  from: string;
+  to: string;
+  /** What the old account had left, from 0 to 1. */
+  left: number | null;
+  /** Without asking. */
+  auto: boolean;
+  /** The conversation went along. */
+  conversation: boolean;
+};
 
 /** One of the user's own MCP servers. Its values never reach the interface. */
 export type McpServer = {
@@ -261,6 +280,8 @@ export type State = {
   running: string[];
   /** Those that wait for the user first, and those that ended last. */
   tasks: Task[];
+  /** The latest first. */
+  switches: Switch[];
 };
 
 export const ZOOMS = [75, 90, 100, 110, 125, 150];
@@ -316,6 +337,7 @@ export const backend = {
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   showTerminal: (accountId: string, id: string) =>
     invoke<void>("show_terminal", { accountId, id }),
+  checkAccount: (id: string) => invoke<Finding[]>("check_account", { id }),
   listTalks: () => invoke<Talk[]>("list_talks"),
   readTalk: ({ accountId, place, id }: Talk) =>
     invoke<TalkContent>("read_talk", { accountId, place, id }),
