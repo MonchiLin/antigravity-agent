@@ -9,6 +9,7 @@ license = "MIT"
 edition = "2021"
 
 [workspace.dependencies]
+antigravity-agent-cli = { path = "crates/cli" }
 antigravity-agent-core = { path = "crates/core" }
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }

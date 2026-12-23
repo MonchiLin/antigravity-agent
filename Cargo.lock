@@ -45,9 +45,9 @@ dependencies = [
 name = "antigravity-agent"
 version = "2.0.0-beta.1"
 dependencies = [
+ "antigravity-agent-cli",
  "antigravity-agent-core",
  "arboard",
- "libc",
  "notify-rust",
  "serde",
  "serde_json",
@@ -66,6 +66,17 @@ dependencies = [
  "tokio",
  "uuid",
  "windows",
+]
+
+[[package]]
+name = "antigravity-agent-cli"
+version = "2.0.0-beta.1"
+dependencies = [
+ "antigravity-agent-core",
+ "libc",
+ "serde",
+ "serde_json",
+ "time",
 ]
 
 [[package]]

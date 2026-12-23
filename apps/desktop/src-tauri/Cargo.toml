@@ -17,6 +17,7 @@ serde_json = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+antigravity-agent-cli.workspace = true
 antigravity-agent-core.workspace = true
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 serde.workspace = true
@@ -39,5 +40,4 @@ tauri-winrt-notification = "0.8"
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(unix)'.dependencies]
-libc.workspace = true
 notify-rust = "4"

@@ -5,6 +5,7 @@
 pub mod accounts;
 pub mod agy;
 pub mod alerts;
+pub mod arguments;
 pub mod backup;
 pub mod commits;
 pub mod core;

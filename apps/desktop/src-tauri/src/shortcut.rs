@@ -8,18 +8,12 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager};
 
+use antigravity_agent_core::arguments::{ACCOUNT, FOLDER, PROJECT, USE};
+
 use crate::store::core;
 use crate::window;
 use antigravity_agent_core::model::{Problem, Result};
 use antigravity_agent_core::{accounts, desktop, switch};
-
-/// Followed by the account's ID.
-const OPEN: &str = "--open-account=";
-/// Followed by the project's ID. Used by the command line.
-pub const PROJECT: &str = "--open-project=";
-/// Followed by an account's ID, together with the folder that should use it.
-pub const USE: &str = "--use-account=";
-pub const FOLDER: &str = "--folder=";
 
 pub fn create(app: &AppHandle, id: &str) -> Result<()> {
     let account = accounts::find(core(app), id)?;
@@ -44,7 +38,7 @@ pub fn create(app: &AppHandle, id: &str) -> Result<()> {
         &desktop,
         name.trim_end_matches(['.', ' ']),
         &program,
-        &format!("{OPEN}{id}"),
+        &format!("{ACCOUNT}{id}"),
     )
     .map_err(|e| Problem::with("shortcut_failed", e))
 }
@@ -70,7 +64,7 @@ pub fn follow(app: &AppHandle, args: &[String]) -> bool {
         });
         return true;
     }
-    let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(OPEN)) else {
+    let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(ACCOUNT)) else {
         return false;
     };
     let (app, id) = (app.clone(), id.to_owned());
@@ -147,7 +141,7 @@ fn write(app: &AppHandle, desktop: &Path, name: &str, program: &Path, arg: &str)
             .replace('<', "&lt;")
             .replace('>', "&gt;")
     };
-    let id = arg.trim_start_matches(OPEN);
+    let id = arg.trim_start_matches(ACCOUNT);
     fs::write(
         inside.join("Info.plist"),
         format!(

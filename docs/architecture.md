@@ -73,13 +73,14 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 
 | 位置 | 内容 |
 |---|---|
-| `apps/desktop` | 桌面软件：`src` 是界面，`src-tauri` 是后端和命令行程序 |
+| `apps/desktop` | 桌面软件：`src` 是界面，`src-tauri` 是窗口、托盘、通知和给界面的命令 |
 | `crates/core` | 不需要窗口的后端代码：账号、额度、登录、打开项目和桌面 App、换账号、任务。发通知和打开网页通过 `core.rs` 里的 `Host` 交给桌面端。不依赖 Tauri，CI 会检查 |
+| `crates/cli` | 命令行程序的全部代码，只依赖 `crates/core`。`src-tauri/src/bin` 里只有一个入口，这样 Tauri 会把它和主程序一起放进安装包 |
 | `packages/ui` | 界面组件和颜色、字体等数值，规则见 [design.md](design.md)。不调用后端，也不知道账号、项目和额度。样式和变量的名称都以 `ui-` 开头 |
 | `apps/gallery` | 组件预览页，在浏览器里查看，不随软件发布 |
 | `apps/vscode` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 
-下面的路径从 `apps/desktop` 算起。没写目录的 `.rs` 文件大多在 `crates/core/src`；`cli.rs`、`hotkey.rs`、`lib.rs`、`notify.rs`、`shortcut.rs`、`tray.rs` 和 `window.rs` 在 `src-tauri/src`。`store.rs` 两边都有。
+下面的路径从 `apps/desktop` 算起。没写目录的 `.rs` 文件大多在 `crates/core/src`；`hotkey.rs`、`lib.rs`、`notify.rs`、`shortcut.rs`、`tray.rs` 和 `window.rs` 在 `src-tauri/src`。`store.rs` 两边都有。
 
 | 文件 | 职责 |
 |---|---|
@@ -97,7 +98,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `focus.rs` | 转到任务所在的终端。Windows 按标签页标题查找，macOS 按 agy 所在的 tty 查找，Linux 没有通用办法 |
 | `health.rs` | 检查账号需要的东西是否齐全：登录文件、文件夹、代理、密钥。只看本机，不联系 Google，也不读取登录内容 |
 | `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计最近的速度和会不会在重置前用完。界面上的预测曲线也用这个速度，见 `src/limits.ts` |
-| `cli.rs`、`bin/antigravity-agent-cli.rs` | 命令行程序：只读取保存的额度；打开项目时把编号交给主程序，由它检查和打开 |
+| `crates/cli` | 命令行程序：只读取保存的额度；打开项目时把编号交给主程序，由它检查和打开 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
 | `commits.rs` | 用用户自己的 git 读取项目最近的提交，只读，并关掉仓库配置里会启动其他程序的选项 |
 | `usage.rs` | 按账号、对话、文件夹和模型统计对话记录里的 token；换账号时复制的对话只算一次。折算费用的单价在 `src/prices.ts` |

@@ -8,9 +8,9 @@ use std::{env, fs};
 
 use serde::Serialize;
 
-use crate::shortcut::{FOLDER, PROJECT, USE};
 use antigravity_agent_core::agy;
 use antigravity_agent_core::alerts::is_past;
+use antigravity_agent_core::arguments::{FOLDER, PROJECT, USE};
 use antigravity_agent_core::model::{now, Account, Data, Project, Quota, QuotaBucket};
 use antigravity_agent_core::remote;
 use antigravity_agent_core::switch::plain;
@@ -79,19 +79,21 @@ struct LimitOutput {
     runs_out_at: Option<u64>,
 }
 
-pub fn run() -> i32 {
+/// Does what the arguments of this program ask for, and returns its exit code. The
+/// identifier names the folder of the app whose data is read.
+pub fn run(identifier: &str) -> i32 {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
         [] | ["help" | "--help" | "-h"] => Ok(HELP.to_owned()),
         ["--version" | "-V"] => Ok(format!("{}\n", env!("CARGO_PKG_VERSION"))),
-        ["quota", options @ ..] => quota(options),
-        ["project", folder] => project(folder, false),
-        ["project", folder, "--json"] => project(folder, true),
+        ["quota", options @ ..] => quota(identifier, options),
+        ["project", folder] => project(identifier, folder, false),
+        ["project", folder, "--json"] => project(identifier, folder, true),
         ["project", ..] => Err("Say which folder.".to_owned()),
-        ["use", account, folder] => use_account(account, folder),
+        ["use", account, folder] => use_account(identifier, account, folder),
         ["use", ..] => Err("Say which account to use, and for which folder.".to_owned()),
-        ["open", project] => open(project),
+        ["open", project] => open(identifier, project),
         ["open"] => Err("Say which project to open: a folder or a name.".to_owned()),
         [other, ..] => Err(format!("Unknown command: {other}\n\n{HELP}")),
     };
@@ -108,11 +110,11 @@ pub fn run() -> i32 {
     }
 }
 
-fn quota(options: &[&str]) -> Result<String, String> {
+fn quota(identifier: &str, options: &[&str]) -> Result<String, String> {
     if let Some(other) = options.iter().find(|o| !["--json", "--emails"].contains(o)) {
         return Err(format!("Unknown option: {other}"));
     }
-    let data = read()?;
+    let data = read(identifier)?;
     let emails = options.contains(&"--emails");
     let accounts: Vec<AccountOutput> = data
         .accounts
@@ -248,8 +250,8 @@ fn in_folder<'a>(data: &'a Data, folder: &str) -> Vec<&'a Project> {
         .collect()
 }
 
-fn project(folder: &str, json: bool) -> Result<String, String> {
-    let data = read()?;
+fn project(identifier: &str, folder: &str, json: bool) -> Result<String, String> {
+    let data = read(identifier)?;
     let project = in_folder(&data, folder).first().copied();
     let account = project
         .and_then(|p| p.account_id.as_ref())
@@ -280,9 +282,9 @@ fn refuse_inside_account() -> Result<(), String> {
     Err("This terminal belongs to one of your accounts. Run this in a terminal you opened yourself.".to_owned())
 }
 
-fn use_account(wanted: &str, folder: &str) -> Result<String, String> {
+fn use_account(identifier: &str, wanted: &str, folder: &str) -> Result<String, String> {
     refuse_inside_account()?;
-    let data = read()?;
+    let data = read(identifier)?;
     let mut found: Vec<_> = data.accounts.iter().filter(|a| a.id == wanted).collect();
     if found.is_empty() {
         found = data.accounts.iter().filter(|a| a.name == wanted).collect();
@@ -309,9 +311,9 @@ fn use_account(wanted: &str, folder: &str) -> Result<String, String> {
     Ok(String::new())
 }
 
-fn open(wanted: &str) -> Result<String, String> {
+fn open(identifier: &str, wanted: &str) -> Result<String, String> {
     refuse_inside_account()?;
-    let data = read()?;
+    let data = read(identifier)?;
     let mut found = in_folder(&data, wanted);
     if found.is_empty() {
         found = data.projects.iter().filter(|p| p.name == wanted).collect();
@@ -365,9 +367,9 @@ fn start(arguments: &[&str]) -> std::io::Result<()> {
 }
 
 /// The saved data as it is. Damaged data is left for the app to deal with.
-fn read() -> Result<Data, String> {
+fn read(identifier: &str) -> Result<Data, String> {
     let folder = data_folder().ok_or("Your user folder wasn't found.")?;
-    let file = folder.join(env!("APP_IDENTIFIER")).join("state.json");
+    let file = folder.join(identifier).join("state.json");
     match fs::read(&file) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| {
             "The saved list can't be read. Open Antigravity Agent to repair it.".into()

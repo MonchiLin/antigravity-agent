@@ -1,0 +1,16 @@
+[package]
+name = "antigravity-agent-cli"
+description = "The command line of Antigravity Agent"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+
+[dependencies]
+antigravity-agent-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
