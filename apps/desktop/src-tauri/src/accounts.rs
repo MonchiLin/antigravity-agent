@@ -3,9 +3,11 @@ use std::path::Path;
 
 use tauri::AppHandle;
 
+pub use antigravity_agent_core::accounts::for_folder;
+
 use crate::model::{now, Account, AccountEdit, Data, Problem, Quota, Result};
 use crate::share::{self, Shared};
-use crate::store::{publish, store, update};
+use crate::store::{publish, shell, store, update};
 use crate::{agy, alerts, desktop, git, history, proxy, switch};
 
 /// Matches the account colours in styles.css.
@@ -177,23 +179,6 @@ pub fn mark_used(data: &mut Data, id: &str) {
     if let Ok(account) = find_mut(data, id) {
         account.last_used_at = Some(now());
     }
-}
-
-/// The account whose folder the path is in. The innermost folder decides.
-pub fn for_folder<'a>(data: &'a Data, path: &str) -> Option<&'a Account> {
-    let path = switch::plain(Path::new(path));
-    data.accounts
-        .iter()
-        .flat_map(|account| account.folders.iter().map(move |folder| (account, folder)))
-        .filter_map(|(account, folder)| {
-            let folder = switch::plain(Path::new(folder));
-            let rest = path.strip_prefix(&folder)?;
-            // "work" must not match "workshop".
-            (rest.is_empty() || rest.starts_with('/') || folder.ends_with('/'))
-                .then_some((account, folder.len()))
-        })
-        .max_by_key(|(_, length)| *length)
-        .map(|(account, _)| account)
 }
 
 /// The account, if it may be opened.
@@ -402,7 +387,7 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
 /// belongs to the sign-in that just failed.
 pub async fn help_link(app: &AppHandle, id: Option<&str>) -> Result<Option<String>> {
     let Some(id) = id else {
-        return Ok(store(app).sign_in_link.lock().unwrap().clone());
+        return Ok(shell(app).sign_in_link.lock().unwrap().clone());
     };
     let known = |app: &AppHandle| Ok(find(app, id)?.problem.and_then(|p| p.link));
     if let Some(link) = known(app)? {
