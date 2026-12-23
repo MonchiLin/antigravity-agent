@@ -146,7 +146,7 @@ fn written(text: &str) -> &str {
 }
 
 /// The first folder of a list like `["file:///home/user-u7/work"]`.
-fn folder(list: &str) -> Option<String> {
+pub fn folder(list: &str) -> Option<String> {
     let first = serde_json::from_str::<Vec<String>>(list)
         .ok()?
         .into_iter()

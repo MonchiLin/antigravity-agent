@@ -84,6 +84,7 @@ struct SettingsCopy {
     hidden_models: Option<Vec<String>>,
     check_updates: Option<bool>,
     quota_alerts: Option<bool>,
+    task_alerts: Option<bool>,
     refresh_minutes: Option<u64>,
 }
 
@@ -136,6 +137,7 @@ pub fn save(app: &AppHandle, path: &Path) -> Result<()> {
             hidden_models: Some(settings.hidden_models),
             check_updates: Some(settings.check_updates),
             quota_alerts: Some(settings.quota_alerts),
+            task_alerts: Some(settings.task_alerts),
             refresh_minutes: Some(settings.refresh_minutes),
         },
     };
@@ -250,6 +252,7 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
             .unwrap_or(old.hidden_models.clone());
         old.check_updates = new.check_updates.unwrap_or(old.check_updates);
         old.quota_alerts = new.quota_alerts.unwrap_or(old.quota_alerts);
+        old.task_alerts = new.task_alerts.unwrap_or(old.task_alerts);
         old.refresh_minutes = new.refresh_minutes.unwrap_or(old.refresh_minutes);
         Ok(Restored {
             accounts: fresh.len(),

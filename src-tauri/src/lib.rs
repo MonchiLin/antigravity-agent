@@ -20,6 +20,7 @@ mod shortcut;
 mod signin;
 mod store;
 mod switch;
+mod tasks;
 mod tray;
 mod usage;
 mod window;
@@ -751,6 +752,8 @@ pub fn run() {
                 desktop::look_for_windows(&windows);
                 std::thread::sleep(Duration::from_secs(3));
             });
+            let watched = handle.clone();
+            std::thread::spawn(move || tasks::watch(&watched));
             hotkey::restore(&handle);
             window::follow_mini(&handle);
             tray::create(&handle)?;

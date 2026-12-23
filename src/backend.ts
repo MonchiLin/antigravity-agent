@@ -90,6 +90,8 @@ export type Settings = {
   miniWindow: boolean;
   refreshMinutes: number;
   quotaAlerts: boolean;
+  /** Notify when agy finishes a task or waits for an answer. */
+  taskAlerts: boolean;
   hidePrivate: boolean;
   guideDone: boolean;
   /** Shows or hides the window from anywhere, such as "Control+Alt+KeyG". */
