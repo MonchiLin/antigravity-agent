@@ -61,6 +61,8 @@ export type Project = {
   /** What agy starts with in this project, or null for its own default. */
   model: Model | null;
   mode: PermissionMode | null;
+  /** More arguments for agy, as typed. */
+  args: string;
 };
 
 export type Model = { id: string; name: string };
@@ -168,8 +170,8 @@ export const backend = {
   openProject: (id: string) => invoke<boolean>("open_project", { id }),
   /** Opens the project at its last conversation. False without the chosen model. */
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
-  setProjectStart: (id: string, model: Model | null, mode: PermissionMode | null) =>
-    invoke<void>("set_project_start", { id, model, mode }),
+  setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "args">) =>
+    invoke<void>("set_project_start", { id, ...start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),

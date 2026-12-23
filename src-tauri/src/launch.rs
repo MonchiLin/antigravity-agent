@@ -10,6 +10,64 @@ use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
 use crate::{accounts, agy, git, share};
 
+/// These are set elsewhere here, or would take agy away from the project.
+const MANAGED: &[&str] = &[
+    "model",
+    "mode",
+    "conversation",
+    "resume",
+    "continue",
+    "c",
+    "r",
+    "print",
+    "prompt",
+    "p",
+    "hub",
+    "server",
+];
+
+/// Splits what the user typed into arguments. Quotes keep words together. No shell
+/// is involved, so nothing in it is run or replaced.
+pub fn arguments(text: &str) -> Result<Vec<String>> {
+    let mut all = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quote = None;
+    for c in text.chars() {
+        match quote {
+            Some(open) if c == open => quote = None,
+            None if c == '"' || c == '\'' => {
+                quote = Some(c);
+                // An empty pair of quotes is an empty argument.
+                word.get_or_insert_default();
+            }
+            None if c.is_whitespace() => all.extend(word.take()),
+            _ => word.get_or_insert_default().push(c),
+        }
+    }
+    if quote.is_some() {
+        return Err(Problem::new("args_quote"));
+    }
+    all.extend(word);
+    if all.first().is_some_and(|first| !first.starts_with('-')) {
+        // Would be read as a command, such as "logout".
+        return Err(Problem::with("args_command", &all[0]));
+    }
+    for arg in all.iter().filter(|arg| arg.starts_with('-')) {
+        let name = arg
+            .trim_start_matches('-')
+            .split('=')
+            .next()
+            .unwrap_or_default();
+        if name.starts_with("dangerously") {
+            return Err(Problem::with("args_dangerous", arg));
+        }
+        if name.is_empty() || MANAGED.contains(&name) {
+            return Err(Problem::with("args_managed", arg));
+        }
+    }
+    Ok(all)
+}
+
 /// Opens the project, at one of its earlier conversations if given. Tells whether
 /// it got the model that was chosen for it.
 pub async fn open_project_at(
@@ -68,6 +126,8 @@ pub async fn open_project_at(
     if let Some(mode) = project.mode {
         args.extend(["--mode", mode.flag()]);
     }
+    let more = arguments(&project.args)?;
+    args.extend(more.iter().map(String::as_str));
     open(&terminal, &title, &binary, &args, &home, folder, &env)
         .map_err(|e| Problem::with("terminal_failed", e))?;
     update(app, |data| {
@@ -138,7 +198,7 @@ fn open(
     );
     script += &format!("& {}", powershell_quote(&binary.to_string_lossy()));
     for arg in args {
-        script += &format!(" {}", powershell_quote(arg));
+        script += &format!(" {}", powershell_quote(&native_argument(arg)));
     }
     script.push('\n');
     let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -164,6 +224,31 @@ fn open(
         }
     };
     command.args(shell).spawn().map(drop)
+}
+
+/// Windows PowerShell puts quotes around an argument with spaces but leaves quotes
+/// and backslashes inside it alone, so the program would split it differently.
+#[cfg(windows)]
+fn native_argument(text: &str) -> String {
+    if text.is_empty() {
+        // Would be dropped altogether.
+        return "\"\"".into();
+    }
+    let mut escaped = String::new();
+    let mut slashes = 0;
+    for c in text.chars() {
+        if c == '"' {
+            // Backslashes count as escapes only in front of a quote.
+            escaped.push_str(&"\\".repeat(slashes + 1));
+        }
+        slashes = if c == '\\' { slashes + 1 } else { 0 };
+        escaped.push(c);
+    }
+    if text.contains(char::is_whitespace) {
+        // The closing quote that PowerShell adds.
+        escaped.push_str(&"\\".repeat(slashes));
+    }
+    escaped
 }
 
 /// PowerShell also treats typographic quotes as string delimiters.
