@@ -69,7 +69,7 @@ fn mark(app: &AppHandle) {
     {
         let store = store(app);
         let data = store.data();
-        for account in &data.accounts {
+        for account in data.accounts.iter().filter(|a| !a.paused) {
             let left = account
                 .quota
                 .as_ref()
@@ -202,7 +202,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     );
 
     let mut entries = Vec::new();
-    for account in &data.accounts {
+    for account in data.accounts.iter().filter(|a| !a.paused) {
         let left = match (
             &account.problem,
             account
@@ -237,7 +237,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
         }
         entries.push(Entry::More(label, more));
     }
-    if !data.accounts.is_empty() {
+    if !entries.is_empty() {
         entries.push(Entry::Line);
     }
 

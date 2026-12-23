@@ -105,8 +105,9 @@ export function ProjectRow({
             </option>
           )}
           {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
+            // Stays listed for the project that uses it.
+            <option key={a.id} value={a.id} disabled={a.paused && a.id !== project.accountId}>
+              {a.paused ? `${a.name} (${t("paused")})` : a.name}
             </option>
           ))}
         </select>

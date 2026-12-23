@@ -80,6 +80,12 @@ async fn edit_account(app: AppHandle, id: String, edit: AccountEdit) -> Result<(
     accounts::edit(&app, &id, edit)
 }
 
+/// Sets the account aside, or takes it back into use.
+#[tauri::command]
+async fn pause_account(app: AppHandle, id: String, paused: bool) -> Result<()> {
+    accounts::pause(&app, &id, paused)
+}
+
 #[tauri::command]
 async fn move_account(app: AppHandle, id: String, to: usize) -> Result<()> {
     accounts::reorder(&app, &id, to)
@@ -510,6 +516,7 @@ pub fn run() {
             cancel_sign_in,
             edit_account,
             move_account,
+            pause_account,
             list_mcp_servers,
             remove_account,
             refresh_account,

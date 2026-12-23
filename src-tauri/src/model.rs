@@ -75,6 +75,10 @@ pub struct Account {
     /// The private key Git connects with. Only the path is kept.
     #[serde(default)]
     pub ssh_key: Option<String>,
+    /// Set aside by the user: keeps everything, but does nothing by itself and
+    /// can't be opened.
+    #[serde(default)]
+    pub paused: bool,
     pub created_at: u64,
     /// When its desktop app or one of its projects was last opened from here.
     #[serde(default)]

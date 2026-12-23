@@ -70,7 +70,7 @@ fn real_user_data(real_home: &Path) -> PathBuf {
 }
 
 pub fn open(app: &AppHandle, account_id: &str) -> Result<()> {
-    let account = accounts::find(app, account_id)?;
+    let account = accounts::usable(app, account_id)?;
     let (binary, home, env) = {
         let store = store(app);
         let custom = store.data().settings.app_path.clone();

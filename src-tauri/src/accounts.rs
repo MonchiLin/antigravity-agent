@@ -71,6 +71,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             quota: None,
             alerts: Vec::new(),
             last_used_at: None,
+            paused: false,
             git_name: String::new(),
             git_email: String::new(),
             ssh_key: None,
@@ -133,6 +134,32 @@ pub fn mark_used(data: &mut Data, id: &str) {
     if let Ok(account) = find_mut(data, id) {
         account.last_used_at = Some(now());
     }
+}
+
+/// The account, if it may be opened.
+pub fn usable(app: &AppHandle, id: &str) -> Result<Account> {
+    let account = find(app, id)?;
+    if account.paused {
+        return Err(Problem::with("account_paused", &account.name));
+    }
+    Ok(account)
+}
+
+pub fn pause(app: &AppHandle, id: &str, paused: bool) -> Result<()> {
+    if paused && desktop::is_running(&store(app).account_home(id)) {
+        return Err(Problem::new("account_in_use"));
+    }
+    update(app, |data| {
+        let account = find_mut(data, id)?;
+        account.paused = paused;
+        // What was told before is old news by the time it is used again.
+        account.alerts.clear();
+        Ok(())
+    })?;
+    if !paused {
+        refresh_in_background(app, id.to_owned());
+    }
+    Ok(())
 }
 
 /// Puts an account in another place in the list. The tray uses the same order.
@@ -323,6 +350,7 @@ pub async fn refresh_all(app: &AppHandle) {
         .data()
         .accounts
         .iter()
+        .filter(|a| !a.paused)
         .map(|a| a.id.clone())
         .collect();
     for id in ids {
@@ -342,6 +370,7 @@ pub async fn refresh_due(app: &AppHandle) {
         let attempts = store.attempts.lock().unwrap();
         data.accounts
             .iter()
+            .filter(|a| !a.paused)
             // A signed-out or blocked account won't recover by asking again.
             .filter(|a| {
                 !a.problem.as_ref().is_some_and(|p| {

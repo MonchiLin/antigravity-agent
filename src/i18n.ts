@@ -112,6 +112,10 @@ const en = {
   editAccount: "Edit {name}",
   moveAccount: "Move {name}",
   accountActions: "Actions for {name}",
+  pause: "Pause",
+  unpause: "Use again",
+  paused: "Paused",
+  pausedHint: "Its quota isn't checked. Sign-in and conversations are kept.",
   moveHint: "Drag to reorder, or press the up and down arrow keys",
 
   agyMissing: "Antigravity CLI isn't installed",
@@ -270,6 +274,7 @@ const en = {
   "error.local_unreadable": "Couldn't read this computer's sign-in",
   "error.local_unsupported": "Business sign-ins can't be copied. Sign in with Google instead.",
   "error.account_missing": "This account no longer exists",
+  "error.account_paused": "{detail} is paused. Use it again to open it.",
   "error.account_in_use": "Close Antigravity and any terminals using this account, then try again",
   "error.account_required": "Choose an account first",
   "error.switch_none": "No other chosen account has enough quota",
@@ -416,6 +421,10 @@ const zhCN: Record<Key, string> = {
   editAccount: "编辑 {name}",
   moveAccount: "移动 {name}",
   accountActions: "{name} 的操作",
+  pause: "停用",
+  unpause: "启用",
+  paused: "已停用",
+  pausedHint: "不查询额度，登录和对话都保留。",
   moveHint: "拖动调整顺序，也可以按上下方向键",
 
   agyMissing: "没有找到 Antigravity CLI",
@@ -574,6 +583,7 @@ const zhCN: Record<Key, string> = {
   "error.local_unreadable": "无法读取本机登录",
   "error.local_unsupported": "不支持复制企业账号的登录，请改用 Google 登录。",
   "error.account_missing": "这个账号已不存在",
+  "error.account_paused": "{detail} 已停用，启用后才能打开。",
   "error.account_in_use": "请先关闭这个账号的 Antigravity 和终端",
   "error.account_required": "请先选择账号",
   "error.switch_none": "没有其他额度充足的可选账号",
@@ -718,6 +728,10 @@ const zhTW: Record<Key, string> = {
   editAccount: "編輯 {name}",
   moveAccount: "移動 {name}",
   accountActions: "{name} 的操作",
+  pause: "停用",
+  unpause: "啟用",
+  paused: "已停用",
+  pausedHint: "不查詢額度，登入和對話都保留。",
   moveHint: "拖曳調整順序，也可以按上下方向鍵",
 
   agyMissing: "找不到 Antigravity CLI",
@@ -876,6 +890,7 @@ const zhTW: Record<Key, string> = {
   "error.local_unreadable": "無法讀取本機登入",
   "error.local_unsupported": "不支援複製企業帳號的登入，請改用 Google 登入。",
   "error.account_missing": "這個帳號已不存在",
+  "error.account_paused": "{detail} 已停用，啟用後才能開啟。",
   "error.account_in_use": "請先關閉這個帳號的 Antigravity 和終端機",
   "error.account_required": "請先選擇帳號",
   "error.switch_none": "沒有其他額度充足的可選帳號",
@@ -938,7 +953,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "folder_missing", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

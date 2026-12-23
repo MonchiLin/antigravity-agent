@@ -71,7 +71,7 @@ fn target<'a>(data: &'a Data, project: &Project) -> Option<&'a Account> {
     data.accounts
         .iter()
         .filter(takes_part)
-        .filter(|a| a.id != current.id && a.problem.is_none())
+        .filter(|a| a.id != current.id && a.problem.is_none() && !a.paused)
         // What counts is what the current account no longer has.
         .filter_map(|a| {
             let quota = shown(a)?;

@@ -29,7 +29,7 @@ const SEARCH_FROM = 9;
 
 /** What an account can still do. Accounts that can't be used come last. */
 const left = (account: Account) =>
-  account.problem ? -2 : (tightest(account.quota)?.bucket.remaining ?? -1);
+  account.problem || account.paused ? -2 : (tightest(account.quota)?.bucket.remaining ?? -1);
 const byAccount = {
   quota: (a: Account, b: Account) => left(b) - left(a),
   recent: (a: Account, b: Account) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0),
@@ -163,17 +163,21 @@ export function App() {
   const searchable = accounts.length + projects.length >= SEARCH_FROM;
   // The field goes away with its text when enough entries are removed.
   const wanted = searchable ? search.trim() : "";
+  // Counting and grouping is about the accounts in use.
+  const active = accounts.filter((a) => !a.paused);
   const { accountOrder, projectOrder, hidePrivate } = state.settings;
-  const overview = accounts.length >= OVERVIEW_FROM;
+  const overview = active.length >= OVERVIEW_FROM;
   const members = new Map(
-    groups.map(([id]) => [id, accounts.filter((a) => groupOf(a) === id).length]),
+    groups.map(([id]) => [id, active.filter((a) => groupOf(a) === id).length]),
   );
   // A group that has become empty would leave nothing to click to get back.
   const chosen = overview && group && members.get(group) ? group : null;
   const shownAccounts = accounts.filter(
-    (a) => matches(wanted, a.name, a.email, a.note) && (!chosen || groupOf(a) === chosen),
+    (a) => matches(wanted, a.name, a.email, a.note) && (!chosen || (!a.paused && groupOf(a) === chosen)),
   );
   if (accountOrder !== "manual") shownAccounts.sort(byAccount[accountOrder]);
+  // Stable, so each part keeps the order from above.
+  shownAccounts.sort((a, b) => Number(a.paused) - Number(b.paused));
   const shownProjects = projects.filter((p) =>
     matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name),
   );
@@ -437,9 +441,10 @@ export function App() {
                     accounts.length > 1 && !wanted && !chosen && accountOrder === "manual"
                       ? {
                           onMove: (step) => {
-                            const to = index + step;
-                            if (to >= 0 && to < accounts.length)
-                              run(() => backend.moveAccount(account.id, to));
+                            const other = shownAccounts[index + step];
+                            // Accounts in use stay above the paused ones.
+                            if (other && other.paused === account.paused)
+                              run(() => backend.moveAccount(account.id, accounts.indexOf(other)));
                           },
                           onDrop: (target) =>
                             run(() =>

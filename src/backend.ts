@@ -31,6 +31,8 @@ export type Account = {
   gitEmail: string;
   sshKey: string | null;
   lastUsedAt: number | null;
+  /** Set aside: keeps everything, but does nothing by itself and can't be opened. */
+  paused: boolean;
   plan: { id: string; name: string } | null;
   quota: Quota | null;
   problem: Problem | null;
@@ -135,6 +137,7 @@ export const backend = {
     invoke<string>("finish_sign_in", { sessionId, code }),
   cancelSignIn: () => invoke<void>("cancel_sign_in"),
   editAccount: (id: string, edit: AccountEdit) => invoke<void>("edit_account", { id, edit }),
+  pauseAccount: (id: string, paused: boolean) => invoke<void>("pause_account", { id, paused }),
   moveAccount: (id: string, to: number) => invoke<void>("move_account", { id, to }),
   listMcpServers: (id: string) => invoke<McpServer[]>("list_mcp_servers", { id }),
   removeAccount: (id: string) => invoke<void>("remove_account", { id }),
