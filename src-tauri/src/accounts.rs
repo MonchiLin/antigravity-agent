@@ -64,6 +64,7 @@ pub fn blank(id: &str, name: &str) -> Account {
         shared_mcp: Vec::new(),
         created_at: now(),
         plan: None,
+        credits: None,
         quota: None,
         alerts: Vec::new(),
         last_used_at: None,
@@ -319,8 +320,20 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
     let home = store(app).account_home(id);
     let result = agy::quota(app, &home).await;
     // Plans rarely change, so one look a day is enough.
-    let plan = if result.is_ok() && plan_is_due(app, id) {
+    let due = result.is_ok() && plan_is_due(app, id);
+    let plan = if due {
         agy::plan(app, &home).await
+    } else {
+        None
+    };
+    // Credits are only used up while a limit is reached, so that is when the
+    // number changes.
+    let spending = result
+        .as_ref()
+        .is_ok_and(|quota| quota.lowest().is_some_and(|left| left < 0.01))
+        && find(app, id)?.credits.is_some_and(|left| left > 0.0);
+    let credits = if due || spending {
+        agy::credits(app, &home).await.ok()
     } else {
         None
     };
@@ -340,6 +353,9 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
                 }
                 account.quota = Some(quota);
                 account.problem = None;
+                if let Some(credits) = credits {
+                    account.credits = credits;
+                }
                 // Keep the last known plan when agy doesn't report one.
                 if plan.is_some() {
                     account.plan = plan;

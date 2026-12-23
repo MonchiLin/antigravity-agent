@@ -564,6 +564,27 @@ pub fn valid_model(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "-._:/@".contains(c))
 }
 
+/// AI credits left. agy answers this by itself: no model is asked, and no
+/// conversation is left behind. An error also means that the account has none.
+pub async fn credits(app: &AppHandle, home: &Path) -> Result<Option<f64>> {
+    let output = run(
+        app,
+        home,
+        &["--print", "/credits", "--output-format", "json"],
+        40,
+    )
+    .await?;
+    let reply: Value =
+        serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))?;
+    if reply["status"] == "SUCCESS" && reply["command"]["name"] == "credits" {
+        return Ok(reply["command"]["data"]["remaining_credits"].as_f64());
+    }
+    if output.text.contains("no credit information") {
+        return Ok(None);
+    }
+    Err(classify(&output.text))
+}
+
 pub async fn plugins(app: &AppHandle, home: &Path) -> Result<Vec<Extra>> {
     #[derive(Deserialize)]
     struct Plugin {

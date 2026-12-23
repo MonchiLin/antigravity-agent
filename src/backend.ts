@@ -38,6 +38,8 @@ export type Account = {
   /** Set aside: keeps everything, but does nothing by itself and can't be opened. */
   paused: boolean;
   plan: { id: string; name: string } | null;
+  /** AI credits left, for accounts that have any. */
+  credits: number | null;
   quota: Quota | null;
   problem: Problem | null;
 };
