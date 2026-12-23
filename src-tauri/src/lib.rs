@@ -22,6 +22,7 @@ mod shortcut;
 mod signin;
 mod store;
 mod switch;
+mod talks;
 mod tasks;
 mod tray;
 mod usage;
@@ -385,18 +386,75 @@ async fn search_conversations(app: AppHandle, text: String) -> Result<Vec<search
         .map_err(|e| Problem::with("unknown", e))
 }
 
+/// The accounts with their folders.
+fn homes(app: &AppHandle) -> Vec<(String, PathBuf)> {
+    let store = store(app);
+    let ids: Vec<String> = store.data().accounts.iter().map(|a| a.id.clone()).collect();
+    ids.into_iter()
+        .map(|id| (id.clone(), store.account_home(&id)))
+        .collect()
+}
+
+/// The conversations of all accounts.
+#[tauri::command]
+async fn list_talks(app: AppHandle) -> Result<Vec<talks::Talk>> {
+    let accounts = homes(&app);
+    tauri::async_runtime::spawn_blocking(move || talks::list(&accounts))
+        .await
+        .map_err(|e| Problem::with("unknown", e))
+}
+
+async fn talk(
+    app: &AppHandle,
+    account_id: &str,
+    place: talks::Place,
+    id: String,
+) -> Result<talks::Content> {
+    let home = store(app).account_home(&accounts::find(app, account_id)?.id);
+    tauri::async_runtime::spawn_blocking(move || talks::content(&home, place, &id))
+        .await
+        .map_err(|e| Problem::with("unknown", e))?
+        .ok_or_else(|| Problem::new("conversation_gone"))
+}
+
+/// What is in one of them.
+#[tauri::command]
+async fn read_talk(
+    app: AppHandle,
+    account_id: String,
+    place: talks::Place,
+    id: String,
+) -> Result<talks::Content> {
+    talk(&app, &account_id, place, id).await
+}
+
+/// Writes one of them as Markdown to the place the user picked.
+#[tauri::command]
+async fn export_talk(
+    app: AppHandle,
+    account_id: String,
+    place: talks::Place,
+    id: String,
+    title: String,
+    path: String,
+) -> Result<()> {
+    let path = Path::new(&path);
+    if path
+        .extension()
+        .is_none_or(|e| !e.eq_ignore_ascii_case("md"))
+    {
+        return Err(Problem::new("table_failed"));
+    }
+    let content = talk(&app, &account_id, place, id).await?;
+    let [user, agent] = lang::pick(&app, [["You", "Agent"], ["你", "Agent"], ["你", "Agent"]]);
+    std::fs::write(path, talks::markdown(&title, &content, user, agent))
+        .map_err(|e| Problem::with("table_failed", e))
+}
+
 /// The tokens all accounts used, as far as their transcripts go back.
 #[tauri::command]
 async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
-    let accounts: Vec<_> = {
-        let store = store(&app);
-        let accounts = store.data().accounts.clone();
-        accounts
-            .into_iter()
-            .map(|account| (store.account_home(&account.id), account.id))
-            .map(|(home, id)| (id, home))
-            .collect()
-    };
+    let accounts = homes(&app);
     tauri::async_runtime::spawn_blocking(move || usage::usage(&accounts))
         .await
         .map_err(|e| Problem::with("unknown", e))
@@ -843,6 +901,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_state,
+            list_talks,
+            read_talk,
+            export_talk,
             start_sign_in,
             import_local_sign_in,
             open_sign_in_page,

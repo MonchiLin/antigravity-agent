@@ -1289,6 +1289,298 @@ code {
   border-top: 1px solid var(--line);
 }
 
+/* Conversations */
+
+.index h3 {
+  padding: 12px 10px 4px;
+}
+
+.index li:first-child h3 {
+  padding-top: 4px;
+}
+
+.talk button {
+  width: 100%;
+}
+
+.talk .entry-name > span:first-child,
+.talk .entry-more > .dot + span {
+  flex: 1;
+}
+
+.talk time {
+  flex: none;
+}
+
+.talk .snippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.end {
+  min-height: 1px;
+}
+
+.context {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+
+.context svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5px;
+}
+
+.entry-name .context svg {
+  color: inherit;
+}
+
+.context circle:first-child {
+  opacity: 0.25;
+}
+
+.context[data-full] {
+  color: var(--wait);
+}
+
+.alive[data-waits] {
+  color: var(--wait);
+}
+
+.reading > header {
+  position: sticky;
+  /* Up to the edge of the pane. */
+  top: -18px;
+  z-index: 1;
+  margin: -18px calc(-1 * var(--gap)) 16px;
+  padding: 18px var(--gap) 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.reading h2 {
+  font-size: 18px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reading .path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding: 4px 0 12px;
+}
+
+.reading header .actions {
+  align-items: center;
+}
+
+.reading header .context {
+  margin-left: 6px;
+}
+
+.reading header .actions .muted {
+  margin-left: 8px;
+}
+
+.reading summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--soft);
+  font-size: 13px;
+  list-style: none;
+  cursor: default;
+}
+
+.reading summary::-webkit-details-marker {
+  display: none;
+}
+
+.reading summary svg {
+  width: 14px;
+  height: 14px;
+  transition: rotate 0.12s;
+}
+
+.reading details[open] > summary svg {
+  rotate: 90deg;
+}
+
+.reading summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading summary small {
+  padding-left: 10px;
+}
+
+.reading details ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 8px 0 4px 20px;
+  list-style: none;
+}
+
+.reading details li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.reading details li > :is(code, span:last-of-type) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.reading details li svg {
+  align-self: center;
+  width: 13px;
+  height: 13px;
+}
+
+.wrote {
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.messages-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 820px;
+  padding: 14px 0;
+  list-style: none;
+  user-select: text;
+}
+
+.messages-list [data-kind="user"] {
+  justify-self: end;
+  max-width: 82%;
+  padding: 9px 14px;
+  border-radius: 12px 12px 3px 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.messages-list [data-kind="error"] {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--danger-ground);
+  font-size: 13px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.markdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.markdown h4 {
+  padding-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.markdown p,
+.markdown blockquote {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.markdown ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.markdown li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+}
+
+.markdown li > span {
+  color: var(--soft);
+}
+
+.markdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--soft) 13%, transparent);
+}
+
+.markdown pre {
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  line-height: 1.5;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+  color: var(--soft);
+}
+
+.markdown hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.markdown .wide {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.markdown :is(td, th) {
+  padding: 6px 14px 6px 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.reference {
+  color: var(--accent);
+}
+
 /* Tables */
 
 table {

@@ -26,7 +26,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 - **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model and permissions, or have the account chosen by folder.
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
-- **Conversations**: continue the last one, search those of all accounts, and delete old ones. You can be notified when a task ends or waits for your answer, off by default.
+- **Conversations**: read and search those of all accounts in one place, continue them with the account they belong to, or export them as Markdown. You see when the context is nearly full. You can be notified when a task ends or waits for your answer, off by default.
 
 **Quick actions**
 
