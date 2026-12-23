@@ -1,0 +1,344 @@
+import { open as pickPath } from "@tauri-apps/plugin-dialog";
+import {
+  AppWindow,
+  CodeXml,
+  Copy,
+  FolderOpen,
+  Globe,
+  Pencil,
+  Pin,
+  PinOff,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { type FormEvent, useContext, useEffect, useState } from "react";
+import {
+  backend,
+  isRemote,
+  type Model,
+  onSsh,
+  type PermissionMode,
+  type Problem,
+  type Project,
+  toProblem,
+} from "../backend";
+import { useI18n } from "../i18n";
+import { percent, tightest } from "../quota";
+import { useShell } from "../shell";
+import { Dialog, type MenuItem, Notify, ProblemNote } from "./ui";
+
+/** Chooses the project's account, with what each one has left. */
+export function AccountPicker({ project }: { project: Project }) {
+  const { t } = useI18n();
+  const { accounts, run } = useShell();
+  const account = accounts.find((a) => a.id === project.accountId);
+  const left = (a: (typeof accounts)[number]) =>
+    a.paused || a.problem ? undefined : tightest(a.quota)?.bucket.remaining;
+  const most = Math.max(...accounts.map((a) => left(a) ?? 0));
+  const compared = accounts.filter((a) => left(a) !== undefined).length > 1;
+  return (
+    <span className="picker" data-color={account?.color}>
+      <i className="dot" />
+      <select
+        aria-label={t("accountFor", { name: project.name })}
+        value={account?.id ?? ""}
+        disabled={accounts.length === 0}
+        onChange={(event) => run(() => backend.assignProject(project.id, event.target.value))}
+      >
+        {!account && (
+          <option value="" disabled>
+            {t("chooseAccount")}
+          </option>
+        )}
+        {accounts.map((a) => {
+          const remaining = left(a);
+          return (
+            // Stays listed for the project that uses it.
+            <option key={a.id} value={a.id} disabled={a.paused && a.id !== project.accountId}>
+              {a.paused
+                ? `${a.name} (${t("paused")})`
+                : remaining === undefined
+                  ? a.name
+                  : t(compared && remaining === most ? "mostLeft" : "someLeft", {
+                      name: a.name,
+                      percent: percent(remaining),
+                    })}
+            </option>
+          );
+        })}
+      </select>
+    </span>
+  );
+}
+
+/** Something about the project that needs the user, with the way to solve it. */
+export function ProjectNotes({ project }: { project: Project }) {
+  const { t } = useI18n();
+  const notify = useContext(Notify);
+  const { accounts, state, ready, run } = useShell();
+  const [switching, setSwitching] = useState(false);
+  const account = accounts.find((a) => a.id === project.accountId);
+  const expected = accounts.find((a) => a.id === state.expected[project.id]);
+  const other = accounts.find((a) => a.id === state.suggestions[project.id]);
+
+  if (state.missing.includes(project.id)) {
+    const locate = () =>
+      run(async () => {
+        const path = await pickPath({ directory: true });
+        if (path) await backend.relocateProject(project.id, path);
+      });
+    return (
+      <div className="caution">
+        <span>{t("folderGone")}</span>
+        <button className="button" onClick={locate}>
+          {t("locate")}
+        </button>
+      </div>
+    );
+  }
+  if (other && account) {
+    const move = async () => {
+      setSwitching(true);
+      await run(async () => {
+        await backend.switchProject(project.id);
+        notify({ text: t("projectSwitched", { name: project.name, account: other.name }) });
+      });
+      setSwitching(false);
+    };
+    return (
+      <div className="caution">
+        <span>{t("switchLow", { name: account.name })}</span>
+        <button className="button" disabled={!ready || switching} onClick={move}>
+          {switching ? t("switching") : t("switchTo", { name: other.name })}
+        </button>
+      </div>
+    );
+  }
+  if (expected && account) {
+    return (
+      <div className="caution">
+        <span>{t("wrongAccount", { name: expected.name })}</span>
+        <button
+          className="button"
+          onClick={() => run(() => backend.assignProject(project.id, expected.id))}
+        >
+          {t("useInstead", { name: expected.name })}
+        </button>
+      </div>
+    );
+  }
+  return null;
+}
+
+/** The project's other actions, and the windows some of them open. */
+export function useProjectMenu(project: Project) {
+  const { t } = useI18n();
+  const notify = useContext(Notify);
+  const { accounts, state, editors, ready, run, copy, remove } = useShell();
+  const [window, setWindow] = useState<"start" | "rename" | null>(null);
+  const account = accounts.find((a) => a.id === project.accountId);
+  const missing = state.missing.includes(project.id);
+
+  // The app has no supported way to be told which folder to open.
+  const openApp = () =>
+    run(async () => {
+      if (!account) return;
+      await backend.openApp(account.id);
+      await backend.copyText(project.path);
+      notify({ text: t("appOpenedFor") });
+    });
+  const openInWeb = () =>
+    run(async () => {
+      await backend.openInBrowser(project.id);
+      notify({ text: t("openedInWeb") });
+    });
+
+  const items: (MenuItem | false | null)[] = [
+    state.hasBrowser &&
+      !isRemote(project.path) && {
+        label: t("openInWeb"),
+        icon: <Globe />,
+        disabled: !ready || !account || missing,
+        onSelect: openInWeb,
+      },
+    state.app !== null &&
+      !onSsh(project.path) && {
+        label: t("openAccountApp"),
+        icon: <AppWindow />,
+        disabled: !account,
+        onSelect: openApp,
+      },
+    ...(onSsh(project.path) ? [] : editors).map(({ id, label }) => ({
+      label: t("openInEditor", { name: label }),
+      icon: <CodeXml />,
+      disabled: missing,
+      onSelect: () => run(() => backend.openInEditor(project.id, id)),
+    })),
+    !onSsh(project.path) && {
+      label: t("openInFiles"),
+      icon: <FolderOpen />,
+      onSelect: () => run(() => backend.openFolder(project.id)),
+    },
+    { label: t("copyPath"), icon: <Copy />, onSelect: () => copy(project.path, t("pathCopied")) },
+    {
+      label: t("startOptions"),
+      icon: <SlidersHorizontal />,
+      disabled: !account,
+      onSelect: () => setWindow("start"),
+    },
+    { label: t("rename"), icon: <Pencil />, onSelect: () => setWindow("rename") },
+    {
+      label: t(project.pinned ? "unpin" : "pin"),
+      icon: project.pinned ? <PinOff /> : <Pin />,
+      onSelect: () => run(() => backend.editProject(project.id, project.name, !project.pinned)),
+    },
+    {
+      label: t("removeFromList"),
+      icon: <X />,
+      danger: true,
+      onSelect: () => remove(project),
+    },
+  ];
+  const close = () => setWindow(null);
+  const windows = (
+    <>
+      {window === "start" && account && (
+        <StartDialog project={project} accountId={account.id} onClose={close} />
+      )}
+      {window === "rename" && <RenameDialog project={project} run={run} onClose={close} />}
+    </>
+  );
+  return { items, windows };
+}
+
+function StartDialog({
+  project,
+  accountId,
+  onClose,
+}: {
+  project: Project;
+  accountId: string;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const [models, setModels] = useState<Model[] | null>(null);
+  const [model, setModel] = useState(project.model);
+  const [mode, setMode] = useState(project.mode);
+  const [args, setArgs] = useState(project.args);
+  const notify = useContext(Notify);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  useEffect(() => {
+    backend.listModels(accountId).then(setModels, (error) => setProblem(toProblem(error)));
+  }, [accountId]);
+  // Chosen for another account, or gone since.
+  const missing = model && models && !models.some((m) => m.id === model.id);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      await backend.setProjectStart(project.id, { model, mode, args });
+      onClose();
+      notify({ text: t("saved") });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  };
+  return (
+    <Dialog title={t("startTitle", { name: project.name })} onClose={onClose}>
+      {problem && <ProblemNote problem={problem} />}
+      <form onSubmit={save}>
+        <small>{t("startHint")}</small>
+        <label className="row">
+          {t("model")}
+          <select
+            value={model?.id ?? ""}
+            disabled={!models}
+            onChange={(event) =>
+              setModel(models?.find((m) => m.id === event.target.value) ?? null)
+            }
+          >
+            <option value="">{models || problem ? t("modelDefault") : t("loading")}</option>
+            {model && (missing || !models) && (
+              <option value={model.id}>
+                {missing ? t("modelMissing", { name: model.name }) : model.name}
+              </option>
+            )}
+            {models?.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="row">
+          {t("permissionMode")}
+          <select
+            value={mode ?? ""}
+            onChange={(event) => setMode((event.target.value || null) as PermissionMode | null)}
+          >
+            <option value="">{t("modelDefault")}</option>
+            <option value="plan">{t("modePlan")}</option>
+            <option value="accept-edits">{t("modeEdits")}</option>
+            <option value="auto">{t("modeAuto")}</option>
+          </select>
+        </label>
+        <label className="field">
+          {t("moreArgs")}
+          <input
+            spellCheck={false}
+            maxLength={1000}
+            value={args}
+            onChange={(event) => setArgs(event.target.value)}
+          />
+          <small>{t("moreArgsHint")}</small>
+        </label>
+        <footer>
+          <button type="button" className="button" onClick={onClose}>
+            {t("cancel")}
+          </button>
+          <button className="button primary">{t("save")}</button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}
+
+function RenameDialog({
+  project,
+  run,
+  onClose,
+}: {
+  project: Project;
+  run: (action: () => Promise<unknown>) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(project.name);
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    onClose();
+    run(() => backend.editProject(project.id, name, project.pinned));
+  };
+  return (
+    <Dialog title={t("rename")} onClose={onClose}>
+      <form onSubmit={save}>
+        <label className="field">
+          {t("name")}
+          <input
+            data-autofocus
+            maxLength={80}
+            value={name}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <small>{t("renameHint")}</small>
+        </label>
+        <footer>
+          <button type="button" className="button" onClick={onClose}>
+            {t("cancel")}
+          </button>
+          <button className="button primary">{t("save")}</button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}

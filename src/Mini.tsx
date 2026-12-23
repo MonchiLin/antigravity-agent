@@ -3,8 +3,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AppWindow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type State } from "./backend";
-import { tightest } from "./components/AccountCard";
 import { resolveLanguage, translator } from "./i18n";
+import { level, needsUser, percent as whole, tightest } from "./quota";
 
 /** The small window that stays in front of the others. */
 export function Mini() {
@@ -86,18 +86,14 @@ export function Mini() {
           const shown = account.quota?.groups.filter(({ name }) => !hiddenModels.includes(name));
           const quota = account.quota && shown?.length ? { ...account.quota, groups: shown } : account.quota;
           const low = tightest(quota);
-          const percent = low && Math.floor(low.bucket.remaining * 100);
-          // A connection that is down says nothing about the account.
-          const problem =
-            account.problem && !["network", "proxy", "timeout"].includes(account.problem.code);
+          const percent = low && whole(low.bucket.remaining);
+          const problem = needsUser(account);
           return (
             <li
               key={account.id}
               className="meter"
               data-color={account.color}
-              data-level={
-                percent === undefined || percent >= 30 ? "high" : percent < 10 ? "low" : "medium"
-              }
+              data-level={low ? level(low.bucket.remaining) : "high"}
             >
               <div>
                 <span>{account.name}</span>

@@ -4,7 +4,13 @@ import { useI18n } from "../i18n";
 import { Dialog, ProblemNote } from "./ui";
 
 /** Adds a folder on another computer. */
-export function SshDialog({ onClose }: { onClose: () => void }) {
+export function SshDialog({
+  onClose,
+  onAdded,
+}: {
+  onClose: () => void;
+  onAdded: (id: string) => void;
+}) {
   const { t } = useI18n();
   const [host, setHost] = useState("");
   const [folder, setFolder] = useState("~/");
@@ -12,8 +18,7 @@ export function SshDialog({ onClose }: { onClose: () => void }) {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await backend.addSshProject(host, folder);
-      onClose();
+      onAdded(await backend.addSshProject(host, folder));
     } catch (error) {
       setProblem(toProblem(error));
     }

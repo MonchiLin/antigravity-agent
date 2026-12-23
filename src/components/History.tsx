@@ -8,7 +8,7 @@ import {
   toProblem,
 } from "../backend";
 import { duration, moment, useI18n } from "../i18n";
-import { Dialog, ProblemNote } from "./ui";
+import { ProblemNote, Segments } from "./ui";
 
 const HOUR = 3600;
 const RANGES = [1, 7, 30];
@@ -19,7 +19,7 @@ const WIDTH = 500;
 const HEIGHT = 80;
 
 /** How the limits of one account changed. */
-export function HistoryDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+export function History({ account }: { account: Account }) {
   const { t } = useI18n();
   const [points, setPoints] = useState<QuotaPoint[] | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -35,24 +35,24 @@ export function HistoryDialog({ account, onClose }: { account: Account; onClose:
   const start = end - days * 24 * HOUR;
   const recent = points?.filter((p) => p.at >= start) ?? [];
   return (
-    <Dialog title={t("historyOf", { name: account.name })} onClose={onClose}>
+    <section className="part" aria-labelledby="history-title">
+      <header className="part-head">
+        <h2 id="history-title">{t("history")}</h2>
+        <Segments
+          label={t("period")}
+          value={days}
+          options={RANGES.map((n) => ({
+            id: n,
+            label: n === 1 ? t("lastDay") : t("lastDays", { n }),
+          }))}
+          onChange={setDays}
+        />
+      </header>
       {problem && <ProblemNote problem={problem} />}
-      <div className="actions" role="group" aria-label={t("period")}>
-        {RANGES.map((n) => (
-          <button
-            key={n}
-            className="button small"
-            aria-pressed={days === n}
-            onClick={() => setDays(n)}
-          >
-            {n === 1 ? t("lastDay") : t("lastDays", { n })}
-          </button>
-        ))}
-      </div>
       {!points && !problem && <p className="muted">{t("loading")}</p>}
       {points && recent.length === 0 && <p>{t("historyNone")}</p>}
       {recent.length > 0 && (
-        <div className="usage">
+        <div className="histories">
           {account.quota?.groups.flatMap((group) =>
             group.buckets.map((bucket) => (
               <Lines
@@ -69,8 +69,8 @@ export function HistoryDialog({ account, onClose }: { account: Account; onClose:
           )}
         </div>
       )}
-      <small>{t("historyHint")}</small>
-    </Dialog>
+      <p className="muted">{t("historyHint")}</p>
+    </section>
   );
 }
 
@@ -114,7 +114,7 @@ function Lines({
         {group} · {window}
       </h3>
       <div
-        className="chart line"
+        className="chart curve"
         role="slider"
         tabIndex={0}
         aria-label={`${group} · ${window}`}
