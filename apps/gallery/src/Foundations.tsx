@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-import { useState } from "react";
+import { Button } from "@antigravity-agent/ui";
+import { type CSSProperties, useState } from "react";
 
 const GROUNDS = [
   ["ground", "Window and sidebar"],
@@ -145,7 +145,7 @@ export function Motion() {
   const [moved, setMoved] = useState(false);
   return (
     <>
-      <button onClick={() => setMoved(!moved)}>Move</button>
+      <Button onClick={() => setMoved(!moved)}>Move</Button>
       <div className="motion" data-moved={moved || undefined}>
         {["fast", "pop", "slide"].map((name) => (
           <p key={name}>
