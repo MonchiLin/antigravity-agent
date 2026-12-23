@@ -5,9 +5,10 @@ src-tauri/gen/
 *.log
 *.tsbuildinfo
 .env*
-.vscode/
+/.vscode/
 .idea/
 .DS_Store
 Thumbs.db
 .claude/
 CLAUDE.md
+*.vsix

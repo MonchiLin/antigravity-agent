@@ -15,6 +15,9 @@ use crate::{accounts, desktop, switch, window};
 const OPEN: &str = "--open-account=";
 /// Followed by the project's ID. Used by the command line.
 pub const PROJECT: &str = "--open-project=";
+/// Followed by an account's ID, together with the folder that should use it.
+pub const USE: &str = "--use-account=";
+pub const FOLDER: &str = "--folder=";
 
 pub fn create(app: &AppHandle, id: &str) -> Result<()> {
     let account = accounts::find(app, id)?;
@@ -44,8 +47,18 @@ pub fn create(app: &AppHandle, id: &str) -> Result<()> {
     .map_err(|e| Problem::with("shortcut_failed", e))
 }
 
-/// Opens the account or project the arguments ask for. Tells whether there was one.
+/// Does what the arguments ask for. Tells whether there was something.
 pub fn follow(app: &AppHandle, args: &[String]) -> bool {
+    let after = |start: &str| args.iter().find_map(|arg| arg.strip_prefix(start));
+    if let (Some(account), Some(folder)) = (after(USE), after(FOLDER)) {
+        let (app, account, folder) = (app.clone(), account.to_owned(), folder.to_owned());
+        tauri::async_runtime::spawn(async move {
+            if let Err(problem) = crate::use_account(&app, folder, account).await {
+                window::explain(&app, problem);
+            }
+        });
+        return true;
+    }
     if let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(PROJECT)) {
         let (app, id) = (app.clone(), id.to_owned());
         tauri::async_runtime::spawn(async move {

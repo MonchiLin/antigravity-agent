@@ -1,0 +1,7 @@
+{
+  "description": "查看各个 Antigravity 账号的额度，用正确的账号打开文件夹",
+  "accounts": "查看账号和额度",
+  "open": "用 agy 打开文件夹",
+  "command": "`antigravity-agent-cli` 的路径。留空时自动查找。",
+  "untrusted": "不能从这里用 agy 打开你不信任的文件夹。"
+}

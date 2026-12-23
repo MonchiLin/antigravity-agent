@@ -1,0 +1,7 @@
+{
+  "description": "See the quota of your Antigravity accounts and open folders with the right one",
+  "accounts": "Show Accounts and Quota",
+  "open": "Open Folder in agy",
+  "command": "Path of `antigravity-agent-cli`. Leave it empty to find it automatically.",
+  "untrusted": "Folders you don't trust can't be opened in agy from here."
+}

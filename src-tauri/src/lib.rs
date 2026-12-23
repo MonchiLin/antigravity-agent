@@ -291,6 +291,13 @@ async fn assign_project(app: AppHandle, id: String, account_id: String) -> Resul
     })
 }
 
+/// Uses the account for the folder, which becomes a project if it isn't one yet.
+async fn use_account(app: &AppHandle, folder: String, account_id: String) -> Result<()> {
+    accounts::usable(app, &account_id)?;
+    let id = add_project(app.clone(), folder).await?;
+    assign_project(app.clone(), id, account_id).await
+}
+
 #[tauri::command]
 async fn remove_project(app: AppHandle, id: String) -> Result<RemovedProject> {
     update(&app, |data| {
