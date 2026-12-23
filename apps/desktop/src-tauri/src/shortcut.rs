@@ -8,8 +8,10 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager};
 
-use crate::model::{Problem, Result};
-use crate::{accounts, desktop, switch, window};
+use crate::store::core;
+use crate::window;
+use antigravity_agent_core::model::{Problem, Result};
+use antigravity_agent_core::{accounts, desktop, switch};
 
 /// Followed by the account's ID.
 const OPEN: &str = "--open-account=";
@@ -20,7 +22,7 @@ pub const USE: &str = "--use-account=";
 pub const FOLDER: &str = "--folder=";
 
 pub fn create(app: &AppHandle, id: &str) -> Result<()> {
-    let account = accounts::find(app, id)?;
+    let account = accounts::find(core(app), id)?;
     let desktop = app
         .path()
         .desktop_dir()
@@ -62,7 +64,7 @@ pub fn follow(app: &AppHandle, args: &[String]) -> bool {
     if let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(PROJECT)) {
         let (app, id) = (app.clone(), id.to_owned());
         tauri::async_runtime::spawn(async move {
-            if let Err(problem) = switch::open_project(&app, &id).await {
+            if let Err(problem) = switch::open_project(core(&app), &id).await {
                 window::explain(&app, problem);
             }
         });
@@ -73,7 +75,7 @@ pub fn follow(app: &AppHandle, args: &[String]) -> bool {
     };
     let (app, id) = (app.clone(), id.to_owned());
     std::thread::spawn(move || {
-        if let Err(problem) = desktop::open(&app, &id) {
+        if let Err(problem) = desktop::open(core(&app), &id) {
             window::explain(&app, problem);
         }
     });

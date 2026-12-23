@@ -3,10 +3,11 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, PhysicalRect, Wry};
 
-use crate::lang::pick;
-use crate::store::{shell, store};
-use crate::talks::State;
-use crate::{accounts, alerts, desktop, switch, tasks, window};
+use crate::store::{core, shell, store};
+use crate::window;
+use antigravity_agent_core::lang::pick;
+use antigravity_agent_core::talks::State;
+use antigravity_agent_core::{accounts, alerts, desktop, switch, tasks};
 
 const ID: &str = "main";
 const NAME: &str = "Antigravity Agent";
@@ -70,7 +71,7 @@ pub fn rebuild(app: &AppHandle) {
 fn mark(app: &AppHandle) {
     let mut lines = Vec::new();
     let mut urgent = false;
-    let waits = pick(app, ["Waiting for you", "等你确认", "等你確認"]);
+    let waits = pick(core(app), ["Waiting for you", "等你确认", "等你確認"]);
     {
         let store = store(app);
         let data = store.data();
@@ -181,9 +182,9 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     let data = store.data().clone();
     let running = store.running.lock().unwrap().clone();
     let has_app = desktop::find(data.settings.app_path.as_deref(), &store.real_home).is_some();
-    let waits = pick(app, ["Waiting for you", "等你确认", "等你確認"]);
+    let waits = pick(core(app), ["Waiting for you", "等你确认", "等你確認"]);
     let [show, refresh, quit, open_app, close_app, is_running, mini, no_mini] = pick(
-        app,
+        core(app),
         [
             [
                 "Open window",
@@ -351,7 +352,7 @@ fn plain(label: &str) -> String {
 /// Leads to the terminal of a waiting task, or to the window when it can't be found.
 async fn show_task(app: &AppHandle, task: &str) {
     let found = match task.split_once(':') {
-        Some((account, id)) => tasks::show(app, account, id).await,
+        Some((account, id)) => tasks::show(core(app), account, id).await,
         None => false,
     };
     if !found {
@@ -367,13 +368,13 @@ fn on_menu(app: &AppHandle, id: &str) {
                 show_task(&app, task).await;
                 Ok(())
             }
-            Some(("project", id)) => switch::open_project(&app, id).await.map(drop),
-            Some(("app", id)) => desktop::open(&app, id),
-            Some(("close", id)) => desktop::close(&app, id).await,
+            Some(("project", id)) => switch::open_project(core(&app), id).await.map(drop),
+            Some(("app", id)) => desktop::open(core(&app), id),
+            Some(("close", id)) => desktop::close(core(&app), id).await,
             Some(("mini", on)) => window::turn_mini(&app, on == "on"),
             _ => match id.as_str() {
                 "refresh" => {
-                    accounts::refresh_all(&app).await;
+                    accounts::refresh_all(core(&app)).await;
                     Ok(())
                 }
                 "quit" => {

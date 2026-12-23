@@ -6,10 +6,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::AppHandle;
 
+use crate::core::Core;
 use crate::model::{Account, Result};
-use crate::store::store;
 use crate::{accounts, agy, desktop, git};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -38,21 +37,22 @@ fn check(id: &'static str, good: bool, bad: State, detail: Option<String>) -> Ch
     }
 }
 
-pub async fn look(app: &AppHandle, id: &str) -> Result<Vec<Check>> {
+pub async fn look(app: &Core, id: &str) -> Result<Vec<Check>> {
     let account = accounts::find(app, id)?;
     let (home, real_home, app_path) = {
-        let store = store(app);
+        let store = app.store();
         let app_path = store.data().settings.app_path.clone();
         (store.account_home(id), store.real_home.clone(), app_path)
     };
-    let version = store(app)
+    let version = app
+        .store()
         .agy
         .lock()
         .unwrap()
         .as_ref()
         .map(|a| a.version.clone());
     let agy = check("agy", agy::ready(app).await.is_ok(), State::Bad, version);
-    let mut all = tauri::async_runtime::spawn_blocking(move || {
+    let mut all = tokio::task::spawn_blocking(move || {
         local(&account, &home, &real_home, app_path.as_deref())
     })
     .await
@@ -130,7 +130,7 @@ fn writable(folder: &Path) -> bool {
 /// name and password it may contain.
 fn reachable(proxy: &str) -> (bool, Option<String>) {
     const PATIENCE: Duration = Duration::from_secs(3);
-    let Ok(url) = tauri::Url::parse(proxy) else {
+    let Ok(url) = url::Url::parse(proxy) else {
         return (false, None);
     };
     let (Some(host), Some(port)) = (

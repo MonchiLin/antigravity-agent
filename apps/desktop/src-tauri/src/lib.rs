@@ -1,27 +1,15 @@
-mod accounts;
-mod agy;
-mod alerts;
-mod backup;
 mod cli;
-mod desktop;
-mod health;
 mod hotkey;
-mod hub;
-mod lang;
-mod launch;
-mod local;
-mod remote;
-mod report;
+mod notify;
 mod shortcut;
-mod signin;
 mod store;
-mod switch;
-mod tasks;
 mod tray;
 mod window;
 
+use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
-    commits, editors, focus, git, history, model, proxy, search, share, talks, usage,
+    accounts, agy, backup, commits, desktop, editors, health, history, lang, launch, local, model,
+    remote, report, search, share, signin, switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -32,11 +20,11 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
-use model::{
+use antigravity_agent_core::model::{
     AccountEdit, Model, PermissionMode, Problem, Project, RemovedProject, Result, Settings,
     Snapshot,
 };
-use store::{publish, shell, snapshot, store, update, Store};
+use store::{core, publish, shell, snapshot, store, update};
 
 /// Given when the system starts the app at login.
 const IN_TRAY: &str = "--in-tray";
@@ -50,7 +38,7 @@ fn get_state(app: AppHandle) -> Snapshot {
 
 /// Keeps Google's page for a failed sign-in, which has no account to keep it.
 fn sign_in_result<T>(app: &AppHandle, result: Result<T>) -> Result<T> {
-    *shell(app).sign_in_link.lock().unwrap() = result
+    *store(app).sign_in_link.lock().unwrap() = result
         .as_ref()
         .err()
         .and_then(|problem| problem.link.clone());
@@ -63,48 +51,48 @@ async fn start_sign_in(
     account_id: Option<String>,
     name: String,
 ) -> Result<signin::Started> {
-    sign_in_result(&app, signin::start(&app, account_id, name).await)
+    sign_in_result(&app, signin::start(core(&app), account_id, name).await)
 }
 
 #[tauri::command]
 async fn import_local_sign_in(app: AppHandle, name: String) -> Result<String> {
-    sign_in_result(&app, local::import(&app, &name).await)
+    sign_in_result(&app, local::import(core(&app), &name).await)
 }
 
 #[tauri::command]
 async fn open_sign_in_page(app: AppHandle) -> Result<()> {
-    signin::open_browser(&app).await
+    signin::open_browser(core(&app)).await
 }
 
 #[tauri::command]
 async fn finish_sign_in(app: AppHandle, session_id: String, code: String) -> Result<String> {
-    sign_in_result(&app, signin::finish(&app, &session_id, &code).await)
+    sign_in_result(&app, signin::finish(core(&app), &session_id, &code).await)
 }
 
 #[tauri::command]
 async fn cancel_sign_in(app: AppHandle) {
-    signin::cancel(&app).await
+    signin::cancel(core(&app)).await
 }
 
 #[tauri::command]
 async fn edit_account(app: AppHandle, id: String, edit: AccountEdit) -> Result<()> {
-    accounts::edit(&app, &id, edit)
+    accounts::edit(core(&app), &id, edit)
 }
 
 /// Sets the account aside, or takes it back into use.
 #[tauri::command]
 async fn pause_account(app: AppHandle, id: String, paused: bool) -> Result<()> {
-    accounts::pause(&app, &id, paused)
+    accounts::pause(core(&app), &id, paused)
 }
 
 #[tauri::command]
 async fn move_account(app: AppHandle, id: String, to: usize) -> Result<()> {
-    accounts::reorder(&app, &id, to)
+    accounts::reorder(core(&app), &id, to)
 }
 
 #[tauri::command]
 async fn list_mcp_servers(app: AppHandle, id: String) -> Result<Vec<share::McpServer>> {
-    let account = accounts::find(&app, &id)?;
+    let account = accounts::find(core(&app), &id)?;
     let store = store(&app);
     share::mcp_servers(
         &store.account_home(&id),
@@ -115,17 +103,17 @@ async fn list_mcp_servers(app: AppHandle, id: String) -> Result<Vec<share::McpSe
 
 #[tauri::command]
 async fn remove_account(app: AppHandle, id: String) -> Result<()> {
-    accounts::remove(&app, &id).await
+    accounts::remove(core(&app), &id).await
 }
 
 #[tauri::command]
 async fn refresh_account(app: AppHandle, id: String) -> Result<()> {
-    accounts::refresh(&app, &id).await
+    accounts::refresh(core(&app), &id).await
 }
 
 #[tauri::command]
 async fn refresh_all(app: AppHandle) {
-    accounts::refresh_all(&app).await
+    accounts::refresh_all(core(&app)).await
 }
 
 #[tauri::command]
@@ -246,8 +234,8 @@ async fn set_project_start(
 
 #[tauri::command]
 async fn list_models(app: AppHandle, account_id: String) -> Result<Vec<Model>> {
-    let home = store(&app).account_home(&accounts::find(&app, &account_id)?.id);
-    agy::models(&app, &account_id, &home).await
+    let home = store(&app).account_home(&accounts::find(core(&app), &account_id)?.id);
+    agy::models(core(&app), &account_id, &home).await
 }
 
 /// Points the project at a folder that was moved. Everything else stays.
@@ -295,7 +283,7 @@ async fn move_project(app: AppHandle, id: String, target: String) -> Result<()> 
 
 #[tauri::command]
 async fn assign_project(app: AppHandle, id: String, account_id: String) -> Result<()> {
-    accounts::find(&app, &account_id)?;
+    accounts::find(core(&app), &account_id)?;
     update(&app, |data| {
         let project = data
             .projects
@@ -309,7 +297,7 @@ async fn assign_project(app: AppHandle, id: String, account_id: String) -> Resul
 
 /// Uses the account for the folder, which becomes a project if it isn't one yet.
 async fn use_account(app: &AppHandle, folder: String, account_id: String) -> Result<()> {
-    accounts::usable(app, &account_id)?;
+    accounts::usable(core(app), &account_id)?;
     let id = add_project(app.clone(), folder).await?;
     assign_project(app.clone(), id, account_id).await
 }
@@ -353,15 +341,15 @@ async fn restore_project(app: AppHandle, removed: RemovedProject) -> Result<()> 
 async fn open_project(app: AppHandle, id: String, account_id: Option<String>) -> Result<bool> {
     match account_id {
         // Only this time: the project keeps its account.
-        Some(account) => launch::open_as(&app, &id, launch::Start::New, Some(&account)).await,
-        None => switch::open_project(&app, &id).await,
+        Some(account) => launch::open_as(core(&app), &id, launch::Start::New, Some(&account)).await,
+        None => switch::open_project(core(&app), &id).await,
     }
 }
 
 /// Opens the project at its last conversation.
 #[tauri::command]
 async fn resume_project(app: AppHandle, id: String) -> Result<bool> {
-    switch::resume(&app, &id).await
+    switch::resume(core(&app), &id).await
 }
 
 /// Looks through the conversations of all accounts.
@@ -406,7 +394,7 @@ async fn talk(
     place: talks::Place,
     id: String,
 ) -> Result<talks::Content> {
-    let home = store(app).account_home(&accounts::find(app, account_id)?.id);
+    let home = store(app).account_home(&accounts::find(core(app), account_id)?.id);
     tauri::async_runtime::spawn_blocking(move || talks::content(&home, place, &id))
         .await
         .map_err(|e| Problem::with("unknown", e))?
@@ -442,7 +430,10 @@ async fn export_talk(
         return Err(Problem::new("table_failed"));
     }
     let content = talk(&app, &account_id, place, id).await?;
-    let [user, agent] = lang::pick(&app, [["You", "Agent"], ["你", "Agent"], ["你", "Agent"]]);
+    let [user, agent] = lang::pick(
+        core(&app),
+        [["You", "Agent"], ["你", "Agent"], ["你", "Agent"]],
+    );
     std::fs::write(path, talks::markdown(&title, &content, user, agent))
         .map_err(|e| Problem::with("table_failed", e))
 }
@@ -466,7 +457,7 @@ async fn list_commits(app: AppHandle, id: String) -> Result<Option<Vec<commits::
 /// What an account needs, and whether it has it.
 #[tauri::command]
 async fn check_account(app: AppHandle, id: String) -> Result<Vec<health::Check>> {
-    health::look(&app, &id).await
+    health::look(core(&app), &id).await
 }
 
 /// The tokens all accounts used, as far as their transcripts go back.
@@ -481,7 +472,7 @@ async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
 /// What the quota checks of the last 30 days said.
 #[tauri::command]
 fn quota_history(app: AppHandle, account_id: String) -> Result<Vec<history::Point>> {
-    let id = accounts::find(&app, &account_id)?.id;
+    let id = accounts::find(core(&app), &account_id)?.id;
     let home = store(&app).account_home(&id);
     Ok(history::read(&home))
 }
@@ -495,7 +486,7 @@ async fn resume_found(
     conversation_id: String,
     folder: String,
 ) -> Result<bool> {
-    switch::can_resume(&app, &account_id, &conversation_id).await?;
+    switch::can_resume(core(&app), &account_id, &conversation_id).await?;
     let known = store(&app)
         .data()
         .projects
@@ -511,13 +502,13 @@ async fn resume_found(
         }
     };
     let start = launch::Start::Conversation(&conversation_id);
-    launch::open_as(&app, &project, start, Some(&account_id)).await
+    launch::open_as(core(&app), &project, start, Some(&account_id)).await
 }
 
 /// Brings the terminal of a task to the front.
 #[tauri::command]
 async fn show_terminal(app: AppHandle, account_id: String, id: String) -> Result<()> {
-    if tasks::show(&app, &account_id, &id).await {
+    if tasks::show(core(&app), &account_id, &id).await {
         Ok(())
     } else {
         Err(Problem::new("terminal_gone"))
@@ -527,18 +518,18 @@ async fn show_terminal(app: AppHandle, account_id: String, id: String) -> Result
 /// Starts agy's web page for the project.
 #[tauri::command]
 async fn open_in_browser(app: AppHandle, id: String) -> Result<bool> {
-    launch::open_project_at(&app, &id, launch::Start::Browser).await
+    launch::open_project_at(core(&app), &id, launch::Start::Browser).await
 }
 
 /// Moves the project to the suggested account and opens it there.
 #[tauri::command]
 async fn switch_project(app: AppHandle, id: String) -> Result<()> {
-    switch::switch(&app, &id, false).await.map(drop)
+    switch::switch(core(&app), &id, false).await.map(drop)
 }
 
 #[tauri::command]
 async fn open_app(app: AppHandle, account_id: String) -> Result<()> {
-    desktop::open(&app, &account_id)
+    desktop::open(core(&app), &account_id)
 }
 
 /// Shows the project's or the account's folder in the system's file manager.
@@ -549,7 +540,7 @@ async fn open_folder(app: AppHandle, id: String) -> Result<()> {
         let project = store.data().projects.iter().find(|p| p.id == id).cloned();
         match project {
             Some(project) => PathBuf::from(project.path),
-            None => store.account_home(&accounts::find(&app, &id)?.id),
+            None => store.account_home(&accounts::find(core(&app), &id)?.id),
         }
     };
     if !folder.is_dir() {
@@ -601,7 +592,7 @@ async fn create_shortcut(app: AppHandle, account_id: String) -> Result<()> {
 
 #[tauri::command]
 async fn open_app_logs(app: AppHandle, account_id: String) -> Result<()> {
-    accounts::find(&app, &account_id)?;
+    accounts::find(core(&app), &account_id)?;
     let logs = desktop::logs(&store(&app).account_home(&account_id))
         .ok_or_else(|| Problem::new("no_logs"))?;
     app.opener()
@@ -611,12 +602,12 @@ async fn open_app_logs(app: AppHandle, account_id: String) -> Result<()> {
 
 #[tauri::command]
 async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
-    desktop::close(&app, &account_id).await
+    desktop::close(core(&app), &account_id).await
 }
 
 #[tauri::command]
 async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
-    switch::check(&app, &mut settings.switch_accounts);
+    switch::check(core(&app), &mut settings.switch_accounts);
     settings.zoom = settings.zoom.clamp(window::ZOOM.0, window::ZOOM.1);
     let (path_changed, hotkey) = {
         let store = store(&app);
@@ -637,7 +628,7 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     window::apply_appearance(&app);
     window::follow_mini(&app);
     if path_changed {
-        agy::detect(&app).await;
+        agy::detect(core(&app)).await;
         publish(&app);
     }
     Ok(())
@@ -707,11 +698,11 @@ struct Extras {
 /// What the account's agy and app can use.
 #[tauri::command]
 async fn list_extras(app: AppHandle, id: String) -> Result<Extras> {
-    let account = accounts::find(&app, &id)?;
+    let account = accounts::find(core(&app), &id)?;
     let home = store(&app).account_home(&id);
     Ok(Extras {
         skills: share::account_skills(&home)?,
-        plugins: agy::plugins(&app, &home).await?,
+        plugins: agy::plugins(core(&app), &home).await?,
         servers: share::account_servers(&home, &account.shared_mcp)?,
     })
 }
@@ -735,44 +726,44 @@ async fn turn_extra(
         return Err(Problem::new("extra_missing"));
     }
     let home = store(&app).account_home(&id);
-    agy::turn(&app, &home, &kind, &name, on).await
+    agy::turn(core(&app), &home, &kind, &name, on).await
 }
 
 #[tauri::command]
 async fn list_conversations(app: AppHandle, id: String) -> Result<Vec<agy::Conversation>> {
-    let home = store(&app).account_home(&accounts::find(&app, &id)?.id);
-    agy::conversations(&app, &home).await
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    agy::conversations(core(&app), &home).await
 }
 
 /// Deletes the chosen conversations, except those that were opened meanwhile.
 #[tauri::command]
 async fn delete_conversations(app: AppHandle, id: String, ids: Vec<String>) -> Result<()> {
-    let home = store(&app).account_home(&accounts::find(&app, &id)?.id);
-    let ids: Vec<String> = agy::conversations(&app, &home)
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    let ids: Vec<String> = agy::conversations(core(&app), &home)
         .await?
         .into_iter()
         .filter(|c| !c.open && ids.contains(&c.id))
         .map(|c| c.id)
         .collect();
-    agy::delete_conversations(&app, &home, &ids).await?;
+    agy::delete_conversations(core(&app), &home, &ids).await?;
     publish(&app);
     Ok(())
 }
 
 #[tauri::command]
 async fn report(app: AppHandle) -> String {
-    report::text(&app)
+    report::text(core(&app))
 }
 
 #[tauri::command]
 async fn detect_agy(app: AppHandle) {
-    agy::detect(&app).await;
+    agy::detect(core(&app)).await;
     publish(&app);
 }
 
 #[tauri::command]
 async fn install_agy(app: AppHandle) -> Result<()> {
-    agy::install(&app).await
+    agy::install(core(&app)).await
 }
 
 /// Writes a table to the place the user picked.
@@ -791,12 +782,12 @@ async fn save_table(path: String, text: String) -> Result<()> {
 
 #[tauri::command]
 async fn save_backup(app: AppHandle, path: String) -> Result<()> {
-    backup::save(&app, Path::new(&path))
+    backup::save(core(&app), Path::new(&path))
 }
 
 #[tauri::command]
 async fn restore_backup(app: AppHandle, path: String) -> Result<backup::Restored> {
-    let restored = backup::restore(&app, Path::new(&path))?;
+    let restored = backup::restore(core(&app), Path::new(&path))?;
     window::apply_appearance(&app);
     window::follow_mini(&app);
     Ok(restored)
@@ -835,9 +826,9 @@ async fn dismiss_recovery(app: AppHandle) {
 #[tauri::command]
 async fn open_help_link(app: AppHandle, account_id: Option<String>) -> Result<()> {
     let id = account_id.as_deref();
-    let Some(link) = accounts::help_link(&app, id).await? else {
+    let Some(link) = accounts::help_link(core(&app), id).await? else {
         let solved = match id {
-            Some(id) => accounts::find(&app, id)?.problem.is_none(),
+            Some(id) => accounts::find(core(&app), id)?.problem.is_none(),
             None => false,
         };
         return if solved {
@@ -896,11 +887,11 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(10));
             });
             std::thread::spawn(move || loop {
-                desktop::look_for_windows(&windows);
+                desktop::look_for_windows(core(&windows));
                 std::thread::sleep(Duration::from_secs(3));
             });
             let watched = handle.clone();
-            std::thread::spawn(move || tasks::watch(&watched));
+            std::thread::spawn(move || tasks::watch(core(&watched)));
             hotkey::restore(&handle);
             window::follow_mini(&handle);
             tray::create(&handle)?;
@@ -910,11 +901,11 @@ pub fn run() {
                 window::show(&handle);
             }
             tauri::async_runtime::spawn(async move {
-                agy::detect(&handle).await;
+                agy::detect(core(&handle)).await;
                 publish(&handle);
                 loop {
-                    accounts::refresh_due(&handle).await;
-                    switch::run_due(&handle).await;
+                    accounts::refresh_due(core(&handle)).await;
+                    switch::run_due(core(&handle)).await;
                     tokio::time::sleep(Duration::from_secs(30)).await;
                 }
             });

@@ -1,21 +1,30 @@
-//! What Antigravity Agent knows and does without a window: the saved data, how agy is
-//! started for one account, and what can be read from its files. Nothing here depends on
-//! Tauri, so the command line can use it, too.
+//! What Antigravity Agent knows and does without a window: accounts and their quota, how agy
+//! and the desktop app are started for one of them, switching, tasks, and what can be read
+//! from their files. Nothing here depends on Tauri.
 
 pub mod accounts;
 pub mod agy;
 pub mod alerts;
+pub mod backup;
 pub mod commits;
+pub mod core;
 pub mod desktop;
 pub mod editors;
 pub mod focus;
 pub mod git;
+pub mod health;
 pub mod history;
+pub mod hub;
+pub mod lang;
+pub mod launch;
+pub mod local;
 pub mod model;
 pub mod proxy;
 pub mod remote;
+pub mod report;
 pub mod search;
 pub mod share;
+pub mod signin;
 pub mod store;
 pub mod switch;
 pub mod talks;

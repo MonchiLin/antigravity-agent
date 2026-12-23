@@ -1,10 +1,13 @@
-//! What is worth telling the user about the quota of an account.
+//! Tells the user when an account is about to run out, and when it can be used
+//! again.
 
 use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::model::{Quota, QuotaBucket};
+use crate::core::Core;
+use crate::lang::pick;
+use crate::model::{Account, Quota, QuotaBucket};
 
 /// Remaining shares that are worth a notification, from the first to the last.
 pub const LEVELS: [f64; 2] = [0.25, 0.10];
@@ -97,4 +100,102 @@ impl News {
             recovered,
         }
     }
+}
+
+fn text(news: &News, app: &Core) -> String {
+    let window = match news.window.as_str() {
+        "weekly" => pick(app, ["weekly", "每周", "每週"]),
+        "5h" => pick(app, ["5-hour", "5 小时", "5 小時"]),
+        _ => "",
+    };
+    let name = format!("{} {window}", news.group);
+    let name = name.trim();
+    // Rounded down, like in the window.
+    let left = (news.left * 100.0).floor();
+    let wait = (!news.recovered)
+        .then(|| news.resets_at.as_deref().and_then(parse))
+        .flatten()
+        .map(|at| (at - OffsetDateTime::now_utc()).whole_minutes())
+        .filter(|minutes| *minutes > 0)
+        .map(|minutes| wait(app, minutes))
+        .unwrap_or_default();
+    pick(
+        app,
+        [
+            format!("{name}: {left}% left{wait}"),
+            format!("{name}：剩余 {left}%{wait}"),
+            format!("{name}：剩餘 {left}%{wait}"),
+        ],
+    )
+}
+
+fn wait(app: &Core, minutes: i64) -> String {
+    let (days, hours) = (minutes / 1440, minutes / 60);
+    let [en, cn, tw] = if days > 0 {
+        [
+            format!("{days} d"),
+            format!("{days} 天"),
+            format!("{days} 天"),
+        ]
+    } else if hours > 0 {
+        [
+            format!("{hours} h"),
+            format!("{hours} 小时"),
+            format!("{hours} 小時"),
+        ]
+    } else {
+        [
+            format!("{minutes} min"),
+            format!("{minutes} 分钟"),
+            format!("{minutes} 分鐘"),
+        ]
+    };
+    pick(
+        app,
+        [
+            format!(", resets in {en}"),
+            format!("，{cn}后重置"),
+            format!("，{tw}後重置"),
+        ],
+    )
+}
+
+/// One notification for everything new about the account.
+pub fn show(app: &Core, account: &Account, news: &[News]) {
+    if news.is_empty() {
+        return;
+    }
+    let name = &account.name;
+    let recovered = news.iter().all(|n| n.recovered);
+    let title = if recovered && !account.alerts.is_empty() {
+        // Something else is still low, so don't promise that it works again.
+        pick(
+            app,
+            [
+                format!("{name}: some quota is back"),
+                format!("{name} 的部分额度已恢复"),
+                format!("{name} 的部分額度已恢復"),
+            ],
+        )
+    } else if recovered {
+        pick(
+            app,
+            [
+                format!("{name} can be used again"),
+                format!("{name} 的额度已恢复"),
+                format!("{name} 的額度已恢復"),
+            ],
+        )
+    } else {
+        pick(
+            app,
+            [
+                format!("{name} is running low"),
+                format!("{name} 的额度不多了"),
+                format!("{name} 的額度不多了"),
+            ],
+        )
+    };
+    let lines: Vec<String> = news.iter().map(|n| text(n, app)).collect();
+    app.host().notify(title, lines.join("\n"));
 }

@@ -11,8 +11,8 @@ use tauri::{
 };
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
-use crate::model::{Problem, Result, Theme};
 use crate::store::{publish, shell, store, update};
+use antigravity_agent_core::model::{Problem, Result, Theme};
 
 pub const MAIN: &str = "main";
 pub const MINI: &str = "mini";
@@ -406,7 +406,9 @@ pub fn hide(app: &AppHandle) {
                 return;
             }
             // The user is in the browser and comes back to paste the code.
-            if shell.sign_in.lock().await.is_none() && !shell.dialog_open.load(Ordering::SeqCst) {
+            if store(&app).sign_in.lock().await.is_none()
+                && !shell.dialog_open.load(Ordering::SeqCst)
+            {
                 break;
             }
         }

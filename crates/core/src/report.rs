@@ -4,15 +4,13 @@
 use std::fmt::Write;
 use std::path::Path;
 
-use tauri::AppHandle;
-
-use crate::launch;
+use crate::core::Core;
 use crate::model::Account;
-use crate::store::store;
+use crate::terminals;
 use crate::{agy, desktop};
 
-pub fn text(app: &AppHandle) -> String {
-    let store = store(app);
+pub fn text(app: &Core) -> String {
+    let store = app.store();
     let data = store.data().clone();
     let agy = store.agy.lock().unwrap().clone();
     let settings = &data.settings;
@@ -21,17 +19,14 @@ pub fn text(app: &AppHandle) -> String {
         let _ = writeln!(text, "{name}: {value}");
     };
 
-    line("Antigravity Agent", app.package_info().version.to_string());
+    line("Antigravity Agent", env!("CARGO_PKG_VERSION").to_owned());
     let system = os_info::get();
     line(
         "System",
         format!("{} {}", system.os_type(), system.version()),
     );
     line("Processor", std::env::consts::ARCH.to_owned());
-    line(
-        "Browser engine",
-        tauri::webview_version().unwrap_or_else(|_| "unknown".into()),
-    );
+    line("Browser engine", app.host().engine());
     line(
         "agy",
         match &agy {
@@ -63,7 +58,7 @@ pub fn text(app: &AppHandle) -> String {
         settings
             .terminal
             .clone()
-            .or_else(|| launch::terminals().first().map(|t| t.id.to_owned()))
+            .or_else(|| terminals::terminals().first().map(|t| t.id.to_owned()))
             .unwrap_or_else(|| "none".into()),
     );
     line(

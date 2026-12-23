@@ -5,17 +5,15 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-pub use antigravity_agent_core::store::Store;
+use antigravity_agent_core::core::{Core, Host};
+use antigravity_agent_core::store::Store;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::model::{Data, Result, Snapshot};
-use crate::signin::Session;
-use crate::tray;
+use crate::{notify, tray};
 
 #[derive(Default)]
 pub struct Shell {
-    pub sign_in: tokio::sync::Mutex<Option<Session>>,
-    /// Google's page for the problem that ended the last sign-in.
-    pub sign_in_link: Mutex<Option<String>>,
     /// Kept open, because on Linux it hands out the copied text itself.
     pub clipboard: Mutex<Option<arboard::Clipboard>>,
     /// Counts how often the window was shown or hidden, to tell whether it still
@@ -28,6 +26,25 @@ pub struct Shell {
     pub tray_menu: Mutex<Vec<tray::Entry>>,
 }
 
+struct Window(AppHandle);
+
+impl Host for Window {
+    fn notify(&self, title: String, body: String) {
+        notify::show(&self.0, title, body);
+    }
+
+    fn open_page(&self, url: &str) -> std::result::Result<(), String> {
+        self.0
+            .opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| e.to_string())
+    }
+
+    fn engine(&self) -> String {
+        tauri::webview_version().unwrap_or_else(|_| "unknown".into())
+    }
+}
+
 /// Has the windows and the tray follow the store from now on.
 pub fn connect(app: &AppHandle, store: Store) {
     let handle = app.clone();
@@ -35,16 +52,22 @@ pub fn connect(app: &AppHandle, store: Store) {
         let _ = handle.emit("state", snapshot(&handle));
         tray::rebuild(&handle);
     });
+    let runtime = tauri::async_runtime::handle().inner().clone();
     app.manage(Shell::default());
-    app.manage(store);
+    app.manage(Core::new(store, Window(app.clone()), runtime));
 }
 
-pub fn store(app: &AppHandle) -> tauri::State<'_, Store> {
-    app.state::<Store>()
+/// What everything without a window works with.
+pub fn core(app: &AppHandle) -> &Core {
+    app.state::<Core>().inner()
 }
 
-pub fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
-    app.state::<Shell>()
+pub fn store(app: &AppHandle) -> &Store {
+    core(app).store()
+}
+
+pub fn shell(app: &AppHandle) -> &Shell {
+    app.state::<Shell>().inner()
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {

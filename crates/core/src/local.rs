@@ -8,11 +8,10 @@ use std::io::Write;
 use std::path::Path;
 
 use serde_json::Value;
-use tauri::AppHandle;
 use uuid::Uuid;
 
+use crate::core::Core;
 use crate::model::{Problem, Result};
-use crate::store::store;
 use crate::{accounts, agy};
 
 const TOKEN: &str = "antigravity-oauth-token";
@@ -25,12 +24,12 @@ struct SignIn {
     unified: bool,
 }
 
-pub async fn import(app: &AppHandle, name: &str) -> Result<String> {
+pub async fn import(app: &Core, name: &str) -> Result<String> {
     let name = accounts::valid_name(name)?;
     agy::ready(app).await?;
-    let real_home = store(app).real_home.clone();
+    let real_home = app.store().real_home.clone();
     // The system may ask the user for permission, so don't block other work.
-    let sign_in = tauri::async_runtime::spawn_blocking({
+    let sign_in = tokio::task::spawn_blocking({
         let real_home = real_home.clone();
         move || find(&real_home)
     })
@@ -38,7 +37,7 @@ pub async fn import(app: &AppHandle, name: &str) -> Result<String> {
     .map_err(|e| Problem::with("local_unreadable", e))??;
 
     let id = Uuid::new_v4().to_string();
-    let home = store(app).create_pending_home(&id)?;
+    let home = app.store().create_pending_home(&id)?;
     let result = async {
         write(&sign_in, &real_home, &home).map_err(|e| Problem::with("storage", e))?;
         let email = agy::email(app, &home).await.map_err(|mut problem| {
@@ -52,12 +51,12 @@ pub async fn import(app: &AppHandle, name: &str) -> Result<String> {
     .await;
     match result {
         Ok(()) => {
-            store(app).confirm_home(&id);
+            app.store().confirm_home(&id);
             accounts::refresh_in_background(app, id.clone());
             Ok(id)
         }
         Err(problem) => {
-            store(app).discard_pending_home(&id);
+            app.store().discard_pending_home(&id);
             Err(problem)
         }
     }

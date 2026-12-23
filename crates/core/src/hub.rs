@@ -4,7 +4,7 @@
 //! so the answer can't come from another account or from the user's own app.
 //! The reply holds the email address but no sign-in.
 
-pub use antigravity_agent_core::model::AppAccount;
+pub use crate::model::AppAccount;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpStream};
@@ -12,10 +12,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Deserialize;
-use tauri::AppHandle;
 
+use crate::core::Core;
 use crate::desktop;
-use crate::store::{publish, store};
 
 const STATUS: &str = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
 const MAX_REPLY: u64 = 4 * 1024 * 1024;
@@ -28,7 +27,7 @@ struct Hub {
 }
 
 /// Checks in the background, because the app needs a while to start.
-pub fn check(app: &AppHandle, id: &str, home: PathBuf) {
+pub fn check(app: &Core, id: &str, home: PathBuf) {
     let (app, id) = (app.clone(), id.to_owned());
     set(&app, &id, AppAccount::Checking);
     std::thread::spawn(move || {
@@ -37,7 +36,7 @@ pub fn check(app: &AppHandle, id: &str, home: PathBuf) {
             // Signing in inside the app can take longer than starting it.
             if let Some(email) = signed_in_email(&home) {
                 let expected = {
-                    let store = store(&app);
+                    let store = app.store();
                     let data = store.data();
                     let Some(account) = data.accounts.iter().find(|a| a.id == id) else {
                         return;
@@ -55,28 +54,28 @@ pub fn check(app: &AppHandle, id: &str, home: PathBuf) {
             set(&app, &id, AppAccount::Unknown);
         } else {
             // Closed again before it could be asked.
-            let store = store(&app);
+            let store = app.store();
             let mut known = store.app_accounts.lock().unwrap();
             if known.get(&id) == Some(&AppAccount::Checking) {
                 known.remove(&id);
                 drop(known);
-                publish(&app);
+                app.publish();
             }
         }
     });
 }
 
-pub fn stopped(app: &AppHandle, id: &str) {
+pub fn stopped(app: &Core, id: &str) {
     set(app, id, AppAccount::Stopped);
 }
 
-fn set(app: &AppHandle, id: &str, value: AppAccount) {
-    store(app)
+fn set(app: &Core, id: &str, value: AppAccount) {
+    app.store()
         .app_accounts
         .lock()
         .unwrap()
         .insert(id.to_owned(), value);
-    publish(app);
+    app.publish();
 }
 
 fn signed_in_email(home: &Path) -> Option<String> {

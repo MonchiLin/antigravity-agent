@@ -8,12 +8,12 @@ use std::{env, fs};
 
 use serde::Serialize;
 
-use crate::agy;
-use crate::alerts::is_past;
-use crate::model::{now, Account, Data, Project, Quota, QuotaBucket};
-use crate::remote;
 use crate::shortcut::{FOLDER, PROJECT, USE};
-use crate::switch::plain;
+use antigravity_agent_core::agy;
+use antigravity_agent_core::alerts::is_past;
+use antigravity_agent_core::model::{now, Account, Data, Project, Quota, QuotaBucket};
+use antigravity_agent_core::remote;
+use antigravity_agent_core::switch::plain;
 
 const HELP: &str = "\
 Shows the quota of your Antigravity Agent accounts and opens projects.

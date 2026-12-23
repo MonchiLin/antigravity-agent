@@ -4,16 +4,14 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
-use tauri::AppHandle;
-
-pub use antigravity_agent_core::terminals::terminals;
+use crate::terminals::terminals;
 #[cfg(windows)]
-use antigravity_agent_core::terminals::windows_terminal;
+use crate::terminals::windows_terminal;
 #[cfg(target_os = "linux")]
-use antigravity_agent_core::terminals::LINUX_TERMINALS;
+use crate::terminals::LINUX_TERMINALS;
 
+use crate::core::Core;
 use crate::model::{now, Problem, Result};
-use crate::store::{store, update};
 use crate::{accounts, agy, git, remote, share};
 
 #[derive(Clone, Copy)]
@@ -97,19 +95,19 @@ pub fn arguments(text: &str) -> Result<Vec<String>> {
 
 /// Opens the project in a terminal. Tells whether it got the model that was chosen
 /// for it.
-pub async fn open_project_at(app: &AppHandle, project_id: &str, start: Start<'_>) -> Result<bool> {
+pub async fn open_project_at(app: &Core, project_id: &str, start: Start<'_>) -> Result<bool> {
     open_as(app, project_id, start, None).await
 }
 
 /// The same, but with another account than the project's. The project keeps its own.
 pub async fn open_as(
-    app: &AppHandle,
+    app: &Core,
     project_id: &str,
     start: Start<'_>,
     account: Option<&str>,
 ) -> Result<bool> {
     let (project, terminal) = {
-        let store = store(app);
+        let store = app.store();
         let data = store.data();
         let project = data
             .projects
@@ -134,12 +132,12 @@ pub async fn open_as(
     }
     let binary = agy::ready(app).await?;
     let (home, env) = {
-        let store = store(app);
+        let store = app.store();
         let home = store.account_home(&account.id);
         let env = git::environment(&home, &store.real_home, &account)?;
         (home, env)
     };
-    share::refresh_mcp(&home, &store(app).real_home, &account)?;
+    share::refresh_mcp(&home, &app.store().real_home, &account)?;
     let terminals = terminals();
     let terminal = terminal
         .filter(|id| terminals.iter().any(|t| t.id == id))
@@ -200,7 +198,7 @@ pub async fn open_as(
         }
     }
     .map_err(|e| Problem::with("terminal_failed", e))?;
-    update(app, |data| {
+    app.update(|data| {
         accounts::mark_used(data, &account.id);
         // That was the last step.
         data.settings.guide_done = true;
