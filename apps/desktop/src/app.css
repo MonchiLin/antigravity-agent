@@ -1,5 +1,3 @@
-/* Styles without a layer win, whatever their selectors are. So the pages that aren't
-   redesigned yet can't change the new components. */
-@import "./styles.css" layer(old);
+@import "./base.css";
 @import "@antigravity-agent/ui/styles.css";
-@import "./home.css";
+@import "./parts.css";

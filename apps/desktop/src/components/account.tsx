@@ -16,16 +16,6 @@ import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { HelpLink, Notify } from "./ui";
 
-/** The account's colour and name. */
-export function Who({ account }: { account: Account }) {
-  return (
-    <span className="who" data-color={account.color}>
-      <i className="dot" />
-      <span title={account.name}>{account.name}</span>
-    </span>
-  );
-}
-
 /** What is wrong with the account, with the way to solve it. */
 export function AccountProblem({ account }: { account: Account }) {
   const { t } = useI18n();

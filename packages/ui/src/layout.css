@@ -466,7 +466,7 @@
   pointer-events: auto;
 }
 
-.ui-cell > :is(span, strong, p, small):not([class]) {
+.ui-cell > :is(span, strong, p, small):not([class^="ui-"]) {
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -4,7 +4,7 @@
 
 让多个 Google 账号各自使用 Antigravity 桌面 App 和 CLI（`agy`），互不影响。工作项目用工作账号，个人项目用个人账号，打开项目时自动对应。
 
-![概览：需要处理的事、各账号的额度和今天的用量](docs/screenshot.png)
+![概览：需要处理的事、各账号的额度，以及一个账号的详情](docs/screenshot.png)
 
 ## 功能
 

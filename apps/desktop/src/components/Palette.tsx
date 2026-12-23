@@ -391,10 +391,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
             title: command.title,
             about: about(command),
             hint: hint && (
-              <span className="palette-hint" data-color={color}>
-                {color !== undefined && <i className="dot" />}
+              <>
+                {color !== undefined && <i className="hue" style={{ background: `var(--ui-hue-${color})` }} />}
                 {hint}
-              </span>
+              </>
             ),
             run: () => {
               command.run();
