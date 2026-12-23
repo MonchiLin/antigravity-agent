@@ -33,11 +33,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: 最新版 agy 的账号隔离检查失败
+          TITLE: The latest agy may not keep accounts apart
           SUMMARY: ${{ steps.isolation.outputs.summary }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           open=$(gh issue list --state open --limit 500 --json title --jq '[.[] | select(.title == env.TITLE)] | length')
           if [ "$open" -eq 0 ]; then
-            gh issue create --title "$TITLE" --label bug --body "$(printf '每天的自动检查发现，最新版 `agy` 可能不再把账号分开：\n\n%s\n\n[查看记录](%s)。确认前请不要升级 `agy`。' "$SUMMARY" "$RUN")"
+            gh issue create --title "$TITLE" --label bug --body "$(printf 'The daily check found that the latest `agy` may no longer keep accounts apart:\n\n%s\n\n[See the log](%s). Please don't update `agy` until this is confirmed.' "$SUMMARY" "$RUN")"
           fi
