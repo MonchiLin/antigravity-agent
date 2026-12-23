@@ -219,7 +219,8 @@ textarea.ui-input {
   border-color: var(--ui-red);
 }
 
-.ui-input:focus-visible {
+/* Always, because typing goes there. */
+.ui-input:focus {
   outline: 2px solid var(--ui-teal);
   outline-offset: -1px;
 }

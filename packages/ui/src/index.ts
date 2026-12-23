@@ -19,3 +19,13 @@ export {
   Table,
   Tabs,
 } from "./layout";
+export {
+  type Command,
+  CommandPalette,
+  Dialog,
+  Menu,
+  type MenuItem,
+  type Message,
+  Messages,
+  Note,
+} from "./overlays";
