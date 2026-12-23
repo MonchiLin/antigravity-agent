@@ -269,6 +269,12 @@ export function SettingsDialog({
         checked={settings.closeToTray}
         onChange={(closeToTray) => change({ closeToTray })}
       />
+      <Check
+        label={t("miniWindow")}
+        hint={t("miniWindowHint")}
+        checked={settings.miniWindow}
+        onChange={(miniWindow) => change({ miniWindow })}
+      />
       <div className="row">
         <div>
           {t("agyLocation")}

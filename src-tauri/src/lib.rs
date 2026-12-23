@@ -516,11 +516,22 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
         Ok(())
     })?;
     window::apply_appearance(&app);
+    window::follow_mini(&app);
     if path_changed {
         agy::detect(&app).await;
         publish(&app);
     }
     Ok(())
+}
+
+#[tauri::command]
+fn show_window(app: AppHandle) {
+    window::show(&app);
+}
+
+#[tauri::command]
+fn fit_mini(app: AppHandle, height: f64) {
+    window::fit_mini(&app, height);
 }
 
 /// Asks the system, because the user can also change this in its settings.
@@ -644,6 +655,7 @@ async fn save_backup(app: AppHandle, path: String) -> Result<()> {
 async fn restore_backup(app: AppHandle, path: String) -> Result<backup::Restored> {
     let restored = backup::restore(&app, Path::new(&path))?;
     window::apply_appearance(&app);
+    window::follow_mini(&app);
     Ok(restored)
 }
 
@@ -740,6 +752,7 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(3));
             });
             hotkey::restore(&handle);
+            window::follow_mini(&handle);
             tray::create(&handle)?;
             let args: Vec<String> = std::env::args().collect();
             let quiet = shortcut::follow(&handle, &args);
@@ -758,10 +771,19 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            let app = window.app_handle();
+            if matches!(event, WindowEvent::Moved(_)) && window.label() == window::MINI {
+                window::mini_moved(app);
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if store(window.app_handle()).data().settings.close_to_tray {
-                    api.prevent_close();
-                    window::hide(window.app_handle());
+                api.prevent_close();
+                if window.label() == window::MINI {
+                    let _ = window::turn_mini(app, false);
+                } else if store(app).data().settings.close_to_tray {
+                    window::hide(app);
+                } else {
+                    // Said outright, because the small window may still be open.
+                    app.exit(0);
                 }
             }
         })
@@ -795,6 +817,8 @@ pub fn run() {
             open_in_browser,
             search_conversations,
             token_usage,
+            show_window,
+            fit_mini,
             quota_history,
             resume_found,
             open_app,
@@ -827,13 +851,13 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("failed to start Antigravity Agent")
-        .run(|app, event| match event {
+        .run(|_app, event| match event {
             // Without a window the app goes on in the tray, until it is told to quit.
             RunEvent::ExitRequested {
                 code: None, api, ..
-            } if store(app).data().settings.close_to_tray => api.prevent_exit(),
+            } => api.prevent_exit(),
             #[cfg(target_os = "macos")]
-            RunEvent::Reopen { .. } => window::show(app),
+            RunEvent::Reopen { .. } => window::show(_app),
             _ => {}
         });
 }

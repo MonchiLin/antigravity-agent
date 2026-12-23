@@ -86,6 +86,8 @@ export type Settings = {
   agyPath: string | null;
   appPath: string | null;
   closeToTray: boolean;
+  /** The small window that stays in front of the others. */
+  miniWindow: boolean;
   refreshMinutes: number;
   quotaAlerts: boolean;
   hidePrivate: boolean;
@@ -229,6 +231,8 @@ export const backend = {
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
   /** Starts agy's web page for the project in a terminal, which shows its address. */
   openInBrowser: (id: string) => invoke<boolean>("open_in_browser", { id }),
+  showWindow: () => invoke<void>("show_window"),
+  fitMini: (height: number) => invoke<void>("fit_mini", { height }),
   quotaHistory: (accountId: string) => invoke<QuotaPoint[]>("quota_history", { accountId }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),

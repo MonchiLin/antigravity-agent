@@ -76,6 +76,7 @@ struct ProjectCopy {
 struct SettingsCopy {
     language: Option<String>,
     close_to_tray: Option<bool>,
+    mini_window: Option<bool>,
     account_order: Option<AccountOrder>,
     project_order: Option<ProjectOrder>,
     theme: Option<Theme>,
@@ -127,6 +128,7 @@ pub fn save(app: &AppHandle, path: &Path) -> Result<()> {
         settings: SettingsCopy {
             language: settings.language,
             close_to_tray: Some(settings.close_to_tray),
+            mini_window: Some(settings.mini_window),
             account_order: Some(settings.account_order),
             project_order: Some(settings.project_order),
             theme: Some(settings.theme),
@@ -237,6 +239,7 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
         let (new, old) = (&backup.settings, &mut data.settings);
         old.language = new.language.clone().or(old.language.take());
         old.close_to_tray = new.close_to_tray.unwrap_or(old.close_to_tray);
+        old.mini_window = new.mini_window.unwrap_or(old.mini_window);
         old.account_order = new.account_order.unwrap_or(old.account_order);
         old.project_order = new.project_order.unwrap_or(old.project_order);
         old.theme = new.theme.unwrap_or(old.theme);

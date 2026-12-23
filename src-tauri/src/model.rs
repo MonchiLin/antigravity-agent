@@ -276,6 +276,8 @@ pub struct Settings {
     pub agy_path: Option<String>,
     pub app_path: Option<String>,
     pub close_to_tray: bool,
+    /// The small window that stays in front of the others.
+    pub mini_window: bool,
     /// Minutes between quota checks. Zero turns them off.
     /// How the window lists accounts and projects. The order the user made by
     /// hand is kept whatever is chosen here.
@@ -313,6 +315,7 @@ impl Default for Settings {
             agy_path: None,
             app_path: None,
             close_to_tray: true,
+            mini_window: false,
             refresh_minutes: 15,
             quota_alerts: true,
             hide_private: false,
