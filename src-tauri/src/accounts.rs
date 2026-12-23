@@ -36,6 +36,19 @@ pub fn valid_name(name: &str) -> Result<String> {
 }
 
 /// Fails when another account already uses this Google login.
+/// Without empty and repeated ones, and none that is too long for the list.
+pub fn valid_tags(tags: Vec<String>) -> Vec<String> {
+    let mut valid: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag: String = tag.trim().chars().take(20).collect();
+        let known = |t: &String| t.to_lowercase() == tag.to_lowercase();
+        if !tag.is_empty() && !valid.iter().any(known) && valid.len() < 8 {
+            valid.push(tag);
+        }
+    }
+    valid
+}
+
 pub fn check_email(data: &Data, id: &str, email: &str) -> Result<()> {
     let taken = data.accounts.iter().find(|a| {
         a.id != id
@@ -56,6 +69,7 @@ pub fn blank(id: &str, name: &str) -> Account {
         name: name.to_owned(),
         email: None,
         note: String::new(),
+        tags: Vec::new(),
         color: 0,
         share_dev_config: true,
         share_ssh: false,
@@ -146,6 +160,7 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
         account.name = name;
         account.color = edit.color.min(COLORS - 1);
         account.note = edit.note.trim().to_owned();
+        account.tags = valid_tags(edit.tags);
         account.share_dev_config = edit.share_dev_config;
         account.share_ssh = edit.share_ssh;
         account.share_skills = edit.share_skills;

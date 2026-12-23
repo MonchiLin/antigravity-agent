@@ -1289,6 +1289,181 @@ code {
   border-top: 1px solid var(--line);
 }
 
+/* Several accounts at once, tags, and the health check */
+
+.account-line > input[type="checkbox"] {
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.account-line:has(> input[type="checkbox"]) {
+  grid-template-columns: 16px minmax(150px, 1fr) minmax(250px, 1.5fr) 112px 158px;
+}
+
+.account-line[data-picked] {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.several {
+  z-index: 2;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.bar.several p {
+  flex: 1 0 auto;
+}
+
+.several-tag {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.several-tag input {
+  width: 120px;
+}
+
+.switches {
+  margin-top: var(--gap);
+}
+
+.switches ul {
+  list-style: none;
+}
+
+.switches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.switches time {
+  min-width: 104px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+
+.switches svg {
+  width: 14px;
+  height: 14px;
+  color: var(--soft);
+}
+
+.switches small {
+  margin-left: auto;
+}
+
+.tag-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: none;
+  width: min(280px, 50%);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.tag-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tag-field .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px 0 8px;
+  background: var(--raised);
+  line-height: 22px;
+  color: var(--text);
+}
+
+.tag-field .tag button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--soft);
+}
+
+.tag-field .tag button:hover {
+  color: var(--text);
+}
+
+.tag-field .tag svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tag-field input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 80px;
+  min-height: 24px;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  outline: none;
+}
+
+.health {
+  max-width: 760px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.health li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+}
+
+.health li + li {
+  border-top: 1px solid var(--line);
+}
+
+.health li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.health small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.health [data-state="good"] > svg {
+  color: var(--good);
+}
+
+.health [data-state="notice"] > svg {
+  color: var(--wait);
+}
+
+.health [data-state="bad"] > svg {
+  color: var(--danger);
+}
+
+.icon-button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
 /* Tasks */
 
 .count {
@@ -1994,6 +2169,10 @@ th:first-child {
     grid-template-columns: 26px minmax(0, 1fr) auto;
   }
 
+  .account-line:has(> input[type="checkbox"]) {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+  }
+
   .account-line > .limits,
   .account-line > .line-note {
     grid-row: 2;
@@ -2072,6 +2251,11 @@ th:first-child {
     display: none;
   }
 
+  .switches small {
+    width: 100%;
+    margin-left: 0;
+  }
+
   .split,
   .split.settings {
     grid-template-columns: minmax(150px, 0.45fr) minmax(0, 1fr);
@@ -2130,7 +2314,7 @@ th:first-child {
     gap: 6px;
   }
 
-  .setting > :is(select, input:not([type="checkbox"]), textarea) {
+  .setting > :is(select, input:not([type="checkbox"]), textarea, .tag-field) {
     width: 100%;
   }
 

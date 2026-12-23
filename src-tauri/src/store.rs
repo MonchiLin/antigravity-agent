@@ -233,6 +233,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
         accounts: data.accounts,
         projects: data.projects,
         settings: data.settings,
+        switches: data.switches,
         agy,
         app,
         terminals: launch::terminals(),

@@ -8,6 +8,7 @@ mod desktop;
 mod editors;
 mod focus;
 mod git;
+mod health;
 mod history;
 mod hotkey;
 mod hub;
@@ -470,6 +471,12 @@ async fn list_commits(app: AppHandle, id: String) -> Result<Option<Vec<commits::
     Ok(commits::list(Path::new(&path)).await)
 }
 
+/// What an account needs, and whether it has it.
+#[tauri::command]
+async fn check_account(app: AppHandle, id: String) -> Result<Vec<health::Check>> {
+    health::look(&app, &id).await
+}
+
 /// The tokens all accounts used, as far as their transcripts go back.
 #[tauri::command]
 async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
@@ -534,7 +541,7 @@ async fn open_in_browser(app: AppHandle, id: String) -> Result<bool> {
 /// Moves the project to the suggested account and opens it there.
 #[tauri::command]
 async fn switch_project(app: AppHandle, id: String) -> Result<()> {
-    switch::switch(&app, &id).await.map(drop)
+    switch::switch(&app, &id, false).await.map(drop)
 }
 
 #[tauri::command]
@@ -946,6 +953,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             list_talks,
+            check_account,
             list_commits,
             show_terminal,
             read_talk,

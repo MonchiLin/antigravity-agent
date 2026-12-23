@@ -14,13 +14,15 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Desktop app for each account**: select Open App on an account to open a separate window signed in to it. The tray and desktop shortcuts can open it too.
 - **Your configuration**: new accounts can use the Skills, plugins and MCP servers you already have, chosen one by one. Each account can also have its own Git identity, SSH key and network proxy.
 
+- **Many accounts**: give accounts tags and filter by them, and refresh, open or pause several at once. A health check lists what is wrong with an account and how to fix it.
+
 **Quota and usage**
 
 - **Overview**: starts with what needs your attention, then the quota of each account, recent projects and today's usage.
 - **Quota**: see what each account has left for 5 hours and for the week, and when that resets, also in the panel of the tray icon and in a mini window that stays on top. You are notified when quota is low and when it is back.
 - **History and forecast**: see how quota changed, and whether it is likely to run out before the reset.
 - **Usage statistics**: tokens and cache hits by account, project and model, with an estimate at API prices, the activity of the last six months, and a CSV export.
-- **Switching accounts when quota runs out**: off by default, see [the risks](#switching-accounts-when-quota-runs-out).
+- **Switching accounts when quota runs out**: off by default, see [the risks](#switching-accounts-when-quota-runs-out). Every switch is listed.
 
 **Projects**
 

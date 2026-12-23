@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { Account, Editor, Project, Settings, State } from "./backend";
 import type { Updates } from "./updates";
 
-export type AccountTab = "quota" | "conversations" | "extras" | "options";
+export type AccountTab = "quota" | "health" | "conversations" | "extras" | "options";
 export const SECTIONS = [
   "general",
   "look",

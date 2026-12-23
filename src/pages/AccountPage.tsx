@@ -5,6 +5,7 @@ import { AccountOptions } from "../components/AccountOptions";
 import { AccountProblem, AppButton, AppState, Checked, Limits, Plan, useAccountMenu, Who } from "../components/account";
 import { Conversations } from "../components/Conversations";
 import { Extras } from "../components/Extras";
+import { HealthCheck } from "../components/HealthCheck";
 import { History } from "../components/History";
 import { Menu, Page, Tabs } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -27,6 +28,11 @@ export function AccountPage({ account, tab = "quota" }: { account: Account; tab?
       lead={
         <>
           <Plan account={account} />
+          {account.tags.map((tag) => (
+            <span key={tag} className="tag">
+              {tag}
+            </span>
+          ))}
           {account.email && <span>{shown(account.email)}</span>}
           <AppState account={account} />
         </>
@@ -67,6 +73,7 @@ export function AccountPage({ account, tab = "quota" }: { account: Account; tab?
           value={tab}
           tabs={[
             { id: "quota", label: t("tabQuota") },
+            { id: "health", label: t("health") },
             { id: "conversations", label: t("conversations") },
             { id: "extras", label: t("extras") },
             { id: "options", label: t("tabOptions") },
@@ -87,6 +94,7 @@ export function AccountPage({ account, tab = "quota" }: { account: Account; tab?
               <History account={account} />
             </>
           )}
+          {tab === "health" && <HealthCheck account={account} />}
           {tab === "conversations" && <Conversations account={account} />}
           {tab === "extras" && <Extras account={account} />}
           {tab === "options" && <AccountOptions account={account} />}
