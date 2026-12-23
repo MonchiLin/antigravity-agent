@@ -5,6 +5,8 @@ import {
   type Account,
   backend,
   type Editor,
+  isRemote,
+  onSsh,
   type Model,
   type PermissionMode,
   type Problem,
@@ -212,13 +214,13 @@ export function ProjectRow({
             disabled: !ready || opening,
             onSelect: () => launch(() => backend.resumeProject(project.id)),
           },
-          hasBrowser && {
+          hasBrowser && !isRemote(project.path) && {
             label: t("openInWeb"),
             icon: <Globe />,
             disabled: !ready || !account || opening || missing,
             onSelect: openInWeb,
           },
-          canOpenApp && {
+          canOpenApp && !onSsh(project.path) && {
             label: t("openAccountApp"),
             icon: <AppWindow />,
             disabled: !account || opening,
@@ -237,13 +239,13 @@ export function ProjectRow({
             onSelect: () =>
               run(() => backend.editProject(project.id, project.name, !project.pinned)),
           },
-          ...editors.map(({ id, label }) => ({
+          ...(onSsh(project.path) ? [] : editors).map(({ id, label }) => ({
             label: t("openInEditor", { name: label }),
             icon: <CodeXml />,
             disabled: missing,
             onSelect: () => run(() => backend.openInEditor(project.id, id)),
           })),
-          {
+          !onSsh(project.path) && {
             label: t("openInFiles"),
             icon: <FolderOpen />,
             onSelect: () => run(() => backend.openFolder(project.id)),

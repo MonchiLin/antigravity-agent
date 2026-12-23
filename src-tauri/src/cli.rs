@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::agy;
 use crate::alerts::is_past;
 use crate::model::{now, Account, Data, Project, Quota, QuotaBucket};
+use crate::remote;
 use crate::shortcut::{FOLDER, PROJECT, USE};
 use crate::switch::plain;
 
@@ -240,7 +241,9 @@ fn in_folder<'a>(data: &'a Data, folder: &str) -> Vec<&'a Project> {
         .iter()
         .filter(|project| {
             let path = Path::new(&project.path);
-            plain(path) == wanted || path.canonicalize().is_ok_and(|p| plain(&p) == wanted)
+            // Looking at a folder in WSL would start it.
+            let here = remote::place(&project.path).is_none();
+            plain(path) == wanted || here && path.canonicalize().is_ok_and(|p| plain(&p) == wanted)
         })
         .collect()
 }

@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { ChartColumn, Eye, EyeOff, FolderPlus, MessageSquareText, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
+import { ChartColumn, Eye, EyeOff, FolderPlus, MessageSquareText, Plus, RefreshCw, Search, Server, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Account, backend, type Editor, type Problem, type Project, type Settings, type State, toProblem, ZOOMS } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
@@ -14,6 +14,7 @@ import { ProjectRow } from "./components/ProjectRow";
 import { SearchDialog } from "./components/SearchDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
+import { SshDialog } from "./components/SshDialog";
 import { UsageDialog } from "./components/UsageDialog";
 import { type Notice, NoticeBar, Notify, OrderMenu, ProblemNote } from "./components/ui";
 import { describe, I18n, type Key, resolveLanguage, translator } from "./i18n";
@@ -25,7 +26,7 @@ type Open =
   | { kind: "signIn"; account: Account | null }
   | { kind: "account"; id: string }
   | { kind: "conversations" | "extras" | "history"; id: string }
-  | { kind: "settings" | "search" | "usage" }
+  | { kind: "settings" | "search" | "usage" | "ssh" }
   | null;
 
 const EXPANDED = "expandedAccounts";
@@ -611,6 +612,14 @@ export function App() {
                   )}
                 </div>
               )}
+              <button
+                className="icon-button"
+                title={t("addSsh")}
+                aria-label={t("addSsh")}
+                onClick={() => setOpen({ kind: "ssh" })}
+              >
+                <Server />
+              </button>
               <button className="button" title={shortcut("Mod+O")} onClick={addProject}>
                 <FolderPlus />
                 {t("addProject")}
@@ -700,6 +709,7 @@ export function App() {
       {equipped && <ExtrasDialog account={equipped} onClose={close} />}
       {measured && <HistoryDialog account={measured} onClose={close} />}
       {talking && <ConversationsDialog account={talking} onClose={close} />}
+      {open?.kind === "ssh" && <SshDialog onClose={close} />}
       {open?.kind === "usage" && <UsageDialog accounts={accounts} onClose={close} />}
       {open?.kind === "search" && <SearchDialog accounts={accounts} onClose={close} />}
       {open?.kind === "settings" && (

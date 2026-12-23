@@ -18,6 +18,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+base64 = "0.22"
 memchr = "2"
 os_info = { version = "3", default-features = false }
 rusqlite = { version = "0.44", features = ["bundled"] }
@@ -37,9 +38,6 @@ time = { version = "0.3", features = ["parsing"] }
 tokio = { version = "1", features = ["io-util", "macros", "process", "sync", "time"] }
 trash = "5"
 uuid = { version = "1", features = ["v4"] }
-
-[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 junction = "1"
