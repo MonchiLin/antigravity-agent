@@ -1,5 +1,5 @@
 /* Only the page around the components. Nothing here is used by the app. */
-* {
+:where(*) {
   box-sizing: border-box;
   margin: 0;
 }
@@ -25,12 +25,25 @@ body {
   background: var(--ui-ground);
 }
 
+/* As large as the window of the app, whatever is left for it here. */
+.window {
+  max-width: none;
+  margin-bottom: 20px;
+  overflow: hidden;
+  border-radius: var(--ui-round-panel);
+  box-shadow: 0 0 0 1px var(--ui-edge);
+}
+
+#windows {
+  overflow-x: auto;
+}
+
 .gallery {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
 }
 
-nav {
+.gallery > nav {
   position: sticky;
   top: 0;
   display: flex;
@@ -40,23 +53,23 @@ nav {
   padding: 20px 10px;
 }
 
-nav h1 {
+.gallery > nav h1 {
   font: var(--ui-text-title);
   padding: 0 10px 12px;
 }
 
-nav a {
+.gallery > nav a {
   padding: 5px 10px;
   border-radius: var(--ui-round);
   color: var(--ui-mid);
   text-decoration: none;
 }
 
-nav a:focus-visible {
+.gallery > nav a:focus-visible {
   outline: 2px solid var(--ui-teal);
 }
 
-nav a:hover {
+.gallery > nav a:hover {
   color: var(--ui-ink);
   background: color-mix(in srgb, var(--ui-ink) 5%, transparent);
 }
@@ -66,7 +79,7 @@ nav a:hover {
   padding: 0 10px;
 }
 
-main {
+.gallery > main {
   min-width: 0;
   margin: 8px 8px 8px 0;
   padding: 12px 28px 40px;
@@ -75,20 +88,20 @@ main {
   box-shadow: var(--ui-shadow-rest);
 }
 
-section {
+.gallery > main > section {
   padding: 16px 0 28px;
 }
 
-section + section {
+.gallery > main > section + section {
   border-top: 1px solid var(--ui-line);
 }
 
-h2 {
+.gallery > main > section > h2 {
   margin-bottom: 12px;
   font: var(--ui-text-title);
 }
 
-h3 {
+.gallery > main > section > h3 {
   margin: 20px 0 8px;
   font: var(--ui-text-small);
   color: var(--ui-soft);
@@ -102,7 +115,7 @@ dd {
   color: var(--ui-soft);
 }
 
-strong {
+.grounds strong {
   font-weight: 500;
 }
 
@@ -288,7 +301,7 @@ figure {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  nav {
+  .gallery > nav {
     position: static;
     height: auto;
   }
@@ -297,7 +310,7 @@ figure {
     margin-top: 12px;
   }
 
-  main {
+  .gallery > main {
     margin: 8px;
   }
 }

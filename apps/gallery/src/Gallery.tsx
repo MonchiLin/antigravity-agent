@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Select } from "@antigravity-agent/ui";
 import { Buttons, Choices, Fields } from "./Controls";
+import { Parts, Windows } from "./Layout";
 import { Colors, Motion, Shapes, Type } from "./Foundations";
 
 const THEMES = ["system", "light", "dark"] as const;
@@ -14,6 +15,8 @@ const SECTIONS = [
   { id: "buttons", name: "Buttons", Content: Buttons },
   { id: "fields", name: "Fields", Content: Fields },
   { id: "choices", name: "Choices", Content: Choices },
+  { id: "parts", name: "Tabs and tables", Content: Parts },
+  { id: "windows", name: "Window, lists and details", Content: Windows },
 ];
 
 /** Everything in the component package, without the app. */
