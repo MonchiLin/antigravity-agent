@@ -4,7 +4,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { App } from "./App";
 import { Mini } from "./Mini";
 import { Panel } from "./Panel";
-import "./styles.css";
+import "./app.css";
 
 const { label } = getCurrentWebviewWindow();
 

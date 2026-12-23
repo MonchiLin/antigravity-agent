@@ -1,4 +1,8 @@
-/* The window. Its parts follow its width, so it can also be shown inside a page. */
+/* The window. Its parts follow its width, so it can also be shown inside a page.
+
+   The widths below are in em, 13px each: when a page is zoomed, WebKit compares px with
+   the width it had before. 27.6923em are 360px, 33.8462em 440px, 46.1538em 600px,
+   58.4615em 760px, 66.1538em 860px, 69.2308em 900px and 90.7692em 1180px. */
 .ui-frame {
   container: ui-frame / inline-size;
   display: flex;
@@ -8,7 +12,7 @@
   background: var(--ui-ground);
 }
 
-.ui-frame :is(h1, h2, p, ul) {
+:is(.ui-sidebar, .ui-page) :is(h1, h2, p, ul) {
   margin: 0;
   padding: 0;
   font: inherit;
@@ -84,6 +88,27 @@
 
 .ui-sidebar-item[aria-current] > svg {
   color: var(--ui-teal);
+}
+
+.ui-sidebar-item[aria-pressed="true"] > svg {
+  color: var(--ui-teal);
+}
+
+.ui-sidebar-search {
+  height: 32px;
+  margin-bottom: 12px;
+  padding-right: 7px;
+  color: var(--ui-soft);
+  background: color-mix(in srgb, var(--ui-ink) 5%, transparent);
+}
+
+.ui-sidebar-search kbd {
+  padding: 0 6px;
+  font: 11px/18px var(--ui-font);
+  background: var(--ui-lift);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-ink) 8%, transparent);
 }
 
 .ui-sidebar-end {
@@ -333,6 +358,7 @@
 /* Lists */
 .ui-list {
   container: ui-list / inline-size;
+  font: var(--ui-text);
 }
 
 .ui-list-head,
@@ -435,7 +461,7 @@
   display: none;
 }
 
-@container ui-list (min-width: 360px) {
+@container ui-list (min-width: 27.6923em) {
   .ui-list-head,
   .ui-line {
     --columns: var(--from-360);
@@ -445,7 +471,7 @@
   }
 }
 
-@container ui-list (min-width: 440px) {
+@container ui-list (min-width: 33.8462em) {
   .ui-list-head,
   .ui-line {
     --columns: var(--from-440);
@@ -455,7 +481,7 @@
   }
 }
 
-@container ui-list (min-width: 600px) {
+@container ui-list (min-width: 46.1538em) {
   .ui-list-head,
   .ui-line {
     --columns: var(--from-600);
@@ -465,7 +491,7 @@
   }
 }
 
-@container ui-list (min-width: 760px) {
+@container ui-list (min-width: 58.4615em) {
   .ui-list-head,
   .ui-line {
     --columns: var(--from-760);
@@ -475,7 +501,7 @@
   }
 }
 
-@container ui-list (min-width: 900px) {
+@container ui-list (min-width: 69.2308em) {
   .ui-list-head,
   .ui-line {
     --columns: var(--from-900);
@@ -636,14 +662,14 @@
   margin-top: 12px;
 }
 
-@container ui-frame (min-width: 1180px) {
+@container ui-frame (min-width: 90.7692em) {
   .ui-sidebar {
     width: 224px;
   }
 }
 
 /* Only the icons are left of the sidebar. */
-@container ui-frame (max-width: 860px) {
+@container ui-frame (max-width: 66.1538em) {
   .ui-sidebar {
     width: 52px;
     padding: 8px 0 6px 8px;
@@ -667,6 +693,11 @@
   .ui-sidebar-group header {
     justify-content: center;
     padding: 0;
+  }
+
+  /* It would push the icons out of line. */
+  .ui-sidebar-group > div {
+    scrollbar-width: none;
   }
 
   .ui-sidebar-item b {

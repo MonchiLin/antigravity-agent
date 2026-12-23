@@ -1,7 +1,8 @@
+import { Button, Frame, type Message, Messages, Note } from "@antigravity-agent/ui";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { FolderPlus, X } from "lucide-react";
+import { FolderPlus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Account,
@@ -18,7 +19,7 @@ import { Palette } from "./components/Palette";
 import { Sidebar } from "./components/Sidebar";
 import { SignInDialog } from "./components/SignInDialog";
 import { SshDialog } from "./components/SshDialog";
-import { type Notice, NoticeBar, Notify, ProblemNote } from "./components/ui";
+import { Notify, ProblemNote } from "./components/ui";
 import { describe, I18n, resolveLanguage, translator } from "./i18n";
 import { AccountPage } from "./pages/AccountPage";
 import { Accounts } from "./pages/Accounts";
@@ -113,7 +114,7 @@ export function App() {
   }, [language]);
 
   const close = useCallback(() => setOpen(null), []);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Message | null>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
 
   const updates = useUpdates(state?.settings.checkUpdates ?? false);
@@ -242,53 +243,69 @@ export function App() {
         <Notify value={setNotice}>
           <ShellContext value={shell}>
             <Keys onSearch={() => setOpen({ kind: "search" })} />
-            <div className="app">
-              <Sidebar page={page} onSearch={() => setOpen({ kind: "search" })} />
+            <Frame sidebar={<Sidebar page={page} onSearch={() => setOpen({ kind: "search" })} />}>
               <div className="stage">
                 <div className="messages">
                   {state.recovery && (
-                    <div className="notice" role="alert">
-                      <div>
-                        <strong>{t(state.recovery === "lost" ? "dataLost" : "dataRestored")}</strong>
-                        <p>{t(state.recovery === "lost" ? "dataLostHint" : "dataRestoredHint")}</p>
-                      </div>
-                      <button className="button" onClick={() => run(backend.openDataFolder)}>
-                        {t("openFolder")}
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label={t("close")}
-                        onClick={() => run(backend.dismissRecovery)}
-                      >
-                        <X />
-                      </button>
-                    </div>
+                    <Note
+                      kind="care"
+                      title={t(state.recovery === "lost" ? "dataLost" : "dataRestored")}
+                      action={
+                        <Button small onClick={() => run(backend.openDataFolder)}>
+                          {t("openFolder")}
+                        </Button>
+                      }
+                      close={t("close")}
+                      onClose={() => run(backend.dismissRecovery)}
+                    >
+                      {t(state.recovery === "lost" ? "dataLostHint" : "dataRestoredHint")}
+                    </Note>
                   )}
                   {/* The guide installs agy too. The other ways are needed once that failed. */}
                   {!ready && !(guided && !agy && !problem) && (
-                    <div className="notice" role="status">
-                      <div>
-                        <strong>{busyWith ?? (agy?.problem ? describe(t, agy.problem) : t("agyMissing"))}</strong>
-                        <p>{checking ? t("detectingAgyHint") : state.installing ? t("installingAgyHint") : agy?.problem ? t(agy.problem.code === "agy_outdated" ? "agyOutdatedHint" : "agyProblemHint") : t("agyMissingHint")}</p>
-                      </div>
-                      <button
-                        className="button primary"
-                        disabled={state.installing || state.detecting}
-                        onClick={() => run(backend.installAgy)}
-                      >
-                        {state.installing
-                          ? t(agy ? "updatingAgy" : "installingAgy")
-                          : t(agy ? "updateAgy" : "installAgy")}
-                      </button>
-                      {!agy && (
-                        <button className="button" onClick={() => run(backend.openDownloadPage)}>
-                          {t("download")}
-                        </button>
+                    <Note
+                      kind="care"
+                      title={busyWith ?? (agy?.problem ? describe(t, agy.problem) : t("agyMissing"))}
+                      action={
+                        <>
+                          {!agy && (
+                            <Button small onClick={() => run(backend.openDownloadPage)}>
+                              {t("download")}
+                            </Button>
+                          )}
+                          <Button
+                            small
+                            disabled={state.installing || state.detecting}
+                            onClick={() => run(backend.detectAgy)}
+                          >
+                            {t("checkAgain")}
+                          </Button>
+                          <Button
+                            small
+                            kind="main"
+                            busy={state.installing}
+                            disabled={state.detecting}
+                            onClick={() => run(backend.installAgy)}
+                          >
+                            {state.installing
+                              ? t(agy ? "updatingAgy" : "installingAgy")
+                              : t(agy ? "updateAgy" : "installAgy")}
+                          </Button>
+                        </>
+                      }
+                    >
+                      {t(
+                        checking
+                          ? "detectingAgyHint"
+                          : state.installing
+                            ? "installingAgyHint"
+                            : !agy?.problem
+                              ? "agyMissingHint"
+                              : agy.problem.code === "agy_outdated"
+                                ? "agyOutdatedHint"
+                                : "agyProblemHint",
                       )}
-                      <button className="button" disabled={state.installing || state.detecting} onClick={() => run(backend.detectAgy)}>
-                        {t("checkAgain")}
-                      </button>
-                    </div>
+                    </Note>
                   )}
                   {state.unexplained && (
                     <ProblemNote
@@ -297,49 +314,52 @@ export function App() {
                     />
                   )}
                   {offered && (
-                    <div className="notice" role="status">
-                      <div>
-                        <strong>{t("updateReady", { version: offered.update.version })}</strong>
-                        <p>
-                          {t(
-                            offered.kind === "available" && offered.failed
-                              ? "updateBroken"
-                              : "updateReadyHint",
-                          )}
-                        </p>
-                      </div>
-                      <button
-                        className="button primary"
-                        disabled={offered.kind === "installing"}
-                        onClick={() => updates.install(offered.update)}
-                      >
-                        {offered.kind !== "installing"
-                          ? t(offered.failed ? "tryAgain" : "updateInstall")
-                          : offered.progress === null
-                            ? t("installing")
-                            : t("updateProgress", { percent: offered.progress })}
-                      </button>
-                      <button
-                        className="button"
-                        onClick={() => run(() => backend.openReleaseNotes(offered.update.version))}
-                      >
-                        {t("updateNotes")}
-                      </button>
-                      <button
-                        className="button"
-                        disabled={offered.kind === "installing"}
-                        onClick={() =>
-                          run(() =>
-                            backend.saveSettings({
-                              ...state.settings,
-                              skippedVersion: offered.update.version,
-                            }),
-                          )
-                        }
-                      >
-                        {t("updateSkip")}
-                      </button>
-                    </div>
+                    <Note
+                      kind="care"
+                      title={t("updateReady", { version: offered.update.version })}
+                      action={
+                        <>
+                          <Button
+                            small
+                            onClick={() => run(() => backend.openReleaseNotes(offered.update.version))}
+                          >
+                            {t("updateNotes")}
+                          </Button>
+                          <Button
+                            small
+                            disabled={offered.kind === "installing"}
+                            onClick={() =>
+                              run(() =>
+                                backend.saveSettings({
+                                  ...state.settings,
+                                  skippedVersion: offered.update.version,
+                                }),
+                              )
+                            }
+                          >
+                            {t("updateSkip")}
+                          </Button>
+                          <Button
+                            small
+                            kind="main"
+                            busy={offered.kind === "installing"}
+                            onClick={() => updates.install(offered.update)}
+                          >
+                            {offered.kind !== "installing"
+                              ? t(offered.failed ? "tryAgain" : "updateInstall")
+                              : offered.progress === null
+                                ? t("installing")
+                                : t("updateProgress", { percent: offered.progress })}
+                          </Button>
+                        </>
+                      }
+                    >
+                      {t(
+                        offered.kind === "available" && offered.failed
+                          ? "updateBroken"
+                          : "updateReadyHint",
+                      )}
+                    </Note>
                   )}
                   {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
                 </div>
@@ -365,7 +385,7 @@ export function App() {
                   <Accounts from={page.name === "accounts" ? page.from : undefined} />
                 )}
               </div>
-            </div>
+            </Frame>
 
             {dropping && (
               <div className="dropping">
@@ -375,7 +395,7 @@ export function App() {
                 </p>
               </div>
             )}
-            <NoticeBar notice={notice} onClose={closeNotice} />
+            <Messages message={notice} undo={t("undo")} close={t("close")} onClose={closeNotice} />
 
             {open?.kind === "signIn" && <SignInDialog account={open.account} onClose={close} />}
             {open?.kind === "ssh" && (

@@ -1,3 +1,4 @@
+import { CommandPalette } from "@antigravity-agent/ui";
 import {
   AppWindow,
   ChartColumn,
@@ -13,7 +14,6 @@ import {
   PictureInPicture2,
   Play,
   RefreshCw,
-  Search,
   Server,
   Settings,
   SquareTerminal,
@@ -21,7 +21,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Found, onSsh, type Problem, toProblem } from "../backend";
 import { type Key, translator, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
@@ -309,20 +309,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const notify = useContext(Notify);
   const { accounts, ready, run, go } = useShell();
   const commands = useCommands();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const listId = useId();
   const [text, setText] = useState("");
-  const [chosen, setChosen] = useState(0);
   const { found, problem, searching } = useConversations(text.trim());
   const wanted = text.trim();
-
-  useEffect(() => {
-    dialog.current?.showModal();
-    field.current?.focus();
-    return () => dialog.current?.close();
-  }, []);
 
   const groups = useMemo(() => {
     const rated = commands
@@ -371,115 +360,60 @@ export function Palette({ onClose }: { onClose: () => void }) {
     return [...groups];
   }, [commands, wanted, found, accounts, ready, shown, t, language, run, go, notify]);
 
-  const flat = groups.flatMap(([, list]) => list);
-  const current = Math.min(chosen, flat.length - 1);
-  useEffect(() => {
-    list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
-  }, [current, groups]);
-
-  const start = (command: Command | undefined) => {
-    if (!command) return;
-    onClose();
-    command.run();
-  };
   const snippets = new Map(found.map((f) => [`talk ${f.accountId} ${f.conversationId}`, f]));
-  let index = -1;
+  const about = (command: Command) => {
+    const item = snippets.get(command.id);
+    if (!item?.snippet || item.snippet.join("") === item.title) return undefined;
+    const [before, match, after] = item.snippet;
+    return (
+      <>
+        {shown(before)}
+        <mark>{match}</mark>
+        {shown(after)}
+      </>
+    );
+  };
   return (
-    <dialog
-      ref={dialog}
-      className="palette"
-      aria-label={t("palette")}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      // A click beside the window lands on the dialog itself.
-      onPointerDown={(event) => event.target === event.currentTarget && onClose()}
-    >
-      <div className="palette-field">
-        <Search />
-        <input
-          ref={field}
-          role="combobox"
-          aria-label={t("palette")}
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={flat[current] ? `${listId}-${current}` : undefined}
-          placeholder={t("paletteHint")}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setChosen(0);
-          }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-            if (step && flat.length > 0) {
-              event.preventDefault();
-              setChosen((current + step + flat.length) % flat.length);
-            }
-            if (event.key === "Enter") {
-              event.preventDefault();
-              start(flat[current]);
-            }
-          }}
-        />
-        <kbd>Esc</kbd>
-      </div>
-      <div ref={list} id={listId} className="palette-list" role="listbox" aria-label={t("palette")}>
-        {groups.map(([group, list]) => (
-          <div key={group} role="group" aria-label={t(NAMES[group])}>
-            <h3 aria-hidden="true">{t(NAMES[group])}</h3>
-            {list.map((command) => {
-              index++;
-              const place = index;
-              const { icon: Icon } = command;
-              const snippet = snippets.get(command.id);
-              return (
-                <div
-                  key={command.id}
-                  id={`${listId}-${place}`}
-                  role="option"
-                  aria-selected={place === current}
-                  // Only a real move: the list also moves under a pointer that rests.
-                  onPointerMove={() => place !== current && setChosen(place)}
-                  onClick={() => start(command)}
-                >
-                  <Icon />
-                  <div>
-                    <span>{command.title}</span>
-                    {snippet?.snippet && snippet.snippet.join("") !== snippet.title && (
-                      <small>
-                        {shown(snippet.snippet[0])}
-                        <mark>{snippet.snippet[1]}</mark>
-                        {shown(snippet.snippet[2])}
-                      </small>
-                    )}
-                  </div>
-                  {command.hint && (
-                    <span className="palette-hint" data-color={command.color}>
-                      {command.color !== undefined && <i className="dot" />}
-                      <span>{command.hint}</span>
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="palette-end" role="status">
-        {problem ? (
+    <CommandPalette
+      label={t("palette")}
+      placeholder={t("paletteHint")}
+      text={text}
+      onText={setText}
+      onClose={onClose}
+      groups={groups.map(([group, list]) => ({
+        id: group,
+        title: t(NAMES[group]),
+        commands: list.map((command) => {
+          const { icon: Icon, hint, color } = command;
+          return {
+            id: command.id,
+            icon: <Icon />,
+            title: command.title,
+            about: about(command),
+            hint: hint && (
+              <span className="palette-hint" data-color={color}>
+                {color !== undefined && <i className="dot" />}
+                {hint}
+              </span>
+            ),
+            run: () => {
+              command.run();
+            },
+          };
+        }),
+      }))}
+      status={
+        problem ? (
           <ProblemNote problem={problem} />
         ) : searching ? (
           t("searchingTalks")
-        ) : flat.length === 0 ? (
+        ) : groups.length === 0 ? (
           t("noResults", { text: wanted })
         ) : (
           t(wanted ? "searchedTalks" : "paletteKeys")
-        )}
-      </div>
-    </dialog>
+        )
+      }
+    />
   );
 }
 

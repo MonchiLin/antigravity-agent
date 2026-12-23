@@ -16,6 +16,7 @@ export {
   Sidebar,
   SidebarGroup,
   SidebarItem,
+  SidebarSearch,
   Table,
   Tabs,
 } from "./layout";

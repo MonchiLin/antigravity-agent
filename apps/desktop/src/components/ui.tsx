@@ -1,3 +1,4 @@
+import { type Message, Note } from "@antigravity-agent/ui";
 import { ArrowDownWideNarrow, ArrowLeft, Ellipsis, ExternalLink, GripVertical, Search, X } from "lucide-react";
 import {
   createContext,
@@ -363,22 +364,13 @@ export function ProblemNote({ problem, onDismiss }: { problem: Problem; onDismis
   const shown = usePrivate();
   const detail = detailOf(problem);
   return (
-    <div className="problem" role="alert">
-      <div>
-        <p>{shown(describe(t, problem))}</p>
-        {detail && (
-          <details>
-            <summary>{t("details")}</summary>
-            <code>{shown(detail)}</code>
-          </details>
-        )}
-      </div>
-      {onDismiss && (
-        <button className="icon-button" aria-label={t("close")} onClick={onDismiss}>
-          <X />
-        </button>
-      )}
-    </div>
+    <Note
+      more={detail ? { label: t("details"), text: shown(detail) } : undefined}
+      close={t("close")}
+      onClose={onDismiss}
+    >
+      {shown(describe(t, problem))}
+    </Note>
   );
 }
 
@@ -412,72 +404,8 @@ export function HelpLink({
   );
 }
 
-export type Notice = { text: string; undo?: () => void };
-
 /** Tells the user that something worked, where that isn't visible anyway. */
-export const Notify = createContext<(notice: Notice) => void>(() => {});
-
-const NOTICE_TIME = 8_000;
-/** With nothing to click there is no reason to stay longer than it takes to read. */
-const SHORT_NOTICE_TIME = 4_000;
-
-/** A short message at the bottom. It waits while the pointer or the keyboard is on it. */
-export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
-  const { t } = useI18n();
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (!notice || held) return;
-    const timer = setTimeout(onClose, notice.undo ? NOTICE_TIME : SHORT_NOTICE_TIME);
-    return () => clearTimeout(timer);
-  }, [notice, held, onClose]);
-  useEffect(() => {
-    const undo = notice?.undo;
-    if (!undo) return;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      const typing = (event.target as Element).closest("input, textarea");
-      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey || typing) return;
-      event.preventDefault();
-      undo();
-      onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [notice, onClose]);
-  // It is gone together with whatever was holding it.
-  useEffect(() => {
-    if (!notice) setHeld(false);
-  }, [notice]);
-  return (
-    // Always present, because screen readers only announce changes inside a known region.
-    <div className="notices" role="status">
-      {notice && (
-        <div
-          className="toast"
-          onPointerEnter={() => setHeld(true)}
-          onPointerLeave={() => setHeld(false)}
-          onFocus={() => setHeld(true)}
-          onBlur={() => setHeld(false)}
-        >
-          <span>{notice.text}</span>
-          {notice.undo && (
-            <button
-              className="button"
-              onClick={() => {
-                notice.undo?.();
-                onClose();
-              }}
-            >
-              {t("undo")}
-            </button>
-          )}
-          <button className="icon-button" aria-label={t("close")} onClick={onClose}>
-            <X />
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
+export const Notify = createContext<(message: Message) => void>(() => {});
 
 export type MenuItem = {
   label: string;
