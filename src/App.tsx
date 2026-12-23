@@ -29,6 +29,7 @@ import { Talks } from "./pages/Talks";
 import { Tasks } from "./pages/Tasks";
 import { Usage } from "./pages/Usage";
 import { Privacy } from "./privacy";
+import { visibleQuota } from "./quota";
 import { type Page, type Shell, ShellContext, useShell } from "./shell";
 import { useShortcuts } from "./shortcuts";
 import { useUpdates } from "./updates";
@@ -138,13 +139,10 @@ export function App() {
   const { projects, agy } = state;
   const { hiddenModels } = state.settings;
   // Everything below only sees the quota the user wants to see.
-  const accounts = state.accounts.map((account) => {
-    const groups = account.quota?.groups.filter(({ name }) => !hiddenModels.includes(name));
-    // An account that has no other models keeps what it has.
-    return account.quota && groups?.length
-      ? { ...account, quota: { ...account.quota, groups } }
-      : account;
-  });
+  const accounts = state.accounts.map((account) => ({
+    ...account,
+    quota: visibleQuota(account, hiddenModels),
+  }));
   const ready = agy !== null && !agy.problem;
 
   const addProject = () =>

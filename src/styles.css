@@ -2499,6 +2499,109 @@ progress::-webkit-progress-value {
   color: var(--text);
 }
 
+/* The panel next to the tray icon */
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 14px 12px;
+  cursor: default;
+}
+
+.panel-frame {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  background: var(--surface);
+}
+
+.panel > header {
+  display: flex;
+  align-items: center;
+}
+
+.panel > header strong {
+  flex: 1;
+}
+
+.panel > header .icon-button:last-child {
+  margin-right: -7px;
+}
+
+.panel ul {
+  list-style: none;
+}
+
+.panel-task,
+.panel-projects button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.panel-task {
+  padding: 9px 12px;
+  background: var(--wait-ground);
+}
+
+.panel-task > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-task :is(strong, small),
+.panel-projects span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-task:hover {
+  background: color-mix(in srgb, var(--wait) 14%, var(--wait-ground));
+}
+
+.panel-accounts > li {
+  display: grid;
+  gap: 5px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.panel-accounts .who {
+  flex: 1;
+  font-weight: 600;
+}
+
+.panel-projects {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+
+.panel-projects > li {
+  display: flex;
+  align-items: center;
+  margin-inline: -8px;
+  border-radius: 8px;
+}
+
+.panel-projects button:first-child {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.panel-projects > li:hover {
+  background: var(--raised);
+}
+
 .mini {
   display: grid;
   gap: 6px;

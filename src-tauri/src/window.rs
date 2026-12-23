@@ -2,11 +2,12 @@
 //! after a while, because the browser engine behind it uses most of the memory.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalRect, PhysicalSize,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
@@ -15,9 +16,20 @@ use crate::store::{publish, store, update};
 
 pub const MAIN: &str = "main";
 pub const MINI: &str = "mini";
+pub const PANEL: &str = "panel";
 /// Of the small window, while the interface has its normal size.
 const MINI_WIDTH: f64 = 230.0;
 const MINI_HEIGHT: (f64, f64) = (40.0, 420.0);
+/// Of the panel next to the tray icon.
+const PANEL_WIDTH: f64 = 340.0;
+const PANEL_HEIGHT: (f64, f64) = (120.0, 680.0);
+const PANEL_GAP: f64 = 8.0;
+/// The click that opens the panel also takes the focus from it, and must not open it
+/// again.
+const SAME_CLICK: Duration = Duration::from_millis(250);
+/// Windows gives the focus back to the hidden icons right after a click on one of them.
+/// The user can't have left the panel that soon.
+const SETTLING: Duration = Duration::from_millis(500);
 pub const STATE: StateFlags = StateFlags::SIZE
     .union(StateFlags::POSITION)
     .union(StateFlags::MAXIMIZED);
@@ -94,7 +106,7 @@ pub fn apply_appearance(app: &AppHandle) {
         Theme::Light => Some(tauri::Theme::Light),
         Theme::Dark => Some(tauri::Theme::Dark),
     });
-    for window in [MAIN, MINI]
+    for window in [MAIN, MINI, PANEL]
         .iter()
         .filter_map(|label| app.get_webview_window(label))
     {
@@ -197,6 +209,154 @@ pub fn fit_mini(app: &AppHandle, height: f64) {
             let _ = window.set_position(position);
         }
     }
+}
+
+/// The tray icon the panel belongs to, and when the panel went away.
+static ICON: Mutex<Option<PhysicalRect<i32, u32>>> = Mutex::new(None);
+static CLOSED: Mutex<Option<Instant>> = Mutex::new(None);
+static OPENED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Opens the panel next to the tray icon, or closes it. On the main thread only.
+pub fn toggle_panel(app: &AppHandle, icon: PhysicalRect<i32, u32>) {
+    let just_closed = CLOSED
+        .lock()
+        .unwrap()
+        .is_some_and(|at| at.elapsed() < SAME_CLICK);
+    if just_closed {
+        return;
+    }
+    *ICON.lock().unwrap() = Some(icon);
+    let window = match app.get_webview_window(PANEL) {
+        Some(window) if window.is_visible().unwrap_or(false) => return close_panel(app),
+        Some(window) => window,
+        None => match create_panel(app) {
+            Ok(window) => window,
+            Err(e) => {
+                eprintln!("Couldn't open the panel: {e}");
+                return show(app);
+            }
+        },
+    };
+    place_panel(&window, None);
+    *OPENED.lock().unwrap() = Some(Instant::now());
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// The focus went elsewhere, so the user is done with the panel.
+pub fn leave_panel(app: &AppHandle) {
+    let settling = OPENED
+        .lock()
+        .unwrap()
+        .is_some_and(|at| at.elapsed() < SETTLING);
+    if !settling {
+        return close_panel(app);
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let window = handle.get_webview_window(PANEL);
+            if let Some(window) = window.filter(|w| w.is_visible().unwrap_or(false)) {
+                let _ = window.set_focus();
+            }
+        });
+    });
+}
+
+fn create_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let window = WebviewWindowBuilder::new(app, PANEL, WebviewUrl::default())
+        .title("Antigravity Agent")
+        .inner_size(PANEL_WIDTH, PANEL_HEIGHT.0)
+        .decorations(false)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .build()?;
+    apply_appearance(app);
+    Ok(window)
+}
+
+/// The panel is gone at once. Its window follows after a while, as the main one does.
+pub fn close_panel(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(PANEL) else {
+        return;
+    };
+    let closed = Instant::now();
+    *CLOSED.lock().unwrap() = Some(closed);
+    let _ = window.hide();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(KEEP_HIDDEN).await;
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let window = handle.get_webview_window(PANEL);
+            let unused = *CLOSED.lock().unwrap() == Some(closed);
+            if let Some(window) = window.filter(|w| unused && !w.is_visible().unwrap_or(true)) {
+                let _ = window.destroy();
+            }
+        });
+    });
+}
+
+/// Makes the panel as high as what is in it.
+pub fn fit_panel(app: &AppHandle, height: f64) {
+    if let Some(window) = app.get_webview_window(PANEL) {
+        place_panel(&window, Some(height));
+    }
+}
+
+/// Puts the panel next to the icon, on the side where the screen has room.
+fn place_panel(window: &WebviewWindow, height: Option<f64>) {
+    let Some(icon) = *ICON.lock().unwrap() else {
+        return;
+    };
+    let (x, y) = (f64::from(icon.position.x), f64::from(icon.position.y));
+    let Some(screen) = window
+        .monitor_from_point(x, y)
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())
+    else {
+        return;
+    };
+    let scale = screen.scale_factor();
+    let zoom = factor(store(window.app_handle()).data().settings.zoom);
+    let gap = PANEL_GAP * scale;
+    let area = screen.work_area();
+    let (left, top) = (f64::from(area.position.x), f64::from(area.position.y));
+    let (right, bottom) = (
+        left + f64::from(area.size.width),
+        top + f64::from(area.size.height),
+    );
+    let width = PANEL_WIDTH * zoom * scale;
+    let height = match height {
+        Some(height) => height.clamp(PANEL_HEIGHT.0, PANEL_HEIGHT.1) * zoom * scale,
+        None => window
+            .inner_size()
+            .map_or(PANEL_HEIGHT.0 * scale, |s| f64::from(s.height)),
+    }
+    .min(bottom - top - 2.0 * gap);
+    let middle = x + f64::from(icon.size.width) / 2.0;
+    let at_x = (middle - width / 2.0).clamp(left + gap, (right - width - gap).max(left + gap));
+    // The bar with the icons is at the top on macOS and mostly at the bottom on Windows.
+    let at_y = if y + f64::from(icon.size.height) / 2.0 < (top + bottom) / 2.0 {
+        (y + f64::from(icon.size.height)).max(top) + gap
+    } else {
+        y.min(bottom) - height - gap
+    };
+    let _ = window.set_size(PhysicalSize::new(
+        width.round() as u32,
+        height.round() as u32,
+    ));
+    let _ = window.set_position(PhysicalPosition::new(
+        at_x.round() as i32,
+        at_y.max(top).round() as i32,
+    ));
 }
 
 /// Where to move the window, if it fits the screen now and wouldn't with its new size.

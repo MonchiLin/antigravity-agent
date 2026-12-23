@@ -1,0 +1,6 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panel",
+  "windows": ["panel"],
+  "permissions": ["core:default"]
+}

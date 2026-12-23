@@ -637,6 +637,16 @@ fn fit_mini(app: AppHandle, height: f64) {
     window::fit_mini(&app, height);
 }
 
+#[tauri::command]
+fn fit_panel(app: AppHandle, height: f64) {
+    window::fit_panel(&app, height);
+}
+
+#[tauri::command]
+fn close_panel(app: AppHandle) {
+    window::close_panel(&app);
+}
+
 /// Asks the system, because the user can also change this in its settings.
 #[tauri::command]
 async fn starts_at_login(app: AppHandle) -> bool {
@@ -899,9 +909,14 @@ pub fn run() {
             if matches!(event, WindowEvent::Moved(_)) && window.label() == window::MINI {
                 window::mini_moved(app);
             }
+            if matches!(event, WindowEvent::Focused(false)) && window.label() == window::PANEL {
+                window::leave_panel(app);
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                if window.label() == window::MINI {
+                if window.label() == window::PANEL {
+                    window::close_panel(app);
+                } else if window.label() == window::MINI {
                     let _ = window::turn_mini(app, false);
                 } else if store(app).data().settings.close_to_tray {
                     window::hide(app);
@@ -948,6 +963,8 @@ pub fn run() {
             token_usage,
             show_window,
             fit_mini,
+            fit_panel,
+            close_panel,
             quota_history,
             resume_found,
             open_app,

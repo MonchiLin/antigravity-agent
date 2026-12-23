@@ -7,6 +7,13 @@ export const LOW = 0.25;
 export const wasReset = (bucket: Bucket) =>
   bucket.resetsAt !== null && Date.parse(bucket.resetsAt) <= Date.now();
 
+/** Only the quota the user wants to see. An account that has no other models keeps
+ * what it has. */
+export function visibleQuota({ quota }: Account, hiddenModels: string[]): Quota | null {
+  const groups = quota?.groups.filter(({ name }) => !hiddenModels.includes(name));
+  return quota && groups?.length ? { ...quota, groups } : quota;
+}
+
 /** The tightest limit decides whether the account can still be used. */
 export function tightest(quota: Quota | null) {
   return quota?.groups
