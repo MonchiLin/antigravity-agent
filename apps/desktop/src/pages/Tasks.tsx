@@ -1,9 +1,15 @@
-import { Button } from "@antigravity-agent/ui";
-import { AppWindow, MessageSquareText, SquareTerminal } from "lucide-react";
+import { Button, Cell, Empty, Group, IconButton, Letter, Line, List, Page, Switch } from "@antigravity-agent/ui";
+import {
+  AppWindow,
+  CircleCheck,
+  CircleSlash,
+  ListChecks,
+  LoaderCircle,
+  MessageSquareText,
+  SquareTerminal,
+} from "lucide-react";
 import { useState } from "react";
 import { backend, type Task } from "../backend";
-import { Who } from "../components/account";
-import { Page, Toggle } from "../components/ui";
 import { ago, duration, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
@@ -16,38 +22,39 @@ export function Tasks() {
   const { state, save } = useShell();
   const { tasks, settings } = state;
   const parts = [
-    { title: t("tasksWaiting"), list: tasks.filter((task) => task.state === "waiting") },
-    { title: t("tasksWorking"), list: tasks.filter((task) => task.state === "working") },
-    { title: t("tasksEnded"), list: tasks.filter((task) => task.state === "idle") },
+    { title: t("tasksWaiting"), need: true, list: tasks.filter((task) => task.state === "waiting") },
+    { title: t("tasksWorking"), need: false, list: tasks.filter((task) => task.state === "working") },
+    { title: t("tasksEnded"), need: false, list: tasks.filter((task) => task.state === "idle") },
   ].filter(({ list }) => list.length > 0);
   return (
     <Page title={t("tasks")}>
-      {parts.length === 0 && (
-        <div className="empty">
-          <h2>{t("tasksNone")}</h2>
-          <p>{t("tasksNoneHint")}</p>
-        </div>
-      )}
-      {parts.map(({ title, list }) => (
-        <section key={title}>
-          <h2>
-            {title} <span className="count">{list.length}</span>
-          </h2>
-          <ul className="tasks">
+      {parts.length === 0 && <Empty title={t("tasksNone")}>{t("tasksNoneHint")}</Empty>}
+      {parts.map(({ title, need, list }) => (
+        <Group key={title} need={need} title={title} count={list.length}>
+          <List
+            tall
+            label={title}
+            columns={[
+              { id: "what", width: "minmax(0, 2fr)" },
+              { id: "account", width: "minmax(0, 1fr)", from: 600 },
+              { id: "time", width: "108px", from: 440 },
+              { id: "show", width: "minmax(118px, auto)", end: true },
+            ]}
+          >
             {list.map((task) => (
-              <Card key={`${task.accountId} ${task.place} ${task.id}`} task={task} />
+              <TaskLine key={`${task.accountId} ${task.place} ${task.id}`} task={task} />
             ))}
-          </ul>
-        </section>
+          </List>
+        </Group>
       ))}
-      <section className="card">
-        <Toggle
+      <div className="page-switch">
+        <Switch
           label={t("taskAlerts")}
           hint={t("taskAlertsHint")}
           checked={settings.taskAlerts}
           onChange={(taskAlerts) => save({ taskAlerts })}
         />
-      </section>
+      </div>
     </Page>
   );
 }
@@ -87,52 +94,64 @@ export function ShowTask({ task }: { task: Task }) {
   );
 }
 
-function Card({ task }: { task: Task }) {
+function TaskLine({ task }: { task: Task }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
   const { accounts, state, now, go } = useShell();
   const account = accounts.find((a) => a.id === task.accountId);
   if (!account) return null;
-  const since = task.since * 1000;
   const changed = (task.changed ?? task.since) * 1000;
   const over = task.state === "idle";
+  const waits = task.state === "waiting";
+  const title = shown(task.title) || t("untitled");
+  const talk = () => go({ name: "talks", id: task.id });
+  const place =
+    task.folder === null ? null : (projectOf(state.projects, task.folder)?.name ?? folderName(task.folder));
+  const Icon = waits ? ListChecks : !over ? LoaderCircle : task.canceled ? CircleSlash : CircleCheck;
   return (
-    <li className="task" data-state={task.state} data-color={account.color}>
-      <div className="task-main">
-        <h3>{shown(task.title) || t("untitled")}</h3>
-        {task.doing && (
-          <p className="doing">
-            <Doing task={task} />
-          </p>
-        )}
-        <p className="task-more">
-          <Who account={account} />
-          {task.folder !== null && (
-            <span title={shown(task.folder)}>
-              {projectOf(state.projects, task.folder)?.name ?? folderName(task.folder)}
-            </span>
-          )}
+    <Line name={`${t("showTalk")}: ${title}`} open={talk}>
+      <Cell>
+        <Icon className={waits ? "need-icon" : over ? "line-icon" : "work-icon"} />
+        <span className="two-rows">
           <span>
-            {task.state === "waiting"
-              ? t("waitsFor", { time: duration(language, Math.max(0, now - changed)) })
-              : over
-                ? `${t(task.canceled ? "taskCanceled" : "taskDone")} · ${ago(language, changed / 1000, now)}`
-                : t("worksFor", { time: duration(language, Math.max(0, now - since)) })}
+            <strong title={title}>{title}</strong>
           </span>
-        </p>
-      </div>
-      <div className="line-actions">
-        <button
-          className={over ? "button" : "icon-button"}
-          title={t("showTalk")}
-          aria-label={over ? undefined : t("showTalk")}
-          onClick={() => go({ name: "talks", id: task.id })}
-        >
-          <MessageSquareText />
-          {over && t("showTalk")}
-        </button>
-        {!over && <ShowTask task={task} />}
-      </div>
-    </li>
+          <span>
+            {place && (
+              <small className="place" title={shown(task.folder ?? "")}>
+                {place}
+              </small>
+            )}
+            {task.doing && (
+              <small>
+                <Doing task={task} />
+              </small>
+            )}
+          </span>
+        </span>
+      </Cell>
+      <Cell from={600}>
+        <Letter name={account.name} hue={account.color} />
+        <span title={account.name}>{account.name}</span>
+      </Cell>
+      <Cell soft from={440}>
+        <span className={waits ? "soon" : over ? undefined : "at-work"}>
+          {waits
+            ? t("waitsFor", { time: duration(language, Math.max(0, now - changed)) })
+            : over
+              ? `${t(task.canceled ? "taskCanceled" : "taskDone")} · ${ago(language, changed / 1000, now)}`
+              : t("worksFor", { time: duration(language, Math.max(0, now - task.since * 1000)) })}
+        </span>
+      </Cell>
+      <Cell end>
+        {over ? (
+          <IconButton small name={t("showTalk")} onClick={talk}>
+            <MessageSquareText />
+          </IconButton>
+        ) : (
+          <ShowTask task={task} />
+        )}
+      </Cell>
+    </Line>
   );
 }

@@ -28,7 +28,8 @@
 .ui-frame [data-scroll],
 .ui-sidebar-group > div {
   min-height: 0;
-  overflow-y: auto;
+  /* Never sideways: WebKit rounds a zoomed width and would allow a pixel. */
+  overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ui-ink) 22%, transparent) transparent;
 }
@@ -341,7 +342,7 @@
   box-shadow: inset 0 0 0 1px var(--ui-need-line);
 }
 
-.ui-group[data-need] .ui-line {
+.ui-group[data-need] :not([data-tall]) > ul > .ui-line {
   height: 38px;
 }
 
@@ -351,7 +352,7 @@
   opacity: 1 !important;
 }
 
-.ui-group[data-need] .ui-line:hover {
+.ui-group[data-need] .ui-line:not(:has(.ui-line-open)):hover {
   background: none;
 }
 
