@@ -8,10 +8,27 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 ## Features
 
+**Accounts**
+
 - **Separate accounts**: each account has its own sign-in, settings and conversations. They can run at the same time, and the Antigravity you already use stays as it is.
-- **Desktop app for each account**: select Open Antigravity on an account to open a separate window signed in to it.
-- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal.
-- **Quota in one place**: see what each account has left and when it resets, in the window or the tray menu.
+- **Desktop app for each account**: select Open Antigravity on an account to open a separate window signed in to it. The tray and desktop shortcuts can open it too.
+- **Your configuration**: new accounts can use the Skills, plugins and MCP servers you already have, chosen one by one. Each account can also have its own Git identity, SSH key and network proxy.
+
+**Quota and usage**
+
+- **Quota in one place**: see each account's plan, what it has left and when it resets, also in the tray menu and a mini window that stays on top. You are notified when quota is low and when it is back.
+- **History and forecast**: see how quota changed, and whether it is likely to run out before the reset.
+- **Usage statistics**: tokens by account and model, with an estimate at API prices and a CSV export.
+- **Switching accounts when quota runs out**: off by default, see [the risks](#switching-accounts-when-quota-runs-out).
+
+**Projects**
+
+- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model and permissions, or have the account chosen by folder.
+- **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
+- **Conversations**: continue the last one, search those of all accounts, and delete old ones. You can be notified when a task ends or waits for your answer, off by default.
+
+**Elsewhere**
+
 - **VS Code extension**: see the quota and change a folder's account in the editor. See its [description](../vscode/README.md).
 - **Command line**: read the quota in scripts or status bars, or open projects. See [how to use it](command-line.md) (in Chinese); `antigravity-agent-cli --help` is in English.
 
