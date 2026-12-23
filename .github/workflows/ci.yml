@@ -27,7 +27,7 @@ jobs:
           components: clippy, rustfmt
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: apps/desktop/src-tauri
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -36,6 +36,6 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: cargo fmt --check
-        working-directory: src-tauri
+        working-directory: apps/desktop/src-tauri
       - run: cargo clippy --locked -- -D warnings
-        working-directory: src-tauri
+        working-directory: apps/desktop/src-tauri

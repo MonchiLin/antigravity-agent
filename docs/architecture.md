@@ -69,6 +69,15 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 
 ## 代码
 
+仓库用 npm workspaces 管理，每个部分是一个独立的项目：
+
+| 位置 | 内容 |
+|---|---|
+| `apps/desktop` | 桌面软件：`src` 是界面，`src-tauri` 是后端和命令行程序 |
+| `vscode` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
+
+下面的路径从 `apps/desktop` 算起，没写目录的 `.rs` 文件在 `src-tauri/src`。
+
 | 文件 | 职责 |
 |---|---|
 | `store.rs` | 读写 `state.json`，每次改动后把完整状态发给界面和托盘 |
@@ -85,7 +94,6 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `focus.rs` | 转到任务所在的终端。Windows 按标签页标题查找，macOS 按 agy 所在的 tty 查找，Linux 没有通用办法 |
 | `health.rs` | 检查账号需要的东西是否齐全：登录文件、文件夹、代理、密钥。只看本机，不联系 Google，也不读取登录内容 |
 | `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计会不会在重置前用完 |
-| `vscode/` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 | `cli.rs`、`bin/antigravity-agent-cli.rs` | 命令行程序：只读取保存的额度；打开项目时把编号交给主程序，由它检查和打开 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
 | `commits.rs` | 用用户自己的 git 读取项目最近的提交，只读，并关掉仓库配置里会启动其他程序的选项 |

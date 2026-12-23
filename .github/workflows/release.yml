@@ -36,7 +36,7 @@ jobs:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: apps/desktop/src-tauri
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -46,8 +46,8 @@ jobs:
         if: github.ref_type == 'tag'
         shell: bash
         run: |
-          version="v$(node -p "require('./package.json').version")"
-          cargo="v$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"
+          version="v$(node -p "require('./apps/desktop/package.json').version")"
+          cargo="v$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/src-tauri/Cargo.toml | head -1)"
           if [ "$GITHUB_REF_NAME" != "$version" ] || [ "$GITHUB_REF_NAME" != "$cargo" ]; then
             echo "::error::Tag $GITHUB_REF_NAME, package.json $version and Cargo.toml $cargo must match."
             exit 1
@@ -61,6 +61,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          projectPath: apps/desktop
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: Antigravity Agent ${{ github.ref_name }}
           releaseDraft: true
@@ -86,10 +87,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: |
-            src-tauri/target/**/bundle/**/*.exe
-            src-tauri/target/**/bundle/**/*.dmg
-            src-tauri/target/**/bundle/**/*.deb
-            src-tauri/target/**/bundle/**/*.AppImage
-            src-tauri/target/**/bundle/**/*.app.tar.gz
-            src-tauri/target/**/bundle/**/*.sig
+            apps/desktop/src-tauri/target/**/bundle/**/*.exe
+            apps/desktop/src-tauri/target/**/bundle/**/*.dmg
+            apps/desktop/src-tauri/target/**/bundle/**/*.deb
+            apps/desktop/src-tauri/target/**/bundle/**/*.AppImage
+            apps/desktop/src-tauri/target/**/bundle/**/*.app.tar.gz
+            apps/desktop/src-tauri/target/**/bundle/**/*.sig
             vscode/*.vsix
