@@ -258,6 +258,14 @@
   flex: 0 1 220px;
 }
 
+[data-details="reading"] .filters {
+  gap: 4px;
+}
+
+[data-details="reading"] .filters .ui-search {
+  flex: 1 1 130px;
+}
+
 .filters .ui-field {
   flex: 0 1 150px;
 }
@@ -711,4 +719,281 @@
   margin: 12px 12px 0;
   padding: 12px 0;
   border-top: 1px solid var(--ui-line);
+}
+
+/* Conversations */
+.page-note {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--ui-soft);
+}
+
+.page-end {
+  min-height: 1px;
+}
+
+.ui-page-body > .ui-note {
+  margin: 0 12px 8px;
+}
+
+.ui-line mark,
+.said mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--ui-gold) 26%, transparent);
+  border-radius: 3px;
+}
+
+.two-rows > span > small.talk-more {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 440px of the list, see layout.css in packages/ui */
+@container ui-list (min-width: 33.8462em) {
+  .two-rows > span > small.talk-more {
+    display: none;
+  }
+}
+
+.talk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin-left: 4px;
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-soft);
+}
+
+.talk-facts .context {
+  color: inherit;
+}
+
+.context[data-full] {
+  color: var(--ui-gold) !important;
+}
+
+.reading {
+  display: grid;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.reading > :is(.ui-note, .said, .wrote) {
+  justify-self: stretch;
+}
+
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 0;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  list-style: none;
+  border-radius: 6px;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold summary:hover {
+  color: var(--ui-ink);
+}
+
+.fold summary:focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
+.fold svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fold summary svg {
+  transition: rotate var(--ui-fast);
+}
+
+.fold[open] > summary svg {
+  rotate: 90deg;
+}
+
+.fold summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold summary small {
+  padding-left: 10px;
+  font-size: 12px;
+}
+
+.fold ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 2px 0 4px 20px;
+}
+
+.fold li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.fold li > * {
+  flex: none;
+}
+
+.fold li > :is(code, span:last-of-type) {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.fold code {
+  font: 12px/20px var(--ui-mono);
+}
+
+.wrote {
+  padding: 5px 12px;
+  background: var(--ui-panel);
+  border-radius: var(--ui-round);
+  box-shadow: 0 0 0 1px var(--ui-line);
+}
+
+.said {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  user-select: text;
+}
+
+.said > [data-kind="user"] {
+  justify-self: end;
+  max-width: 82%;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--ui-teal) 10%, var(--ui-panel));
+  border-radius: 12px 12px 4px 12px;
+}
+
+.said > [data-kind="error"] {
+  padding: 8px 12px;
+  color: var(--ui-red);
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--ui-red) 8%, var(--ui-panel));
+  border-radius: var(--ui-round);
+}
+
+.markdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+
+.markdown :is(h4, p, blockquote, pre, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.markdown h4 {
+  padding-top: 6px;
+  font: var(--ui-text-title);
+}
+
+.markdown :is(p, blockquote) {
+  white-space: pre-wrap;
+}
+
+.markdown ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.markdown li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.markdown li > span {
+  color: var(--ui-soft);
+}
+
+.markdown code {
+  padding: 1px 5px;
+  font: 12px/18px var(--ui-mono);
+  background: color-mix(in srgb, var(--ui-ink) 7%, transparent);
+  border-radius: 4px;
+}
+
+.markdown pre {
+  padding: 10px 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background: var(--ui-panel);
+  border: 0;
+  border-radius: var(--ui-round);
+  box-shadow: 0 0 0 1px var(--ui-line);
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown blockquote {
+  padding-left: 12px;
+  color: var(--ui-soft);
+  border: 0;
+  border-left: 2px solid var(--ui-edge);
+}
+
+.markdown hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.markdown .wide {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.markdown :is(td, th) {
+  padding: 5px 14px 5px 0;
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.markdown th {
+  font-weight: 500;
+}
+
+.reference {
+  color: var(--ui-teal);
 }

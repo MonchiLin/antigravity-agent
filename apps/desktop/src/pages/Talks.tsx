@@ -1,3 +1,20 @@
+import {
+  Button,
+  Cell,
+  Details,
+  Empty,
+  Group,
+  IconSelect,
+  Letter,
+  Line,
+  List,
+  Menu,
+  type MenuItem,
+  Note,
+  Page,
+  SearchField,
+  Select,
+} from "@antigravity-agent/ui";
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
@@ -6,10 +23,14 @@ import {
   Download,
   FileText,
   Folder,
+  ListChecks,
+  LoaderCircle,
+  MessageSquareText,
   Play,
   Trash2,
+  Users,
 } from "lucide-react";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   backend,
   type Block,
@@ -19,15 +40,15 @@ import {
   type TalkContent,
   toProblem,
 } from "../backend";
-import { Who } from "../components/account";
 import { ContextRing } from "../components/Context";
 import { Markdown } from "../components/Markdown";
-import { type MenuItem, Menu, Notify, Page, ProblemNote, SearchField } from "../components/ui";
+import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
 import { cost } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
+import { shortcut } from "../shortcuts";
 import { changedAt, folderName, plainPath, projectOf, useTalks } from "../talks";
 
 const DAY = 86_400_000;
@@ -52,8 +73,9 @@ function span(t: Translate, language: Language, time: number, now: number): stri
 /** The conversations of all accounts, and one of them next to the list. */
 export function Talks({ id, account: from, folder: inside }: { id?: string; account?: string; folder?: string }) {
   const { t, language } = useI18n();
-  const shown = usePrivate();
   const { accounts, state, now, go } = useShell();
+  // Stays, so closing a conversation keeps the filters.
+  const page = { account: from, folder: inside };
   const { talks, problem, look } = useTalks();
   const [text, setText] = useState("");
   const [account, setAccount] = useState(from ?? "");
@@ -87,173 +109,233 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
       ),
     [talks, accounts, account, place, folder, wanted, found],
   );
-  const chosen = list.find((talk) => talk.id === id) ?? list[0];
+  const chosen = list.find((talk) => talk.id === id);
   const visible = list.slice(0, Math.max(most, list.findIndex((talk) => talk === chosen) + 1));
 
-  const end = useRef<HTMLLIElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const target = end.current;
     if (!target) return;
     const watch = new IntersectionObserver(
       ([entry]) => entry.isIntersecting && setMost((n) => n + STEP),
-      { root: target.parentElement, rootMargin: "300px" },
+      { root: target.closest("[data-scroll]"), rootMargin: "300px" },
     );
     watch.observe(target);
     return () => watch.disconnect();
   });
+  // It may have been opened from another page.
+  const ready = !!talks;
+  // biome-ignore lint: only when another one was chosen
+  useEffect(() => {
+    document.querySelector("main .ui-line[data-chosen]")?.scrollIntoView({ block: "nearest" });
+  }, [id, ready]);
 
   const mixed = new Set((talks ?? []).map((talk) => talk.place)).size > 1;
-  let before = "";
+  const groups: { title: string; talks: Talk[] }[] = [];
+  for (const talk of visible) {
+    const title = span(t, language, changedAt(talk), now);
+    if (groups.at(-1)?.title !== title) groups.push({ title, talks: [] });
+    groups.at(-1)?.talks.push(talk);
+  }
   return (
     <Page
-      whole
+      reading
       title={t("conversations")}
-      actions={
-        talks &&
-        talks.length > 0 && (
-          <>
-            <SearchField label={t("searchTalks")} value={text} onChange={setText} />
-            {accounts.length > 1 && (
-              <select
-                aria-label={t("account")}
-                value={account}
-                onChange={(event) => setAccount(event.target.value)}
-              >
-                <option value="">{t("allAccounts")}</option>
-                {accounts.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-            {folders.length > 0 && (
-              <select
-                aria-label={t("project")}
-                value={folder}
-                onChange={(event) => setFolder(event.target.value)}
-              >
-                <option value="">{t("allProjects")}</option>
-                {folders.map(([path, name]) => (
-                  <option key={path} value={path}>
-                    {name}
-                  </option>
-                ))}
-                {talks.some((talk) => talk.folder === null) && (
-                  <option value="none">{t("noFolder")}</option>
-                )}
-              </select>
-            )}
-            {mixed && (
-              <select
-                aria-label={t("place")}
-                value={place}
-                onChange={(event) => setPlace(event.target.value)}
-              >
-                <option value="">{t("allPlaces")}</option>
-                <option value="terminal">{t("terminal")}</option>
-                <option value="app">{t("desktopApp")}</option>
-              </select>
-            )}
-          </>
+      details={
+        chosen && (
+          <Reading key={key(chosen)} talk={chosen} onChanged={look} onClose={() => go({ ...page, name: "talks", id: undefined })} />
         )
       }
     >
-      {!talks || talks.length === 0 ? (
-        <div className="pane">
-          {problem ? (
-            <ProblemNote problem={problem} />
-          ) : !talks ? (
-            <p className="muted">{t("loading")}</p>
-          ) : (
-            <div className="empty">
-              <h2>{t("noConversations")}</h2>
-              <p>{t("talksNone")}</p>
-            </div>
+      {talks && talks.length > 0 && (
+        <div className="filters">
+          <SearchField
+            label={t("searchTalks")}
+            title={`${t("searchTalks")} (${shortcut("Mod+F")})`}
+            clear={t("clearSearch")}
+            value={text}
+            onChange={setText}
+          />
+          {accounts.length > 1 && (
+            <Filter
+              small={!!chosen}
+              icon={<Users />}
+              label={t("account")}
+              value={account}
+              options={[{ id: "", label: t("allAccounts") }, ...accounts.map(({ id, name }) => ({ id, label: name }))]}
+              onChange={setAccount}
+            />
+          )}
+          {folders.length > 0 && (
+            <Filter
+              small={!!chosen}
+              icon={<Folder />}
+              label={t("project")}
+              value={folder}
+              options={[
+                { id: "", label: t("allProjects") },
+                ...folders.map(([id, label]) => ({ id, label })),
+                ...(talks.some((talk) => talk.folder === null) ? [{ id: "none", label: t("noFolder") }] : []),
+              ]}
+              onChange={setFolder}
+            />
+          )}
+          {mixed && (
+            <Filter
+              small={!!chosen}
+              icon={<AppWindow />}
+              label={t("place")}
+              value={place}
+              options={[
+                { id: "", label: t("allPlaces") },
+                { id: "terminal", label: t("terminal") },
+                { id: "app", label: t("desktopApp") },
+              ]}
+              onChange={setPlace}
+            />
           )}
         </div>
+      )}
+      {broken && <ProblemNote problem={broken} />}
+      {!talks ? (
+        problem ? (
+          <ProblemNote problem={problem} />
+        ) : (
+          <p className="page-note">{t("loading")}</p>
+        )
+      ) : talks.length === 0 ? (
+        <Empty title={t("noConversations")}>{t("talksNone")}</Empty>
+      ) : list.length === 0 ? (
+        <div role="status">
+          <Empty
+            title={
+              wanted && !found ? t("searchingTalks") : wanted ? t("noResults", { text: wanted }) : t("talksFiltered")
+            }
+          />
+        </div>
       ) : (
-        <div className="split">
-          <ul className="index" aria-label={t("conversations")} aria-busy={!!wanted && !found}>
-            {broken && (
-              <li>
-                <ProblemNote problem={broken} />
-              </li>
-            )}
-            {list.length === 0 && (
-              <li className="empty" role="status">
-                <p>
-                  {wanted && !found
-                    ? t("searchingTalks")
-                    : wanted
-                      ? t("noResults", { text: wanted })
-                      : t("talksFiltered")}
-                </p>
-              </li>
-            )}
-            {visible.map((talk) => {
-              const time = changedAt(talk);
-              const group = span(t, language, time, now);
-              const heading = group !== before && group;
-              before = group;
-              const owner = accounts.find((a) => a.id === talk.accountId);
-              const snippet = wanted ? found?.get(talk.id)?.snippet : null;
-              return (
-                <li key={key(talk)} className="talk">
-                  {heading && <h3>{heading}</h3>}
-                  <button
-                    aria-current={talk === chosen ? "true" : undefined}
-                    onClick={() => go({ name: "talks", id: talk.id })}
-                  >
-                    <span className="entry-name">
-                      <span>{shown(talk.title) || t("untitled")}</span>
-                      <ContextRing context={talk.context} />
-                    </span>
-                    {snippet && (
-                      <small className="snippet">
-                        {shown(snippet[0])}
-                        <mark>{snippet[1]}</mark>
-                        {shown(snippet[2])}
-                      </small>
-                    )}
-                    <span className="entry-more" data-color={owner?.color}>
-                      <i className="dot" />
-                      <span>
-                        {owner?.name}
-                        {talk.folder !== null &&
-                          ` · ${projectOf(state.projects, talk.folder)?.name ?? folderName(talk.folder)}`}
-                      </span>
-                      {talk.state === "idle" ? (
-                        <time>{ago(language, time / 1000, now)}</time>
-                      ) : (
-                        <TalkState talk={talk} />
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-            {visible.length < list.length && <li ref={end} className="end" />}
-          </ul>
-          {chosen && <Detail key={key(chosen)} talk={chosen} onChanged={look} />}
+        <div aria-busy={!!wanted && !found}>
+          {groups.map(({ title, talks }) => (
+            <Group key={title} title={title}>
+              <List
+                tall
+                label={title}
+                columns={[
+                  { id: "title", width: "minmax(0, 2.2fr)" },
+                  { id: "account", width: "minmax(0, 1fr)", from: 600 },
+                  { id: "context", width: "52px", from: 440 },
+                  { id: "at", width: "84px", end: true, from: 440 },
+                ]}
+              >
+                {talks.map((talk) => (
+                  <TalkLine
+                    key={key(talk)}
+                    talk={talk}
+                    snippet={wanted ? found?.get(talk.id)?.snippet : null}
+                    chosen={talk === chosen}
+                    onOpen={() => go({ ...page, name: "talks", id: talk === chosen ? undefined : talk.id })}
+                  />
+                ))}
+              </List>
+            </Group>
+          ))}
+          {visible.length < list.length && <div ref={end} className="page-end" />}
         </div>
       )}
     </Page>
   );
 }
 
-/** Whether agy is at work in it, or asks something. */
-export function TalkState({ talk }: { talk: Talk }) {
-  const { t } = useI18n();
-  if (talk.state === "idle") return null;
+/** Only an icon while a conversation is open, because the list is narrow then. */
+function Filter({ small, icon, label, value, options, onChange }: {
+  small: boolean;
+  icon: ReactNode;
+  label: string;
+  value: string;
+  options: { id: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  if (small) return <IconSelect label={label} icon={icon} value={value} options={options} onChange={onChange} />;
   return (
-    <span className="alive" data-waits={talk.state === "waiting" || undefined}>
-      {t(talk.state === "waiting" ? "talkWaiting" : "talkWorking")}
-    </span>
+    <Select hideLabel label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      {options.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
   );
 }
 
-function Detail({ talk, onChanged }: { talk: Talk; onChanged: () => void }) {
+function TalkLine({ talk, snippet, chosen, onOpen }: {
+  talk: Talk;
+  /** Where the text was found. */
+  snippet: Found["snippet"] | undefined;
+  chosen: boolean;
+  onOpen: () => void;
+}) {
+  const { t, language } = useI18n();
+  const shown = usePrivate();
+  const { accounts, state, now } = useShell();
+  const owner = accounts.find((a) => a.id === talk.accountId);
+  const title = shown(talk.title) || t("untitled");
+  const place = talk.folder === null ? null : (projectOf(state.projects, talk.folder)?.name ?? folderName(talk.folder));
+  const Icon = talk.state === "waiting" ? ListChecks : talk.state === "working" ? LoaderCircle : talk.place === "app" ? AppWindow : MessageSquareText;
+  const when = ago(language, changedAt(talk) / 1000, now);
+  return (
+    <Line name={title} chosen={chosen} open={onOpen}>
+      <Cell>
+        <Icon
+          className={talk.state === "waiting" ? "need-icon" : talk.state === "working" ? "work-icon" : "line-icon"}
+          aria-label={t(talk.state === "waiting" ? "talkWaiting" : talk.state === "working" ? "talkWorking" : talk.place === "app" ? "desktopApp" : "terminal")}
+        />
+        <span className="two-rows">
+          <span>
+            <strong title={title}>{title}</strong>
+          </span>
+          <span>
+            {snippet ? (
+              <small>
+                {shown(snippet[0])}
+                <mark>{snippet[1]}</mark>
+                {shown(snippet[2])}
+              </small>
+            ) : (
+              <>
+                {/* What the other columns say, while there is no room for them. */}
+                <small className="talk-more">{[owner?.name, when].filter(Boolean).join(" · ")}</small>
+                {place && <small title={shown(talk.folder ?? "")}>{place}</small>}
+              </>
+            )}
+          </span>
+        </span>
+      </Cell>
+      <Cell from={600}>
+        {owner && (
+          <>
+            <Letter name={owner.name} hue={owner.color} />
+            <span title={owner.name}>{owner.name}</span>
+          </>
+        )}
+      </Cell>
+      <Cell from={440}>
+        <ContextRing context={talk.context} />
+      </Cell>
+      <Cell soft end from={440}>
+        {talk.state === "idle" ? (
+          when
+        ) : (
+          <span className={talk.state === "waiting" ? "soon" : "at-work"}>
+            {t(talk.state === "waiting" ? "talkWaiting" : "talkWorking")}
+          </span>
+        )}
+      </Cell>
+    </Line>
+  );
+}
+
+/** One conversation, from its end. */
+function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => void; onClose: () => void }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
   const notify = useContext(Notify);
@@ -354,99 +436,118 @@ function Detail({ talk, onChanged }: { talk: Talk; onChanged: () => void }) {
   ];
   const blocks = content?.blocks ?? [];
   const hidden = whole ? 0 : Math.max(0, blocks.length - LAST);
+  const title = shown(talk.title) || t("untitled");
   return (
-    <section ref={pane} className="pane reading" aria-labelledby="talk-title">
-      <header>
-        <h2 id="talk-title">{shown(talk.title) || t("untitled")}</h2>
-        <p className="path">
-          <Who account={account} />
-          <span title={shown(talk.folder ?? "")}>
-            {talk.folder === null ? t("noFolder") : (project?.name ?? shown(talk.folder))}
-          </span>
-          <span>{t(terminal ? "terminal" : "desktopApp")}</span>
-          <time>{ago(language, changedAt(talk) / 1000, now)}</time>
-          <TalkState talk={talk} />
-        </p>
-        <div className="actions">
+    <Details
+      ref={pane}
+      title={title}
+      lead={
+        <span title={shown(talk.folder ?? "")}>
+          {[
+            account.name,
+            talk.folder === null ? t("noFolder") : (project?.name ?? shown(talk.folder)),
+            t(terminal ? "terminal" : "desktopApp"),
+            ago(language, changedAt(talk) / 1000, now),
+          ].join(" · ")}
+        </span>
+      }
+      picture={<Letter name={account.name} hue={account.color} />}
+      close={t("closeDetails")}
+      onClose={onClose}
+      actions={
+        <>
           {terminal ? (
-            <button
-              className="button primary"
+            <Button
+              kind="main"
+              icon={<Play />}
               title={idle ? undefined : t("error.conversation_open")}
-              disabled={!ready || busy || !idle || account.paused || talk.folder === null}
+              busy={busy}
+              disabled={!ready || !idle || account.paused || talk.folder === null}
               onClick={goOn}
             >
-              <Play />
               {t("continueAs", { name: account.name })}
-            </button>
+            </Button>
           ) : (
-            <button
-              className="button primary"
+            <Button
+              kind="main"
+              icon={<AppWindow />}
               title={t("continueInAppHint")}
-              disabled={busy || !state.app || account.paused}
+              busy={busy}
+              disabled={!state.app || account.paused}
               onClick={openApp}
             >
-              <AppWindow />
               {t("continueInApp", { name: account.name })}
-            </button>
+            </Button>
           )}
           <Menu label={t("actions")} area={pane} items={items} />
-          <ContextRing context={talk.context} long />
-          {all(sum) > 0 && (
-            <span className="muted" title={`${exact(all(sum))} token`}>
-              {short(all(sum))} token
-              {known && ` · ${money(spent)}`}
-            </span>
-          )}
-        </div>
-      </header>
-      {asking && (
-        <div className="caution" role="alert">
-          <span>{t("deleteAsk", { n: 1 })}</span>
-          <div className="actions">
-            <button className="button" disabled={busy} onClick={() => setAsking(false)}>
-              {t("cancel")}
-            </button>
-            <button className="button danger" disabled={busy} onClick={remove}>
-              {t("deleteForGood")}
-            </button>
-          </div>
-        </div>
-      )}
-      {problem && !content && (
-        <p className="muted">
-          {problem.code === "conversation_gone" ? t("talkNoRecord") : t("error.unknown", { detail: problem.detail ?? "" })}
-        </p>
-      )}
-      {!content && !problem && <p className="muted">{t("loading")}</p>}
-      {content && content.files.length > 0 && (
-        <details className="wrote">
-          <summary>
-            <ChevronRight />
-            {t("filesWritten", { n: content.files.length })}
-          </summary>
-          <ul>
-            {content.files.map(([path, times]) => (
-              <li key={path}>
-                <FileText />
-                <span title={shown(path)}>{shown(within(path, talk.folder))}</span>
-                {times > 1 && <small>×{times}</small>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {hidden > 0 && (
-        <button className="button small" onClick={() => setWhole(true)}>
-          {t("showEarlier", { n: hidden })}
-        </button>
-      )}
-      <ol className="messages-list">
-        {blocks.slice(hidden).map((block, i) => (
-          <Said key={hidden + i} block={block} shown={shown} />
-        ))}
-      </ol>
-      {content && blocks.length === 0 && <p className="muted">{t("talkEmpty")}</p>}
-    </section>
+          <span className="talk-facts">
+            {!idle && (
+              <span className={talk.state === "waiting" ? "soon" : "at-work"}>
+                {t(talk.state === "waiting" ? "talkWaiting" : "talkWorking")}
+              </span>
+            )}
+            <ContextRing context={talk.context} long />
+            {all(sum) > 0 && (
+              <span title={`${exact(all(sum))} token`}>
+                {short(all(sum))} token
+                {known && ` · ${money(spent)}`}
+              </span>
+            )}
+          </span>
+        </>
+      }
+    >
+      <div className="reading">
+        {asking && (
+          <Note
+            title={t("deleteAsk", { n: 1 })}
+            action={
+              <Button small kind="danger" busy={busy} onClick={remove}>
+                {t("deleteForGood")}
+              </Button>
+            }
+            close={t("cancel")}
+            onClose={() => setAsking(false)}
+          >
+            {title}
+          </Note>
+        )}
+        {problem && !content && (
+          <p className="details-note">
+            {problem.code === "conversation_gone" ? t("talkNoRecord") : t("error.unknown", { detail: problem.detail ?? "" })}
+          </p>
+        )}
+        {!content && !problem && <p className="details-note">{t("loading")}</p>}
+        {content && content.files.length > 0 && (
+          <details className="fold wrote">
+            <summary>
+              <ChevronRight />
+              <span>{t("filesWritten", { n: content.files.length })}</span>
+            </summary>
+            <ul>
+              {content.files.map(([path, times]) => (
+                <li key={path}>
+                  <FileText />
+                  <span title={shown(path)}>{shown(within(path, talk.folder))}</span>
+                  {times > 1 && <small>×{times}</small>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {hidden > 0 && (
+          <Button small onClick={() => setWhole(true)}>
+            {t("showEarlier", { n: hidden })}
+          </Button>
+        )}
+        <ol className="said">
+          {blocks.slice(hidden).map((block, i) => (
+            <Said key={hidden + i} block={block} shown={shown} />
+          ))}
+        </ol>
+        {content && blocks.length === 0 && <p className="details-note">{t("talkEmpty")}</p>}
+      </div>
+    </Details>
   );
 }
 
@@ -465,7 +566,7 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
     const { tools } = block;
     return (
       <li data-kind="tools">
-        <details>
+        <details className="fold">
           <summary title={at}>
             <ChevronRight />
             <span>

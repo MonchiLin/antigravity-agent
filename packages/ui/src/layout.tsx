@@ -90,16 +90,18 @@ export function SidebarItem({ name, about, icon, end, count, current, pressed, o
 
 /** A page with its title and actions, which stay while the rest scrolls. Details open
  * next to the content. */
-export function Page({ title, lead, back, actions, details, children }: {
+export function Page({ title, lead, back, actions, details, reading, children }: {
   title: ReactNode;
   lead?: ReactNode;
   back?: ReactNode;
   actions?: ReactNode;
   details?: ReactNode;
+  /** The details are what is read, so they get most of the room. */
+  reading?: boolean;
   children: ReactNode;
 }) {
   return (
-    <main className="ui-page" data-details={details ? "" : undefined}>
+    <main className="ui-page" data-details={details ? (reading ? "reading" : "") : undefined}>
       <header>
         {back}
         <h1 tabIndex={-1}>{title}</h1>
@@ -116,10 +118,13 @@ export function Page({ title, lead, back, actions, details, children }: {
 
 /** What was chosen in a list. Escape closes it, and the focus goes back to where it
  * was opened. */
-export function Details({ title, lead, picture, close, onClose, children }: {
+export function Details({ title, lead, picture, actions, close, onClose, ref, children }: {
   title: string;
   lead?: ReactNode;
   picture?: ReactNode;
+  /** Stay in sight while the rest scrolls. */
+  actions?: ReactNode;
+  ref?: Ref<HTMLElement>;
   /** The name of the button that closes it. */
   close: string;
   onClose: () => void;
@@ -144,7 +149,7 @@ export function Details({ title, lead, picture, close, onClose, children }: {
     };
   }, []);
   return (
-    <aside className="ui-details" aria-labelledby={id}>
+    <aside ref={ref} className="ui-details" aria-labelledby={id}>
       <header>
         {picture}
         <div>
@@ -157,6 +162,7 @@ export function Details({ title, lead, picture, close, onClose, children }: {
           </svg>
         </IconButton>
       </header>
+      {actions && <div className="ui-details-actions">{actions}</div>}
       <div data-scroll="">{children}</div>
     </aside>
   );
