@@ -1,9 +1,9 @@
-<!-- 关联 issue：Fixes #编号 -->
+<!-- Related issue: Fixes #number -->
 
-## 为什么
+## Why
 
-## 改了什么
+## What changed
 
-## 怎么验证的
+## How it was tested
 
-<!-- 写实际做过的检查，以及没有检查的部分。 -->
+<!-- What was really checked, and what wasn't. -->

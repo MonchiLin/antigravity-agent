@@ -23,7 +23,8 @@ cd src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 
 ## 提交
 
-- 提交信息用 `类型(范围): 说明`，例如 `fix(desktop): 重新登录后清除旧登录`。
+- 提交信息用 `类型(范围): 说明`，例如 `fix(desktop): clear the old sign-in after signing in again`。
+- issue、PR 和提交信息用英文写。提到界面文字时，用 `src/i18n.ts` 里的英文说法。
 - 提交信息、分支名、issue 和 PR 不写 AI 工具的名称或署名，包括 `Co-Authored-By` 和 “Generated with”。
 - 一个问题对应一个 issue、一个 `fix/编号-简短说明` 分支和一个 PR，PR 里写 `Fixes #编号`。
 - 同一原因造成的多个现象合成一个 issue，提之前先查重。
