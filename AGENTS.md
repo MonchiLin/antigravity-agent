@@ -8,7 +8,7 @@ Antigravity Agent 让多个 Google 账号各自使用 Antigravity 桌面 App 和
 npm install
 npm run tauri dev                    # 开发运行
 npm run build                        # 类型检查并构建界面
-cd src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
+cd apps/desktop/src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 ```
 
 开发时加 `-- --config '{"identifier":"com.antigravity-agent.dev"}'`，避免动到正式版的账号数据。
@@ -19,12 +19,12 @@ cd src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 - 不写系统凭据，不改用户原有的 `~/.gemini`。
 - 移除账号时只删它自己的登录副本，不运行 `agy logout`。
 - 不做反代和账号池（[原因](docs/notes/rejected/2026-12-22-proxy-and-account-pool.md)）。换账号默认关闭，只在用户选定的账号之间进行，不打断任务（[决定](docs/notes/implemented/2026-12-23-switch-account-when-empty.md)）。
-- 界面文字三种语言一起改：`src/i18n.ts`。
+- 界面文字三种语言一起改：`apps/desktop/src/i18n.ts`。
 
 ## 提交
 
 - 提交信息用 `类型(范围): 说明`，例如 `fix(desktop): clear the old sign-in after signing in again`。
-- issue、PR 和提交信息用英文写。提到界面文字时，用 `src/i18n.ts` 里的英文说法。
+- issue、PR 和提交信息用英文写。提到界面文字时，用 `apps/desktop/src/i18n.ts` 里的英文说法。
 - 提交信息、分支名、issue 和 PR 不写 AI 工具的名称或署名，包括 `Co-Authored-By` 和 “Generated with”。
 - 一个问题对应一个 issue、一个 `fix/编号-简短说明` 分支和一个 PR，PR 里写 `Fixes #编号`。
 - 同一原因造成的多个现象合成一个 issue，提之前先查重。
@@ -35,7 +35,7 @@ cd src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 
 由维护者决定何时发布。
 
-1. 更新 `package.json` 和 `src-tauri/Cargo.toml` 里的版本号，运行 `npm install` 和 `cargo check` 更新锁文件。试用版用 `2.0.0-beta.1` 这样的版本号。
+1. 更新 `apps/desktop/package.json` 和 `apps/desktop/src-tauri/Cargo.toml` 里的版本号，运行 `npm install` 和 `cargo check` 更新锁文件。试用版用 `2.0.0-beta.1` 这样的版本号。
 2. 合并后推送同名标签，例如 `v2.0.0-beta.1`。GitHub 会生成草稿，带 `-` 的版本标为预发布。
 3. 检查安装包和说明后，手动发布草稿。预发布版不会推送给已安装的用户。
 
