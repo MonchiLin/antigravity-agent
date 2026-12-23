@@ -7,7 +7,8 @@ Antigravity Agent 让多个 Google 账号各自使用 Antigravity 桌面 App 和
 ```sh
 npm install
 npm run tauri dev                    # 开发运行
-npm run build                        # 类型检查并构建界面
+npm run gallery                      # 组件预览页，http://127.0.0.1:1430
+npm run build                        # 类型检查，构建界面，并检查文字对比度
 cd apps/desktop/src-tauri && cargo fmt --check && cargo clippy --locked -- -D warnings
 ```
 

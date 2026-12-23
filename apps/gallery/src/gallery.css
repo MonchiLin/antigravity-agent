@@ -1,0 +1,283 @@
+/* Only the page around the components. Nothing here is used by the app. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  color-scheme: light dark;
+  scroll-behavior: smooth;
+}
+
+/* The build rewrites light-dark(), which then only follows color-scheme in a style
+   sheet, not one set by a script. */
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  font: var(--ui-text);
+  color: var(--ui-ink);
+  background: var(--ui-ground);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+}
+
+nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100vh;
+  padding: 20px 10px;
+}
+
+nav h1 {
+  font: var(--ui-text-title);
+  padding: 0 10px 12px;
+}
+
+nav a {
+  padding: 5px 10px;
+  border-radius: var(--ui-round);
+  color: var(--ui-mid);
+  text-decoration: none;
+}
+
+nav a:hover {
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-ink) 5%, transparent);
+}
+
+nav label {
+  display: grid;
+  gap: 4px;
+  margin-top: auto;
+  padding: 0 10px;
+  color: var(--ui-soft);
+}
+
+button,
+select {
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--ui-ink);
+  background: var(--ui-lift);
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--ui-round);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: 2px;
+}
+
+main {
+  min-width: 0;
+  margin: 8px 8px 8px 0;
+  padding: 12px 28px 40px;
+  background: var(--ui-panel);
+  border-radius: var(--ui-round-panel);
+  box-shadow: var(--ui-shadow-rest);
+}
+
+section {
+  padding: 16px 0 28px;
+}
+
+section + section {
+  border-top: 1px solid var(--ui-line);
+}
+
+h2 {
+  margin-bottom: 12px;
+  font: var(--ui-text-title);
+}
+
+h3 {
+  margin: 20px 0 8px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+small,
+dd,
+figcaption {
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+strong {
+  font-weight: 500;
+}
+
+i {
+  font-style: normal;
+}
+
+.grounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.grounds div {
+  display: grid;
+  padding: 12px 14px;
+  border-radius: var(--ui-round-box);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+
+.grounds small {
+  margin-bottom: 8px;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px 20px;
+}
+
+.swatches dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatches i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.swatches dd {
+  padding-left: 22px;
+}
+
+.hues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.hues span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hues i {
+  --tint: light-dark(
+    color-mix(in srgb, var(--hue) 13%, var(--ui-panel)),
+    color-mix(in srgb, var(--hue) 20%, var(--ui-panel))
+  );
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--ui-round-small);
+  font: 600 11px/1 var(--ui-font);
+  color: color-mix(in srgb, var(--hue) 88%, var(--ui-ink));
+  background: var(--tint);
+}
+
+.sizes div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: baseline;
+  padding: 8px 0;
+}
+
+.sizes dt {
+  display: grid;
+}
+
+.sizes dd {
+  color: var(--ui-ink);
+}
+
+.column {
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 24px;
+}
+
+figure {
+  display: grid;
+  gap: 8px;
+}
+
+.space {
+  height: 20px;
+  background: var(--ui-teal);
+}
+
+.box {
+  width: 96px;
+  height: 56px;
+  background: var(--ui-pick);
+}
+
+.box.plain {
+  border-radius: var(--ui-round-box);
+  background: var(--ui-lift);
+}
+
+.motion {
+  max-width: 320px;
+  margin-top: 12px;
+}
+
+.motion p {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  align-items: center;
+  height: 28px;
+}
+
+.motion i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--ui-teal);
+  transition: translate var(--ui-ease);
+}
+
+.motion[data-moved] i {
+  translate: 220px;
+}
+
+@media (max-width: 640px) {
+  .gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  nav {
+    position: static;
+    height: auto;
+  }
+
+  nav label {
+    margin-top: 12px;
+  }
+
+  main {
+    margin: 8px;
+  }
+}
