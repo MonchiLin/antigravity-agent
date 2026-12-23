@@ -47,6 +47,7 @@ cd apps/desktop/src-tauri && cargo fmt --check && cargo clippy --locked -- -D wa
 |---|---|
 | `README.md`、`docs/README.en.md` | 给用户看的说明，两种语言一起改 |
 | `docs/architecture.md` | 现在的实现，改了结构就同步更新 |
+| `docs/design.md` | 界面的规则：布局、颜色、文字、组件和动效。改界面前先读 |
 | `docs/roadmap.md` | 版本目标、发布条件、不做的功能，以及还没建 issue 的任务 |
 | `docs/notes/` | 决定的理由和放弃的方案，[写法](docs/notes/README.md) |
 
