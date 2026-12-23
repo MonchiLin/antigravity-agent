@@ -2,6 +2,7 @@ mod accounts;
 mod agy;
 mod alerts;
 mod backup;
+mod cli;
 mod desktop;
 mod editors;
 mod git;
@@ -728,6 +729,11 @@ fn open_download_page(app: AppHandle) -> Result<()> {
     app.opener()
         .open_url(DOWNLOAD_PAGE, None::<&str>)
         .map_err(|e| Problem::with("browser", e))
+}
+
+/// The command line, which returns its exit code.
+pub fn cli() -> i32 {
+    cli::run()
 }
 
 pub fn run() {

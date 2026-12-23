@@ -34,7 +34,7 @@ pub fn has_browser(version: &str) -> bool {
 
 /// Keeps the sign-in in the account's home. Without it agy uses the system
 /// credential store, which every account on this computer shares.
-const FILE_STORAGE: &str = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";
+pub const FILE_STORAGE: &str = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";
 
 /// Variables that would make agy use another sign-in, project or endpoint.
 pub const UNSET: &[&str] = &[

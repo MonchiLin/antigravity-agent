@@ -5,12 +5,15 @@ description = "Run Antigravity with a separate sign-in for each account"
 authors = ["MonchiLin"]
 license = "MIT"
 edition = "2021"
+# The other program is the command line.
+default-run = "antigravity-agent"
 
 [lib]
 name = "antigravity_agent_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]
+serde_json = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
