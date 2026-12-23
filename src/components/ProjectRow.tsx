@@ -1,9 +1,10 @@
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { AppWindow, Copy, FolderOpen, History, Pencil, Pin, PinOff, SlidersHorizontal, SquareTerminal, X } from "lucide-react";
+import { AppWindow, CodeXml, Copy, FolderOpen, History, Pencil, Pin, PinOff, SlidersHorizontal, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
 import {
   type Account,
   backend,
+  type Editor,
   type Model,
   type PermissionMode,
   type Problem,
@@ -23,6 +24,7 @@ export function ProjectRow({
   canOpenApp,
   resumable,
   missing,
+  editors,
   expected,
   suggestion,
   reorder,
@@ -38,6 +40,7 @@ export function ProjectRow({
   missing: boolean;
   /** There is a conversation to go on with. */
   resumable: boolean;
+  editors: Editor[];
   /** The account of the folder it is in, when it uses another one. */
   expected: Account | undefined;
   /** Has quota left while this project's account doesn't. */
@@ -217,6 +220,12 @@ export function ProjectRow({
             onSelect: () =>
               run(() => backend.editProject(project.id, project.name, !project.pinned)),
           },
+          ...editors.map(({ id, label }) => ({
+            label: t("openInEditor", { name: label }),
+            icon: <CodeXml />,
+            disabled: missing,
+            onSelect: () => run(() => backend.openInEditor(project.id, id)),
+          })),
           {
             label: t("openInFiles"),
             icon: <FolderOpen />,

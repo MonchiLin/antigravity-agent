@@ -2,6 +2,7 @@ mod accounts;
 mod agy;
 mod alerts;
 mod desktop;
+mod editors;
 mod git;
 mod hub;
 mod lang;
@@ -374,6 +375,23 @@ fn copy_text(app: AppHandle, text: String) -> Result<()> {
 }
 
 #[tauri::command]
+async fn list_editors(app: AppHandle) -> Vec<editors::Editor> {
+    editors::installed(&store(&app).real_home)
+}
+
+#[tauri::command]
+async fn open_in_editor(app: AppHandle, id: String, editor: String) -> Result<()> {
+    let project = store(&app)
+        .data()
+        .projects
+        .iter()
+        .find(|p| p.id == id)
+        .cloned()
+        .ok_or_else(|| Problem::new("project_missing"))?;
+    editors::open(&store(&app).real_home, &editor, Path::new(&project.path))
+}
+
+#[tauri::command]
 async fn open_app_logs(app: AppHandle, account_id: String) -> Result<()> {
     accounts::find(&app, &account_id)?;
     let logs = desktop::logs(&store(&app).account_home(&account_id))
@@ -604,6 +622,8 @@ pub fn run() {
             close_app,
             open_app_logs,
             open_folder,
+            list_editors,
+            open_in_editor,
             copy_text,
             save_settings,
             detect_agy,

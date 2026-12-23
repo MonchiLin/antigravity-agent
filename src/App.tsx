@@ -3,7 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { Eye, EyeOff, FolderPlus, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Account, backend, type Problem, type Project, type Settings, type State, toProblem, ZOOMS } from "./backend";
+import { type Account, backend, type Editor, type Problem, type Project, type Settings, type State, toProblem, ZOOMS } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
 import { AccountDialog } from "./components/AccountDialog";
 import { ConversationsDialog } from "./components/ConversationsDialog";
@@ -77,6 +77,7 @@ export function App() {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<Group | null>(null);
   const [dropping, setDropping] = useState(false);
+  const [editors, setEditors] = useState<Editor[]>([]);
   const searchField = useRef<HTMLInputElement>(null);
 
   useEffect(() => localStorage.setItem(EXPANDED, JSON.stringify(expanded)), [expanded]);
@@ -99,6 +100,14 @@ export function App() {
     } catch (error) {
       setProblem(toProblem(error));
     }
+  }, []);
+
+  useEffect(() => {
+    // Looked for again when the user comes back, perhaps from installing one.
+    const look = () => backend.listEditors().then(setEditors, () => {});
+    look();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
   }, []);
 
   useEffect(() => {
@@ -550,6 +559,7 @@ export function App() {
                       canOpenApp={state.app !== null}
                       resumable={state.resumable.includes(project.id)}
                       missing={state.missing.includes(project.id)}
+                      editors={editors}
                       expected={accounts.find((a) => a.id === state.expected[project.id])}
                       suggestion={accounts.find((a) => a.id === state.suggestions[project.id])}
                       reorder={
