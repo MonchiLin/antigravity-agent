@@ -1,3 +1,4 @@
+import { Button, Dialog, type MenuItem, Note, Select, TextField } from "@antigravity-agent/ui";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
@@ -11,7 +12,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { type FormEvent, useContext, useEffect, useState } from "react";
+import { type FormEvent, useContext, useEffect, useId, useState } from "react";
 import {
   backend,
   isRemote,
@@ -25,7 +26,7 @@ import {
 import { useI18n } from "../i18n";
 import { percent, tightest } from "../quota";
 import { useShell } from "../shell";
-import { Dialog, type MenuItem, Notify, ProblemNote } from "./ui";
+import { Notify, ProblemNote } from "./ui";
 
 /** Chooses the project's account, with what each one has left. */
 export function AccountPicker({ project }: { project: Project }) {
@@ -37,9 +38,8 @@ export function AccountPicker({ project }: { project: Project }) {
   const most = Math.max(...accounts.map((a) => left(a) ?? 0));
   const compared = accounts.filter((a) => left(a) !== undefined).length > 1;
   return (
-    <span className="picker" data-color={account?.color}>
-      <i className="dot" />
-      <select
+      <Select
+        label={t("account")}
         aria-label={t("accountFor", { name: project.name })}
         value={account?.id ?? ""}
         disabled={accounts.length === 0}
@@ -66,8 +66,7 @@ export function AccountPicker({ project }: { project: Project }) {
             </option>
           );
         })}
-      </select>
-    </span>
+      </Select>
   );
 }
 
@@ -88,12 +87,16 @@ export function ProjectNotes({ project }: { project: Project }) {
         if (path) await backend.relocateProject(project.id, path);
       });
     return (
-      <div className="caution">
-        <span>{t("folderGone")}</span>
-        <button className="button" onClick={locate}>
+      <Note
+        kind="care"
+        action={
+        <Button small onClick={locate}>
           {t("locate")}
-        </button>
-      </div>
+        </Button>
+        }
+      >
+        {t("folderGone")}
+      </Note>
     );
   }
   if (other && account) {
@@ -106,25 +109,30 @@ export function ProjectNotes({ project }: { project: Project }) {
       setSwitching(false);
     };
     return (
-      <div className="caution">
-        <span>{t("switchLow", { name: account.name })}</span>
-        <button className="button" disabled={!ready || switching} onClick={move}>
-          {switching ? t("switching") : t("switchTo", { name: other.name })}
-        </button>
-      </div>
+      <Note
+        kind="care"
+        action={
+        <Button small disabled={!ready} busy={switching} onClick={move}>
+          {t("switchTo", { name: other.name })}
+        </Button>
+        }
+      >
+        {t("switchLow", { name: account.name })}
+      </Note>
     );
   }
   if (expected && account) {
     return (
-      <div className="caution">
-        <span>{t("wrongAccount", { name: expected.name })}</span>
-        <button
-          className="button"
-          onClick={() => run(() => backend.assignProject(project.id, expected.id))}
-        >
+      <Note
+        kind="care"
+        action={
+        <Button small onClick={() => run(() => backend.assignProject(project.id, expected.id))}>
           {t("useInstead", { name: expected.name })}
-        </button>
-      </div>
+        </Button>
+        }
+      >
+        {t("wrongAccount", { name: expected.name })}
+      </Note>
     );
   }
   return null;
@@ -208,7 +216,7 @@ export function useProjectMenu(project: Project) {
       {window === "rename" && <RenameDialog project={project} run={run} onClose={close} />}
     </>
   );
-  return { items, windows };
+  return { items, windows, change: () => setWindow("start") };
 }
 
 function StartDialog({
@@ -227,6 +235,7 @@ function StartDialog({
   const [args, setArgs] = useState(project.args);
   const notify = useContext(Notify);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const form = useId();
   useEffect(() => {
     backend.listModels(accountId).then(setModels, (error) => setProblem(toProblem(error)));
   }, [accountId]);
@@ -243,60 +252,55 @@ function StartDialog({
     }
   };
   return (
-    <Dialog title={t("startTitle", { name: project.name })} onClose={onClose}>
+    <Dialog
+      title={t("startTitle", { name: project.name })}
+      close={t("close")}
+      onClose={onClose}
+      actions={
+        <>
+          <Button onClick={onClose}>{t("cancel")}</Button>
+          <Button type="submit" form={form} kind="main">
+            {t("save")}
+          </Button>
+        </>
+      }
+    >
       {problem && <ProblemNote problem={problem} />}
-      <form onSubmit={save}>
-        <small>{t("startHint")}</small>
-        <label className="row">
-          {t("model")}
-          <select
-            value={model?.id ?? ""}
-            disabled={!models}
-            onChange={(event) =>
-              setModel(models?.find((m) => m.id === event.target.value) ?? null)
-            }
-          >
-            <option value="">{models || problem ? t("modelDefault") : t("loading")}</option>
-            {model && (missing || !models) && (
-              <option value={model.id}>
-                {missing ? t("modelMissing", { name: model.name }) : model.name}
-              </option>
-            )}
-            {models?.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="row">
-          {t("permissionMode")}
-          <select
-            value={mode ?? ""}
-            onChange={(event) => setMode((event.target.value || null) as PermissionMode | null)}
-          >
-            <option value="">{t("modelDefault")}</option>
-            <option value="plan">{t("modePlan")}</option>
-            <option value="accept-edits">{t("modeEdits")}</option>
-            <option value="auto">{t("modeAuto")}</option>
-          </select>
-        </label>
-        <label className="field">
-          {t("moreArgs")}
-          <input
-            spellCheck={false}
-            maxLength={1000}
-            value={args}
-            onChange={(event) => setArgs(event.target.value)}
-          />
-          <small>{t("moreArgsHint")}</small>
-        </label>
-        <footer>
-          <button type="button" className="button" onClick={onClose}>
-            {t("cancel")}
-          </button>
-          <button className="button primary">{t("save")}</button>
-        </footer>
+      <p>{t("startHint")}</p>
+      <form id={form} className="dialog-form" onSubmit={save}>
+        <Select
+          label={t("model")}
+          value={model?.id ?? ""}
+          disabled={!models}
+          onChange={(event) => setModel(models?.find((m) => m.id === event.target.value) ?? null)}
+        >
+          <option value="">{models || problem ? t("modelDefault") : t("loading")}</option>
+          {model && (missing || !models) && (
+            <option value={model.id}>{missing ? t("modelMissing", { name: model.name }) : model.name}</option>
+          )}
+          {models?.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label={t("permissionMode")}
+          value={mode ?? ""}
+          onChange={(event) => setMode((event.target.value || null) as PermissionMode | null)}
+        >
+          <option value="">{t("modelDefault")}</option>
+          <option value="plan">{t("modePlan")}</option>
+          <option value="accept-edits">{t("modeEdits")}</option>
+          <option value="auto">{t("modeAuto")}</option>
+        </Select>
+        <TextField
+          label={t("moreArgs")}
+          hint={t("moreArgsHint")}
+          maxLength={1000}
+          value={args}
+          onChange={(event) => setArgs(event.target.value)}
+        />
       </form>
     </Dialog>
   );
@@ -313,31 +317,36 @@ function RenameDialog({
 }) {
   const { t } = useI18n();
   const [name, setName] = useState(project.name);
+  const form = useId();
   const save = (event: FormEvent) => {
     event.preventDefault();
     onClose();
     run(() => backend.editProject(project.id, name, project.pinned));
   };
   return (
-    <Dialog title={t("rename")} onClose={onClose}>
-      <form onSubmit={save}>
-        <label className="field">
-          {t("name")}
-          <input
-            data-autofocus
-            maxLength={80}
-            value={name}
-            onFocus={(event) => event.target.select()}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <small>{t("renameHint")}</small>
-        </label>
-        <footer>
-          <button type="button" className="button" onClick={onClose}>
-            {t("cancel")}
-          </button>
-          <button className="button primary">{t("save")}</button>
-        </footer>
+    <Dialog
+      title={t("rename")}
+      close={t("close")}
+      onClose={onClose}
+      actions={
+        <>
+          <Button onClick={onClose}>{t("cancel")}</Button>
+          <Button type="submit" form={form} kind="main">
+            {t("save")}
+          </Button>
+        </>
+      }
+    >
+      <form id={form} onSubmit={save}>
+        <TextField
+          data-autofocus=""
+          label={t("name")}
+          hint={t("renameHint")}
+          maxLength={80}
+          value={name}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => setName(event.target.value)}
+        />
       </form>
     </Dialog>
   );

@@ -138,6 +138,8 @@ export function Details({ title, lead, picture, close, onClose, children }: {
     document.addEventListener("keydown", escape);
     return () => {
       document.removeEventListener("keydown", escape);
+      // Only when it was in the details. Whoever opened something else is there already.
+      if (document.activeElement !== document.body) return;
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
     };
   }, []);
