@@ -623,7 +623,7 @@
 
 /* 640px */
 @container ui-options (min-width: 49.2308em) {
-  .ui-options > div {
+  .ui-options > div:not([data-plain]) {
     grid-template-columns: 176px minmax(0, 1fr);
   }
 
@@ -709,7 +709,7 @@
 /* Tabs and segments */
 .ui-tabs {
   display: flex;
-  gap: 20px;
+  gap: 18px;
   margin-bottom: 12px;
   overflow-x: auto;
   scrollbar-width: none;

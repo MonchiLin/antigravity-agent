@@ -355,6 +355,7 @@
   margin-bottom: 0;
 }
 
+.settings-page,
 .account-page {
   max-width: 920px;
   padding: 0 12px;
@@ -1033,4 +1034,114 @@
 .usage-pair > .ui-group {
   min-width: 0;
   margin: 0;
+}
+
+/* Settings and dialogs */
+.settings-page .ui-note {
+  margin-bottom: 8px;
+}
+
+.key {
+  padding: 0 7px;
+  font: 12px/20px var(--ui-font);
+  color: var(--ui-mid);
+  background: var(--ui-lift);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-ink) 13%, transparent);
+}
+
+.report {
+  max-height: 260px;
+  margin: 4px 0 8px;
+  padding: 10px 14px;
+  overflow: auto;
+  scrollbar-width: thin;
+  font: 12px/18px var(--ui-mono);
+  color: var(--ui-mid);
+  user-select: text;
+  background: color-mix(in srgb, var(--ui-ink) 4%, transparent);
+  border: 0;
+  border-radius: var(--ui-round);
+}
+
+.report:focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
+.dialog-note {
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.ways {
+  display: grid;
+  gap: 8px;
+}
+
+.ways button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  font: 500 13px/20px var(--ui-font);
+  color: var(--ui-ink);
+  text-align: start;
+  background: var(--ui-lift);
+  border: 0;
+  border-radius: var(--ui-round-box);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-ink) 13%, transparent);
+}
+
+.ways button:hover:enabled {
+  background: var(--ui-hover);
+}
+
+.ways button:focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
+.ways button:disabled {
+  opacity: 0.55;
+}
+
+.ways svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ui-soft);
+}
+
+.ways span {
+  flex: 1;
+  min-width: 0;
+}
+
+.ways small {
+  display: block;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0 0 0 20px;
+}
+
+.steps li::marker {
+  font-weight: 500;
+  color: var(--ui-soft);
+}
+
+.steps li > div {
+  margin-top: 8px;
+}
+
+.steps li > div:not(.ui-field) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

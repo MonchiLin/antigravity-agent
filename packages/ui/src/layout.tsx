@@ -191,15 +191,23 @@ export function Group({ title, count, action, need, children }: {
 }
 
 /** Settings that belong together. In a wide page their heading is next to them. */
-export function Options({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+export function Options({ title, label, hint, children }: {
+  title?: string;
+  /** Read aloud when there is nothing else on the page that needs a heading. */
+  label?: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
-    <section className="ui-options" aria-labelledby={id}>
-      <div>
-        <header>
-          <h2 id={id}>{title}</h2>
-          {hint && <p>{hint}</p>}
-        </header>
+    <section className="ui-options" aria-label={title ? undefined : label} aria-labelledby={title ? id : undefined}>
+      <div data-plain={title ? undefined : ""}>
+        {title && (
+          <header>
+            <h2 id={id}>{title}</h2>
+            {hint && <p>{hint}</p>}
+          </header>
+        )}
         <div>{children}</div>
       </div>
     </section>
@@ -382,9 +390,15 @@ export function Tabs<T extends string>({ label, value, tabs, onChange, children 
   children: ReactNode;
 }) {
   const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  // Not all of them fit in a narrow page.
+  useEffect(() => {
+    list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [value]);
   return (
     <>
       <div
+        ref={list}
         className="ui-tabs"
         role="tablist"
         aria-label={label}
