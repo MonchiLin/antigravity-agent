@@ -322,6 +322,8 @@ pub struct Snapshot {
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
     pub recovery: Option<Recovery>,
+    /// Projects whose folder isn't there at the moment.
+    pub missing: Vec<String>,
     /// Projects with a conversation to go on with.
     pub resumable: Vec<String>,
     /// A problem from outside the window, such as the tray menu.

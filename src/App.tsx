@@ -548,6 +548,7 @@ export function App() {
                       ready={ready}
                       canOpenApp={state.app !== null}
                       resumable={state.resumable.includes(project.id)}
+                      missing={state.missing.includes(project.id)}
                       suggestion={accounts.find((a) => a.id === state.suggestions[project.id])}
                       reorder={
                         projects.length > 1 && !wanted && projectOrder === "manual"

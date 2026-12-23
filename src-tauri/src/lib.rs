@@ -26,7 +26,7 @@ use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
 use model::{AccountEdit, Problem, Project, RemovedProject, Result, Settings, Snapshot};
-use store::{publish, snapshot, store, update, Store};
+use store::{look_for_folders, publish, snapshot, store, update, Store};
 
 /// Given when the system starts the app at login.
 const IN_TRAY: &str = "--in-tray";
@@ -186,6 +186,32 @@ async fn edit_project(app: AppHandle, id: String, name: String, pinned: bool) ->
         project.pinned = pinned;
         Ok(())
     })
+}
+
+/// Points the project at a folder that was moved. Everything else stays.
+#[tauri::command]
+async fn relocate_project(app: AppHandle, id: String, path: String) -> Result<()> {
+    if !Path::new(&path).is_dir() {
+        return Err(Problem::with("folder_missing", &path));
+    }
+    update(&app, |data| {
+        if let Some(other) = data.projects.iter().find(|p| p.path == path && p.id != id) {
+            return Err(Problem::with("folder_taken", &other.name));
+        }
+        let project = data
+            .projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        // A name the user chose is kept, one that came from the folder isn't.
+        if project.name == folder_name(&project.path) {
+            project.name = folder_name(&path);
+        }
+        project.path = path;
+        Ok(())
+    })?;
+    look_for_folders(&app);
+    Ok(())
 }
 
 /// Puts a project in the place of another one.
@@ -480,6 +506,11 @@ pub fn run() {
             app.manage(store);
             let handle = app.handle().clone();
             let windows = handle.clone();
+            let folders = handle.clone();
+            std::thread::spawn(move || loop {
+                look_for_folders(&folders);
+                std::thread::sleep(Duration::from_secs(10));
+            });
             std::thread::spawn(move || loop {
                 desktop::look_for_windows(&windows);
                 std::thread::sleep(Duration::from_secs(3));
@@ -526,6 +557,7 @@ pub fn run() {
             assign_project,
             edit_project,
             move_project,
+            relocate_project,
             remove_project,
             restore_project,
             open_project,
