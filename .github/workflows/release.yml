@@ -35,8 +35,6 @@ jobs:
         with:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: apps/desktop/src-tauri
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -47,7 +45,7 @@ jobs:
         shell: bash
         run: |
           version="v$(node -p "require('./apps/desktop/package.json').version")"
-          cargo="v$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/src-tauri/Cargo.toml | head -1)"
+          cargo="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           if [ "$GITHUB_REF_NAME" != "$version" ] || [ "$GITHUB_REF_NAME" != "$cargo" ]; then
             echo "::error::Tag $GITHUB_REF_NAME, package.json $version and Cargo.toml $cargo must match."
             exit 1
@@ -87,10 +85,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: |
-            apps/desktop/src-tauri/target/**/bundle/**/*.exe
-            apps/desktop/src-tauri/target/**/bundle/**/*.dmg
-            apps/desktop/src-tauri/target/**/bundle/**/*.deb
-            apps/desktop/src-tauri/target/**/bundle/**/*.AppImage
-            apps/desktop/src-tauri/target/**/bundle/**/*.app.tar.gz
-            apps/desktop/src-tauri/target/**/bundle/**/*.sig
+            target/**/bundle/**/*.exe
+            target/**/bundle/**/*.dmg
+            target/**/bundle/**/*.deb
+            target/**/bundle/**/*.AppImage
+            target/**/bundle/**/*.app.tar.gz
+            target/**/bundle/**/*.sig
             apps/vscode/*.vsix

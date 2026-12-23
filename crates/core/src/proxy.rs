@@ -6,7 +6,7 @@
 
 use std::ffi::OsString;
 
-use tauri::Url;
+use url::Url;
 
 use crate::model::{Problem, Result};
 

@@ -157,7 +157,7 @@ pub fn folder(list: &str) -> Option<String> {
         .ok()?
         .into_iter()
         .next()?;
-    let path = tauri::Url::parse(&first).ok()?.to_file_path().ok()?;
+    let path = url::Url::parse(&first).ok()?.to_file_path().ok()?;
     Some(path.to_string_lossy().into_owned())
 }
 
