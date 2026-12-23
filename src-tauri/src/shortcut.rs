@@ -9,10 +9,12 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use crate::model::{Problem, Result};
-use crate::{accounts, desktop, window};
+use crate::{accounts, desktop, switch, window};
 
 /// Followed by the account's ID.
 const OPEN: &str = "--open-account=";
+/// Followed by the project's ID. Used by the command line.
+pub const PROJECT: &str = "--open-project=";
 
 pub fn create(app: &AppHandle, id: &str) -> Result<()> {
     let account = accounts::find(app, id)?;
@@ -42,8 +44,17 @@ pub fn create(app: &AppHandle, id: &str) -> Result<()> {
     .map_err(|e| Problem::with("shortcut_failed", e))
 }
 
-/// Opens the account a shortcut asks for. Tells whether there was one.
+/// Opens the account or project the arguments ask for. Tells whether there was one.
 pub fn follow(app: &AppHandle, args: &[String]) -> bool {
+    if let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(PROJECT)) {
+        let (app, id) = (app.clone(), id.to_owned());
+        tauri::async_runtime::spawn(async move {
+            if let Err(problem) = switch::open_project(&app, &id).await {
+                window::explain(&app, problem);
+            }
+        });
+        return true;
+    }
     let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(OPEN)) else {
         return false;
     };

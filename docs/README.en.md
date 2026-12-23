@@ -12,6 +12,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Desktop app for each account**: select Open Antigravity on an account to open a separate window signed in to it.
 - **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal.
 - **Quota in one place**: see what each account has left and when it resets, in the window or the tray menu.
+- **Command line**: read the quota in scripts or status bars, or open projects. See [how to use it](command-line.md) (in Chinese); `antigravity-agent-cli --help` is in English.
 
 ## Get started
 
