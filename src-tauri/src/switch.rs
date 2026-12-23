@@ -355,10 +355,10 @@ pub fn forget(data: &mut Data, id: &str) {
 }
 
 /// Opens a project, on another account first when that is wanted.
-pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
+pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<bool> {
     if moves_on_open(app, project_id) {
         match switch(app, project_id).await {
-            Ok(_) => return Ok(()),
+            Ok(_) => return Ok(true),
             // Still working or open elsewhere: open it as it is.
             Err(p)
                 if ["switch_none", "switch_working", "switch_open"].contains(&p.code.as_str()) => {}
@@ -369,7 +369,7 @@ pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<()> {
 }
 
 /// Opens the project where the last conversation in it ended.
-pub async fn resume(app: &AppHandle, project_id: &str) -> Result<()> {
+pub async fn resume(app: &AppHandle, project_id: &str) -> Result<bool> {
     let project = {
         let store = store(app);
         let data = store.data();

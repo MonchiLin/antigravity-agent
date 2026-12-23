@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::hub::AppAccount;
-use crate::model::{now, AgyInfo, Data, Problem, Recovery, Result, Snapshot};
+use crate::model::{now, AgyInfo, Data, Model, Problem, Recovery, Result, Snapshot};
 use crate::signin::Session;
 use crate::{desktop, launch, switch, tray};
 
@@ -38,6 +38,8 @@ pub struct Store {
     pub sign_in_link: Mutex<Option<String>>,
     /// Kept open, because on Linux it hands out the copied text itself.
     pub clipboard: Mutex<Option<arboard::Clipboard>>,
+    /// Models by account, with the time they were asked for.
+    pub models: Mutex<HashMap<String, (u64, Vec<Model>)>>,
     /// Projects whose folder isn't there at the moment.
     pub missing: Mutex<HashSet<String>>,
     /// Counts how often the window was shown or hidden, to tell whether it still
@@ -74,6 +76,7 @@ impl Store {
             sign_in_link: Mutex::default(),
             clipboard: Mutex::default(),
             tray_menu: Mutex::default(),
+            models: Mutex::default(),
             missing: Mutex::default(),
             hides: AtomicU64::default(),
             dialog_open: AtomicBool::default(),

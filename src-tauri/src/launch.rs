@@ -10,12 +10,13 @@ use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
 use crate::{accounts, agy, git, share};
 
-/// Opens the project, at one of its earlier conversations if given.
+/// Opens the project, at one of its earlier conversations if given. Tells whether
+/// it got the model that was chosen for it.
 pub async fn open_project_at(
     app: &AppHandle,
     project_id: &str,
     conversation: Option<&str>,
-) -> Result<()> {
+) -> Result<bool> {
     let (project, terminal) = {
         let store = store(app);
         let data = store.data();
@@ -49,9 +50,24 @@ pub async fn open_project_at(
         .or_else(|| terminals.first().map(|t| t.id.to_owned()))
         .ok_or_else(|| Problem::new("terminal_missing"))?;
     let title = format!("{} · {}", project.name, account.name);
-    let args: Vec<&str> = conversation
+    let mut args: Vec<&str> = conversation
         .map(|id| vec!["--conversation", id])
         .unwrap_or_default();
+    // agy doesn't start at all with a model the account doesn't have. When the
+    // list can't be had, the model is left out as well.
+    let model = match &project.model {
+        Some(model) => agy::models(app, &account.id, &home)
+            .await
+            .is_ok_and(|models| models.contains(model))
+            .then_some(model),
+        None => None,
+    };
+    if let Some(model) = model {
+        args.extend(["--model", &model.id]);
+    }
+    if let Some(mode) = project.mode {
+        args.extend(["--mode", mode.flag()]);
+    }
     open(&terminal, &title, &binary, &args, &home, folder, &env)
         .map_err(|e| Problem::with("terminal_failed", e))?;
     update(app, |data| {
@@ -62,7 +78,8 @@ pub async fn open_project_at(
             project.last_opened_at = Some(now());
         }
         Ok(())
-    })
+    })?;
+    Ok(project.model.is_none() || model.is_some())
 }
 
 #[cfg(windows)]

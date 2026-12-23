@@ -307,6 +307,15 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
         Ok(account.clone())
     })?;
     alerts::show(app, &account, &news);
+    // Ready for the next project that opens with a model of its own.
+    let wanted = store(app)
+        .data()
+        .projects
+        .iter()
+        .any(|p| p.model.is_some() && p.account_id.as_deref() == Some(id));
+    if wanted && account.problem.is_none() {
+        let _ = agy::models(app, id, &home).await;
+    }
     Ok(())
 }
 

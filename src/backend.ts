@@ -58,7 +58,13 @@ export type Project = {
   accountId: string | null;
   lastOpenedAt: number | null;
   pinned: boolean;
+  /** What agy starts with in this project, or null for its own default. */
+  model: Model | null;
+  mode: PermissionMode | null;
 };
+
+export type Model = { id: string; name: string };
+export type PermissionMode = "plan" | "accept-edits" | "auto";
 
 /** Passed back unchanged to undo a removal. */
 export type RemovedProject = { index: number; project: Project };
@@ -158,9 +164,13 @@ export const backend = {
   moveProject: (id: string, target: string) => invoke<void>("move_project", { id, target }),
   removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
-  openProject: (id: string) => invoke<void>("open_project", { id }),
-  /** Opens the project at its last conversation. */
-  resumeProject: (id: string) => invoke<void>("resume_project", { id }),
+  /** False when the account doesn't have the model that was chosen. */
+  openProject: (id: string) => invoke<boolean>("open_project", { id }),
+  /** Opens the project at its last conversation. False without the chosen model. */
+  resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
+  setProjectStart: (id: string, model: Model | null, mode: PermissionMode | null) =>
+    invoke<void>("set_project_start", { id, model, mode }),
+  listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
