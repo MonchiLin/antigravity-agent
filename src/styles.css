@@ -800,6 +800,17 @@ progress::-webkit-progress-value {
   white-space: nowrap;
 }
 
+.skills {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.skills small {
+  display: inline;
+}
+
 .shortcuts {
   display: grid;
   gap: 7px;

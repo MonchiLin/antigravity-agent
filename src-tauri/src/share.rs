@@ -90,6 +90,7 @@ fn write(file: &Path, root: &Map<String, Value>) -> io::Result<()> {
 
 const MCP: &str = ".gemini/config/mcp_config.json";
 const SERVERS: &str = "mcpServers";
+const DISABLED: &str = "disabled";
 
 /// Describes one of the user's MCP servers without any of its values.
 #[derive(Debug, Clone, Serialize)]
@@ -162,11 +163,20 @@ pub fn set_mcp(
         let file = home.join(MCP);
         let before = read(&file)?;
         let mut own = servers(&before);
+        let earlier = own.clone();
         own.retain(|name, _| !shared.contains(name));
         let mut now = Vec::new();
         for name in wanted {
             if let (Some(server), false) = (theirs.get(name), own.contains_key(name)) {
-                own.insert(name.clone(), server.clone());
+                let mut server = server.clone();
+                // Whether it is on is up to the account once it has the server.
+                if let (Some(earlier), Some(server)) = (earlier.get(name), server.as_object_mut()) {
+                    match earlier.get(DISABLED) {
+                        Some(off) => server.insert(DISABLED.into(), off.clone()),
+                        None => server.remove(DISABLED),
+                    };
+                }
+                own.insert(name.clone(), server);
                 now.push(name.clone());
             }
         }
@@ -196,6 +206,65 @@ pub fn refresh_mcp(home: &Path, real_home: &Path, account: &Account) -> Result<(
         .cloned()
         .collect();
     set_mcp(home, real_home, &kept, &kept).map(drop)
+}
+
+/// Something an account has, by name only.
+#[derive(Debug, Clone, Serialize)]
+pub struct Extra {
+    pub name: String,
+    pub on: bool,
+    /// Comes from the user's own Antigravity.
+    pub shared: bool,
+}
+
+/// The MCP servers the account has now. Their values stay here.
+pub fn account_servers(home: &Path, shared: &[String]) -> Result<Vec<Extra>> {
+    let root = read(&home.join(MCP)).map_err(|e| Problem::with("mcp_failed", e))?;
+    Ok(servers(&root)
+        .into_iter()
+        .map(|(name, server)| Extra {
+            on: server.get(DISABLED) != Some(&Value::Bool(true)),
+            shared: shared.contains(&name),
+            name,
+        })
+        .collect())
+}
+
+/// Skills in the account's own folders and in those it was pointed at.
+pub fn account_skills(home: &Path) -> Result<Vec<Extra>> {
+    let config = home.join(".gemini/config");
+    let listed = read(&config.join("skills.json")).map_err(|e| Problem::with("share_failed", e))?;
+    let own = [
+        config.join("skills"),
+        home.join(".gemini/antigravity-cli/skills"),
+    ];
+    let listed = listed
+        .get("entries")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry["path"].as_str())
+        .map(std::path::PathBuf::from);
+    let mut found: Vec<Extra> = Vec::new();
+    for (folder, shared) in own
+        .map(|f| (f, false))
+        .into_iter()
+        .chain(listed.map(|f| (f, true)))
+    {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            // The first one with a name is the one Antigravity uses.
+            if entry.path().join("SKILL.md").is_file() && !found.iter().any(|f| f.name == name) {
+                found.push(Extra {
+                    name,
+                    on: true,
+                    shared,
+                });
+            }
+        }
+    }
+    found.sort_by_key(|skill| skill.name.to_lowercase());
+    Ok(found)
 }
 
 /// The only settings a new account takes over. Permissions, automatic execution

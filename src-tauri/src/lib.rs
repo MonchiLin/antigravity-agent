@@ -477,6 +477,47 @@ async fn dialog_open(app: AppHandle, open: bool) {
     store(&app).dialog_open.store(open, Ordering::SeqCst);
 }
 
+#[derive(serde::Serialize)]
+struct Extras {
+    skills: Vec<share::Extra>,
+    plugins: Vec<share::Extra>,
+    servers: Vec<share::Extra>,
+}
+
+/// What the account's agy and app can use.
+#[tauri::command]
+async fn list_extras(app: AppHandle, id: String) -> Result<Extras> {
+    let account = accounts::find(&app, &id)?;
+    let home = store(&app).account_home(&id);
+    Ok(Extras {
+        skills: share::account_skills(&home)?,
+        plugins: agy::plugins(&app, &home).await?,
+        servers: share::account_servers(&home, &account.shared_mcp)?,
+    })
+}
+
+#[tauri::command]
+async fn turn_extra(
+    app: AppHandle,
+    id: String,
+    kind: String,
+    name: String,
+    on: bool,
+) -> Result<()> {
+    let extras = list_extras(app.clone(), id.clone()).await?;
+    let known = match kind.as_str() {
+        "plugin" => extras.plugins,
+        "mcp" => extras.servers,
+        _ => Vec::new(),
+    };
+    // Becomes part of a command, so only names that are really there are used.
+    if name.starts_with('-') || !known.iter().any(|extra| extra.name == name) {
+        return Err(Problem::new("extra_missing"));
+    }
+    let home = store(&app).account_home(&id);
+    agy::turn(&app, &home, &kind, &name, on).await
+}
+
 #[tauri::command]
 async fn list_conversations(app: AppHandle, id: String) -> Result<Vec<agy::Conversation>> {
     let home = store(&app).account_home(&accounts::find(&app, &id)?.id);
@@ -683,6 +724,8 @@ pub fn run() {
             detect_agy,
             report,
             list_conversations,
+            list_extras,
+            turn_extra,
             delete_conversations,
             explained,
             dialog_open,

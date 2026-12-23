@@ -100,6 +100,15 @@ export type Settings = {
   switchAccounts: string[];
 };
 
+/** A skill, plugin or MCP server an account has. */
+export type Extra = {
+  name: string;
+  on: boolean;
+  /** Comes from the user's own Antigravity. */
+  shared: boolean;
+};
+export type Extras = { skills: Extra[]; plugins: Extra[]; servers: Extra[] };
+
 /** One of an account's saved conversations in agy. */
 export type Conversation = {
   id: string;
@@ -198,6 +207,9 @@ export const backend = {
   startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
   explained: () => invoke<void>("explained"),
   dialogOpen: (open: boolean) => invoke<void>("dialog_open", { open }),
+  listExtras: (id: string) => invoke<Extras>("list_extras", { id }),
+  turnExtra: (id: string, kind: "plugin" | "mcp", name: string, on: boolean) =>
+    invoke<void>("turn_extra", { id, kind, name, on }),
   listConversations: (id: string) => invoke<Conversation[]>("list_conversations", { id }),
   deleteConversations: (id: string, ids: string[]) =>
     invoke<void>("delete_conversations", { id, ids }),
