@@ -615,6 +615,7 @@ export function App() {
                       accounts={accounts}
                       ready={ready}
                       canOpenApp={state.app !== null}
+                      hasBrowser={state.hasBrowser}
                       resumable={state.resumable.includes(project.id)}
                       missing={state.missing.includes(project.id)}
                       editors={editors}

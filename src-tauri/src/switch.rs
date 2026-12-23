@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::lang::pick;
+use crate::launch::Start;
 use crate::model::{now, Account, Data, Problem, Project, Quota, Result};
 use crate::store::{store, update, Store};
 use crate::{accounts, agy, alerts, launch};
@@ -147,7 +148,10 @@ pub async fn switch(app: &AppHandle, project_id: &str) -> Result<Account> {
             .map_err(|e| Problem::with("switch_failed", e))?;
     }
     assign(app, project_id, &target.id)?;
-    if let Err(problem) = launch::open_project_at(app, project_id, conversation.as_deref()).await {
+    let start = conversation
+        .as_deref()
+        .map_or(Start::New, Start::Conversation);
+    if let Err(problem) = launch::open_project_at(app, project_id, start).await {
         // Not opened, so the project stays where the user last saw it.
         let _ = assign(app, project_id, &from);
         return Err(problem);
@@ -365,7 +369,7 @@ pub async fn open_project(app: &AppHandle, project_id: &str) -> Result<bool> {
             Err(problem) => return Err(problem),
         }
     }
-    launch::open_project_at(app, project_id, None).await
+    launch::open_project_at(app, project_id, Start::New).await
 }
 
 /// Opens the project where the last conversation in it ended.
@@ -391,7 +395,7 @@ pub async fn resume(app: &AppHandle, project_id: &str) -> Result<bool> {
     if state(app, &home, &id).await? != State::Closed {
         return Err(Problem::new("conversation_open"));
     }
-    launch::open_project_at(app, project_id, Some(&id)).await
+    launch::open_project_at(app, project_id, Start::Conversation(&id)).await
 }
 
 /// Projects that have a conversation to go on with.

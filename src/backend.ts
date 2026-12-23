@@ -144,6 +144,8 @@ export type State = {
   unexplained: Problem | null;
   /** Set when the saved data was damaged, until it is dismissed. */
   recovery: "restored" | "lost" | null;
+  /** This agy can also be used in the browser. */
+  hasBrowser: boolean;
   /** Projects whose folder isn't there at the moment. */
   missing: string[];
   /** The account of the folder a project is in, for projects that use another one. */
@@ -192,6 +194,8 @@ export const backend = {
   openProject: (id: string) => invoke<boolean>("open_project", { id }),
   /** Opens the project at its last conversation. False without the chosen model. */
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
+  /** Starts agy's web page for the project in a terminal, which shows its address. */
+  openInBrowser: (id: string) => invoke<boolean>("open_in_browser", { id }),
   setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "args">) =>
     invoke<void>("set_project_start", { id, ...start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),

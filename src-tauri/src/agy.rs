@@ -25,6 +25,13 @@ use crate::store::{publish, store, update};
 /// First version with `login --no-browser` and `usage --json` as used here.
 const MINIMUM: (u32, u32, u32) = (1, 5, 28);
 
+/// First version with a web page of its own.
+const BROWSER: (u32, u32, u32) = (1, 6, 0);
+
+pub fn has_browser(version: &str) -> bool {
+    parse_version(version).is_some_and(|v| v >= BROWSER)
+}
+
 /// Keeps the sign-in in the account's home. Without it agy uses the system
 /// credential store, which every account on this computer shares.
 const FILE_STORAGE: &str = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";

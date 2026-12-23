@@ -10,6 +10,21 @@ use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
 use crate::{accounts, agy, git, share};
 
+#[derive(Clone, Copy)]
+pub enum Start<'a> {
+    New,
+    /// One of the project's earlier conversations.
+    Conversation(&'a str),
+    /// agy's own web page. It prints the address, which contains a sign-in token,
+    /// so opening it is left to the user and nothing here reads it.
+    Browser,
+}
+
+fn free_port() -> std::io::Result<u16> {
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+    Ok(listener.local_addr()?.port())
+}
+
 /// These are set elsewhere here, or would take agy away from the project.
 const MANAGED: &[&str] = &[
     "model",
@@ -68,13 +83,9 @@ pub fn arguments(text: &str) -> Result<Vec<String>> {
     Ok(all)
 }
 
-/// Opens the project, at one of its earlier conversations if given. Tells whether
-/// it got the model that was chosen for it.
-pub async fn open_project_at(
-    app: &AppHandle,
-    project_id: &str,
-    conversation: Option<&str>,
-) -> Result<bool> {
+/// Opens the project in a terminal. Tells whether it got the model that was chosen
+/// for it.
+pub async fn open_project_at(app: &AppHandle, project_id: &str, start: Start<'_>) -> Result<bool> {
     let (project, terminal) = {
         let store = store(app);
         let data = store.data();
@@ -108,9 +119,19 @@ pub async fn open_project_at(
         .or_else(|| terminals.first().map(|t| t.id.to_owned()))
         .ok_or_else(|| Problem::new("terminal_missing"))?;
     let title = format!("{} · {}", project.name, account.name);
-    let mut args: Vec<&str> = conversation
-        .map(|id| vec!["--conversation", id])
-        .unwrap_or_default();
+    let mut args: Vec<&str> = Vec::new();
+    let port;
+    match start {
+        Start::New => {}
+        Start::Conversation(id) => args.extend(["--conversation", id]),
+        Start::Browser => {
+            // agy always uses the same port, which only one project can have.
+            port = free_port()
+                .map_err(|e| Problem::with("terminal_failed", e))?
+                .to_string();
+            args.extend(["--hub", "--hub-port", &port]);
+        }
+    }
     // agy doesn't start at all with a model the account doesn't have. When the
     // list can't be had, the model is left out as well.
     let model = match &project.model {
@@ -123,10 +144,15 @@ pub async fn open_project_at(
     if let Some(model) = model {
         args.extend(["--model", &model.id]);
     }
+    let more = arguments(&project.args)?;
+    // agy refuses these for its web page. Leaving them out without a word could
+    // give it more freedom than the user chose for this project.
+    if matches!(start, Start::Browser) && (project.mode.is_some() || !more.is_empty()) {
+        return Err(Problem::new("browser_options"));
+    }
     if let Some(mode) = project.mode {
         args.extend(["--mode", mode.flag()]);
     }
-    let more = arguments(&project.args)?;
     args.extend(more.iter().map(String::as_str));
     open(&terminal, &title, &binary, &args, &home, folder, &env)
         .map_err(|e| Problem::with("terminal_failed", e))?;

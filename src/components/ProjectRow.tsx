@@ -1,5 +1,5 @@
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { AppWindow, CodeXml, Copy, FolderOpen, History, Pencil, Pin, PinOff, SlidersHorizontal, SquareTerminal, X } from "lucide-react";
+import { AppWindow, CodeXml, Copy, FolderOpen, Globe, History, Pencil, Pin, PinOff, SlidersHorizontal, SquareTerminal, X } from "lucide-react";
 import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
 import {
   type Account,
@@ -22,6 +22,7 @@ export function ProjectRow({
   accounts,
   ready,
   canOpenApp,
+  hasBrowser,
   resumable,
   missing,
   editors,
@@ -36,6 +37,7 @@ export function ProjectRow({
   accounts: Account[];
   ready: boolean;
   canOpenApp: boolean;
+  hasBrowser: boolean;
   /** Its folder isn't there at the moment. */
   missing: boolean;
   /** There is a conversation to go on with. */
@@ -80,6 +82,15 @@ export function ProjectRow({
     await run(async () => {
       const values = { name: project.name, model: project.model?.name ?? "" };
       notify({ text: t((await start()) ? "projectOpened" : "openedWithoutModel", values) });
+    });
+    setOpening(false);
+  };
+
+  const openInWeb = async () => {
+    setOpening(true);
+    await run(async () => {
+      await backend.openInBrowser(project.id);
+      notify({ text: t("openedInWeb") });
     });
     setOpening(false);
   };
@@ -200,6 +211,12 @@ export function ProjectRow({
             icon: <History />,
             disabled: !ready || opening,
             onSelect: () => launch(() => backend.resumeProject(project.id)),
+          },
+          hasBrowser && {
+            label: t("openInWeb"),
+            icon: <Globe />,
+            disabled: !ready || !account || opening || missing,
+            onSelect: openInWeb,
           },
           canOpenApp && {
             label: t("openAccountApp"),

@@ -377,6 +377,8 @@ pub struct Snapshot {
     pub terminals: Vec<Terminal>,
     pub refreshing: Vec<String>,
     pub recovery: Option<Recovery>,
+    /// This agy can also be used in the browser.
+    pub has_browser: bool,
     /// Projects whose folder isn't there at the moment.
     pub missing: Vec<String>,
     /// Projects that don't use the account of the folder they are in, with that
