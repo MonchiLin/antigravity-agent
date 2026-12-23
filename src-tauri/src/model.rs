@@ -75,6 +75,9 @@ pub struct Account {
     /// The private key Git connects with. Only the path is kept.
     #[serde(default)]
     pub ssh_key: Option<String>,
+    /// Projects added from inside these folders use this account.
+    #[serde(default)]
+    pub folders: Vec<String>,
     /// Set aside by the user: keeps everything, but does nothing by itself and
     /// can't be opened.
     #[serde(default)]
@@ -116,6 +119,7 @@ pub struct AccountEdit {
     pub git_name: String,
     pub git_email: String,
     pub ssh_key: Option<String>,
+    pub folders: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -358,6 +362,9 @@ pub struct Snapshot {
     pub recovery: Option<Recovery>,
     /// Projects whose folder isn't there at the moment.
     pub missing: Vec<String>,
+    /// Projects that don't use the account of the folder they are in, with that
+    /// account.
+    pub expected: HashMap<String, String>,
     /// Projects with a conversation to go on with.
     pub resumable: Vec<String>,
     /// A problem from outside the window, such as the tray menu.

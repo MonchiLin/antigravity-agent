@@ -133,7 +133,7 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
         // With a single account there is nothing to choose.
         let account_id = match data.accounts.as_slice() {
             [only] => Some(only.id.clone()),
-            _ => None,
+            _ => accounts::for_folder(data, &path).map(|account| account.id.clone()),
         };
         let project = Project {
             id: Uuid::new_v4().to_string(),

@@ -121,6 +121,8 @@ const en = {
   loading: "Loading…",
   projectRemoved: "Removed {name} from the list",
   folderGone: "Folder not found",
+  wrongAccount: "This folder belongs to {name}",
+  useInstead: "Use {name}",
   locate: "Choose folder…",
   openInTerminal: "Open in terminal",
   resume: "Continue last conversation",
@@ -210,6 +212,9 @@ const en = {
   sshKey: "SSH key for Git",
   sshKeyOwn: "Your own settings",
   clear: "Clear",
+  accountFolders: "Folders for this account",
+  accountFoldersHint: "New projects from inside these folders use this account.",
+  removeFolder: "Remove {name}",
   shareSkills: "Use my Skills",
   shareSkillsHint: "Adds the Skills from your own Antigravity. Takes effect the next time it opens.",
   sharePlugins: "Use my plugins",
@@ -310,6 +315,7 @@ const en = {
   "error.args_managed": "{detail} is set by this app or doesn't fit here",
   "error.ssh_missing": "You don't have an .ssh folder",
   "error.ssh_exists": "This account already has its own .ssh folder",
+  "error.folder_rule_taken": "One of these folders already belongs to {detail}",
   "error.ssh_key_missing": "The SSH key chosen for this account is gone: {detail}",
   "error.ssh_key_invalid": "That file isn't an SSH private key: {detail}",
   "error.git_invalid": "Names and addresses for Git can't contain < or >",
@@ -452,6 +458,8 @@ const zhCN: Record<Key, string> = {
   loading: "正在加载…",
   projectRemoved: "已从列表移除 {name}",
   folderGone: "找不到文件夹",
+  wrongAccount: "这个文件夹属于 {name}",
+  useInstead: "改用 {name}",
   locate: "选择文件夹…",
   openInTerminal: "在终端打开",
   resume: "继续上次的对话",
@@ -541,6 +549,9 @@ const zhCN: Record<Key, string> = {
   sshKey: "Git 使用的 SSH 密钥",
   sshKeyOwn: "沿用你自己的设置",
   clear: "清除",
+  accountFolders: "这个账号的文件夹",
+  accountFoldersHint: "以后添加这些文件夹里的项目时，自动使用这个账号。",
+  removeFolder: "移除 {name}",
   shareSkills: "使用我的 Skills",
   shareSkillsHint: "加上你平时用的 Antigravity 里的 Skills，下次打开时生效。",
   sharePlugins: "使用我的插件",
@@ -641,6 +652,7 @@ const zhCN: Record<Key, string> = {
   "error.args_managed": "{detail} 由本软件设置，或不适合在这里使用",
   "error.ssh_missing": "你的电脑上没有 .ssh 文件夹",
   "error.ssh_exists": "这个账号已有自己的 .ssh 文件夹",
+  "error.folder_rule_taken": "其中一个文件夹已经属于 {detail}",
   "error.ssh_key_missing": "找不到为这个账号选择的 SSH 密钥：{detail}",
   "error.ssh_key_invalid": "这个文件不是 SSH 私钥：{detail}",
   "error.git_invalid": "Git 姓名和邮箱不能包含 < 或 >",
@@ -781,6 +793,8 @@ const zhTW: Record<Key, string> = {
   loading: "正在載入…",
   projectRemoved: "已從清單移除 {name}",
   folderGone: "找不到資料夾",
+  wrongAccount: "這個資料夾屬於 {name}",
+  useInstead: "改用 {name}",
   locate: "選擇資料夾…",
   openInTerminal: "在終端機開啟",
   resume: "繼續上次的對話",
@@ -870,6 +884,9 @@ const zhTW: Record<Key, string> = {
   sshKey: "Git 使用的 SSH 金鑰",
   sshKeyOwn: "沿用你自己的設定",
   clear: "清除",
+  accountFolders: "這個帳號的資料夾",
+  accountFoldersHint: "以後加入這些資料夾裡的專案時，自動使用這個帳號。",
+  removeFolder: "移除 {name}",
   shareSkills: "使用我的 Skills",
   shareSkillsHint: "加上你平時用的 Antigravity 裡的 Skills，下次開啟時生效。",
   sharePlugins: "使用我的外掛",
@@ -970,6 +987,7 @@ const zhTW: Record<Key, string> = {
   "error.args_managed": "{detail} 由本軟體設定，或不適合在這裡使用",
   "error.ssh_missing": "你的電腦上沒有 .ssh 資料夾",
   "error.ssh_exists": "這個帳號已有自己的 .ssh 資料夾",
+  "error.folder_rule_taken": "其中一個資料夾已經屬於 {detail}",
   "error.ssh_key_missing": "找不到為這個帳號選擇的 SSH 金鑰：{detail}",
   "error.ssh_key_invalid": "這個檔案不是 SSH 私鑰：{detail}",
   "error.git_invalid": "Git 姓名和信箱不能包含 < 或 >",
@@ -1019,7 +1037,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "folder_missing", "folder_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "folder_missing", "folder_taken", "folder_rule_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

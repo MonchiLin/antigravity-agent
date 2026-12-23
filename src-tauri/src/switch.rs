@@ -244,7 +244,7 @@ pub fn last_conversation(home: &Path, folder: &Path) -> Option<String> {
 }
 
 /// The same folder can be written in several ways, above all on Windows.
-fn plain(path: &Path) -> String {
+pub fn plain(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "/");
     let text = text.trim_start_matches("//?/").trim_end_matches('/');
     if cfg!(windows) {

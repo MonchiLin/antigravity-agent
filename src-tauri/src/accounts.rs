@@ -75,6 +75,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
             git_name: String::new(),
             git_email: String::new(),
             ssh_key: None,
+            folders: Vec::new(),
             problem: None,
         });
         Ok(())
@@ -113,8 +114,23 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
     } else {
         share::set_mcp(&home, &real_home, &current.shared_mcp, &edit.shared_mcp)?
     };
+    let mut folders = edit.folders;
+    folders.dedup_by_key(|folder| switch::plain(Path::new(folder)));
     update(app, |data| {
+        // One folder can only lead to one account.
+        for other in data.accounts.iter().filter(|a| a.id != id) {
+            let theirs = |folder: &&String| {
+                other
+                    .folders
+                    .iter()
+                    .any(|f| switch::plain(Path::new(f)) == switch::plain(Path::new(folder)))
+            };
+            if folders.iter().any(|folder| theirs(&folder)) {
+                return Err(Problem::with("folder_rule_taken", &other.name));
+            }
+        }
         let account = find_mut(data, id)?;
+        account.folders = folders;
         account.name = name;
         account.color = edit.color.min(COLORS - 1);
         account.note = edit.note.trim().to_owned();
@@ -134,6 +150,23 @@ pub fn mark_used(data: &mut Data, id: &str) {
     if let Ok(account) = find_mut(data, id) {
         account.last_used_at = Some(now());
     }
+}
+
+/// The account whose folder the path is in. The innermost folder decides.
+pub fn for_folder<'a>(data: &'a Data, path: &str) -> Option<&'a Account> {
+    let path = switch::plain(Path::new(path));
+    data.accounts
+        .iter()
+        .flat_map(|account| account.folders.iter().map(move |folder| (account, folder)))
+        .filter_map(|(account, folder)| {
+            let folder = switch::plain(Path::new(folder));
+            let rest = path.strip_prefix(&folder)?;
+            // "work" must not match "workshop".
+            (rest.is_empty() || rest.starts_with('/') || folder.ends_with('/'))
+                .then_some((account, folder.len()))
+        })
+        .max_by_key(|(_, length)| *length)
+        .map(|(account, _)| account)
 }
 
 /// The account, if it may be opened.
