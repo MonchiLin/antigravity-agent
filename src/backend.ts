@@ -125,6 +125,9 @@ export const isRemote = (path: string) => onSsh(path) || /^(\\\\\?\\UNC\\|\\\\)w
 /** What one account used of one model in a quarter of an hour. */
 export type Used = {
   accountId: string;
+  conversationId: string;
+  /** Where it took place. Conversations of the desktop app often have none. */
+  folder: string | null;
   /** Empty when the transcript doesn't say. */
   model: string;
   /** When the quarter began, in seconds since 1970. */
@@ -136,6 +139,17 @@ export type Used = {
 };
 
 /** A conversation that contains what was searched for. */
+export type Commit = {
+  id: string;
+  author: string;
+  /** In seconds since 1970. */
+  at: number;
+  subject: string;
+  files: number;
+  added: number;
+  removed: number;
+};
+
 export type Place = "terminal" | "app";
 
 /** A conversation of one of the accounts. */
@@ -296,6 +310,8 @@ export const backend = {
   closePanel: () => invoke<void>("close_panel"),
   quotaHistory: (accountId: string) => invoke<QuotaPoint[]>("quota_history", { accountId }),
   saveTable: (path: string, text: string) => invoke<void>("save_table", { path, text }),
+  /** None without a repository. */
+  listCommits: (id: string) => invoke<Commit[] | null>("list_commits", { id }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   showTerminal: (accountId: string, id: string) =>

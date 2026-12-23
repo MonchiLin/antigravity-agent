@@ -3,6 +3,7 @@ mod agy;
 mod alerts;
 mod backup;
 mod cli;
+mod commits;
 mod desktop;
 mod editors;
 mod focus;
@@ -451,6 +452,22 @@ async fn export_talk(
     let [user, agent] = lang::pick(&app, [["You", "Agent"], ["你", "Agent"], ["你", "Agent"]]);
     std::fs::write(path, talks::markdown(&title, &content, user, agent))
         .map_err(|e| Problem::with("table_failed", e))
+}
+
+/// The last commits of a project. None without a repository, or on another system.
+#[tauri::command]
+async fn list_commits(app: AppHandle, id: String) -> Result<Option<Vec<commits::Commit>>> {
+    let path = store(&app)
+        .data()
+        .projects
+        .iter()
+        .find(|p| p.id == id)
+        .map(|p| p.path.clone())
+        .ok_or_else(|| Problem::new("project_missing"))?;
+    if remote::place(&path).is_some() {
+        return Ok(None);
+    }
+    Ok(commits::list(Path::new(&path)).await)
 }
 
 /// The tokens all accounts used, as far as their transcripts go back.
@@ -929,6 +946,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             list_talks,
+            list_commits,
             show_terminal,
             read_talk,
             export_talk,

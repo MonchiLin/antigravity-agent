@@ -15,7 +15,9 @@ export const SECTIONS = [
 export type Section = (typeof SECTIONS)[number];
 
 export type Page =
-  | { name: "home" | "tasks" | "usage" }
+  | { name: "home" | "tasks" }
+  /** `folder` only chooses what is counted. */
+  | { name: "usage"; folder?: string }
   /** `from` is the account whose page was just left. */
   | { name: "accounts"; from?: string }
   | { name: "account"; id: string; tab?: AccountTab }

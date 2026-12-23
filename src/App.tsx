@@ -355,7 +355,7 @@ export function App() {
                   />
                 )}
                 {page.name === "tasks" && <Tasks />}
-                {page.name === "usage" && <Usage />}
+                {page.name === "usage" && <Usage key={page.folder} folder={page.folder} />}
                 {page.name === "settings" && <Settings section={page.section} />}
                 {account && page.name === "account" && (
                   <AccountPage key={account.id} account={account} tab={page.tab} />

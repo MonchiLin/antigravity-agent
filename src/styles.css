@@ -1687,6 +1687,173 @@ code {
   color: var(--accent);
 }
 
+/* What was done in a project */
+
+.detail {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.detail h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.detail .figures {
+  margin-bottom: 14px;
+}
+
+.detail .figures dd {
+  font-size: 20px;
+}
+
+/* As wide as there is room, with squares that don't get too large. */
+.heat {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 17px);
+  gap: 3px;
+}
+
+.heat > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* Wider than its column, which must not grow with it. */
+.heat span {
+  height: 16px;
+  font-size: 11px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.heat i {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--soft) 13%, transparent);
+}
+
+.heat i[data-heat="1"] {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+
+.heat i[data-heat="2"] {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+}
+
+.heat i[data-heat="3"] {
+  background: color-mix(in srgb, var(--accent) 74%, var(--surface));
+}
+
+.heat i[data-heat="4"] {
+  background: var(--accent);
+}
+
+.timeline,
+.timeline ul {
+  list-style: none;
+}
+
+.timeline h4 {
+  padding: 8px 0 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.timeline ul > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.timeline time {
+  flex: none;
+  min-width: 42px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+
+.timeline svg {
+  color: var(--soft);
+}
+
+.timeline [data-kind="talk"] > svg {
+  color: var(--accent);
+}
+
+.timeline ul > li > :is(button, svg + span) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+.timeline button:hover {
+  color: var(--accent);
+}
+
+.timeline .who {
+  flex: none;
+  max-width: 120px;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.timeline small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline ins {
+  color: var(--good);
+  text-decoration: none;
+}
+
+.timeline del {
+  color: var(--danger);
+  text-decoration: none;
+}
+
+.by-project,
+.heat-part {
+  margin-top: var(--gap);
+}
+
+th button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+th button:hover {
+  color: var(--accent);
+}
+
+tr[data-active] th {
+  font-weight: 600;
+  color: var(--accent);
+}
+
 /* Tables */
 
 table {
