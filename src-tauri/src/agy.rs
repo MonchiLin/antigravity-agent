@@ -18,6 +18,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
 use crate::model::{now, AgyInfo, Model, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
+use crate::proxy;
 use crate::share::Extra;
 use crate::store::{publish, store, update};
 
@@ -101,6 +102,17 @@ pub fn command(binary: &Path, home: &Path, real_home: &Path) -> Command {
     command
 }
 
+/// The proxy of the account this home belongs to.
+pub fn account_proxy(app: &AppHandle, home: &Path) -> Vec<(&'static str, OsString)> {
+    let store = store(app);
+    let data = store.data();
+    data.accounts
+        .iter()
+        .find(|account| store.account_home(&account.id) == home)
+        .map(|account| proxy::environment(&account.proxy))
+        .unwrap_or_default()
+}
+
 struct Output {
     success: bool,
     stdout: Vec<u8>,
@@ -110,6 +122,7 @@ struct Output {
 async fn run(app: &AppHandle, home: &Path, args: &[&str], seconds: u64) -> Result<Output> {
     let binary = ready(app).await?;
     let mut command = command(&binary, home, &store(app).real_home);
+    command.envs(account_proxy(app, home));
     command.args(args);
     let output = tokio::time::timeout(Duration::from_secs(seconds), command.output())
         .await
@@ -691,6 +704,12 @@ pub fn classify(text: &str) -> Problem {
     ]) {
         "signed_out"
     } else if has(&[
+        "proxyconnect",
+        "socks connect",
+        "proxy authentication required",
+    ]) {
+        "proxy"
+    } else if has(&[
         "dial tcp",
         "no such host",
         "deadline exceeded",
@@ -700,7 +719,6 @@ pub fn classify(text: &str) -> Problem {
         "could not connect",
         "unable to connect",
         "failed to connect",
-        "proxyconnect",
         "network",
     ]) {
         "network"

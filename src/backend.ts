@@ -30,6 +30,8 @@ export type Account = {
   gitName: string;
   gitEmail: string;
   sshKey: string | null;
+  /** Everything of this account goes through it; empty for the computer's own setting. */
+  proxy: string;
   /** Projects added from inside these folders use this account. */
   folders: string[];
   lastUsedAt: number | null;
@@ -42,7 +44,7 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "color" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "folders"
+  "name" | "color" | "note" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "proxy" | "folders"
 >;
 
 /** One of the user's own MCP servers. Its values never reach the interface. */

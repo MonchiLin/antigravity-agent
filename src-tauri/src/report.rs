@@ -131,6 +131,7 @@ fn describe(account: &Account) -> String {
             "own git",
         ),
         (account.ssh_key.is_some(), "own ssh key"),
+        (!account.proxy.is_empty(), "own proxy"),
     ];
     let shares: Vec<&str> = shares
         .iter()

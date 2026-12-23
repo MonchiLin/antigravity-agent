@@ -9,8 +9,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::agy;
 use crate::model::{Account, Problem, Result};
+use crate::{agy, proxy};
 
 const GLOBAL: &str = "GIT_CONFIG_GLOBAL";
 const FILE: &str = "account.gitconfig";
@@ -23,6 +23,7 @@ pub fn environment(
     account: &Account,
 ) -> Result<Vec<(&'static str, OsString)>> {
     let mut env = agy::environment(home, real_home, account.share_dev_config);
+    env.extend(proxy::environment(&account.proxy));
     if account.git_name.is_empty() && account.git_email.is_empty() && account.ssh_key.is_none() {
         return Ok(env);
     }

@@ -77,7 +77,7 @@ fn mark(app: &AppHandle) {
             if account
                 .problem
                 .as_ref()
-                .is_some_and(|p| p.code != "network")
+                .is_some_and(|p| !["network", "proxy"].contains(&p.code.as_str()))
             {
                 urgent = true;
                 lines.push(format!("{}  !", account.name));
