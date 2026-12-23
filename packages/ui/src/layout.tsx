@@ -1,0 +1,376 @@
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { IconButton } from "./Button";
+
+/** The window: the way to the pages, and the page. */
+export function Frame({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ui-frame">
+      {sidebar}
+      {children}
+    </div>
+  );
+}
+
+export function Sidebar({ label, foot, children }: { label: string; foot?: ReactNode; children: ReactNode }) {
+  return (
+    <nav className="ui-sidebar" aria-label={label}>
+      {children}
+      {foot && <div className="ui-sidebar-foot">{foot}</div>}
+    </nav>
+  );
+}
+
+/** A heading in the sidebar with what belongs to it. Its list scrolls by itself. */
+export function SidebarGroup({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="ui-sidebar-group" aria-labelledby={id}>
+      <header>
+        <h2 id={id}>{title}</h2>
+        {action}
+      </header>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+/** In a narrow window only the icon is left, so the name is always given. */
+export function SidebarItem({ name, about, icon, end, count, current, onClick }: {
+  name: string;
+  /** Read aloud and shown after the name, for what the end only shows. */
+  about?: string;
+  icon: ReactNode;
+  /** At the end of the line. Gone in a narrow window. */
+  end?: ReactNode;
+  /** What waits there. Stays in a narrow window. */
+  count?: number;
+  current?: boolean;
+  onClick: () => void;
+}) {
+  const full = about ? `${name}, ${about}` : name;
+  return (
+    <button
+      type="button"
+      className="ui-sidebar-item"
+      title={full}
+      aria-label={full}
+      aria-current={current ? "page" : undefined}
+      onClick={onClick}
+    >
+      {icon}
+      <span>{name}</span>
+      {end && <span className="ui-sidebar-end">{end}</span>}
+      {!!count && <b>{count}</b>}
+    </button>
+  );
+}
+
+/** A page with its title and actions, which stay while the rest scrolls. Details open
+ * next to the content. */
+export function Page({ title, lead, back, actions, details, children }: {
+  title: ReactNode;
+  lead?: ReactNode;
+  back?: ReactNode;
+  actions?: ReactNode;
+  details?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <main className="ui-page" data-details={details ? "" : undefined}>
+      <header>
+        {back}
+        <h1 tabIndex={-1}>{title}</h1>
+        {lead && <p>{lead}</p>}
+        {actions && <div>{actions}</div>}
+      </header>
+      <div className="ui-page-body" data-scroll="">
+        {children}
+      </div>
+      {details}
+    </main>
+  );
+}
+
+/** What was chosen in a list. Escape closes it, and the focus goes back to where it
+ * was opened. */
+export function Details({ title, lead, picture, close, onClose, children }: {
+  title: string;
+  lead?: ReactNode;
+  picture?: ReactNode;
+  /** The name of the button that closes it. */
+  close: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const done = useRef(onClose);
+  done.current = onClose;
+  useEffect(() => {
+    const from = document.activeElement;
+    const escape = (event: globalThis.KeyboardEvent) => {
+      // Something above it, such as a menu, closes first.
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [popover]:popover-open")) return;
+      done.current();
+    };
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <aside className="ui-details" aria-labelledby={id}>
+      <header>
+        {picture}
+        <div>
+          <h2 id={id}>{title}</h2>
+          {lead && <p>{lead}</p>}
+        </div>
+        <IconButton small name={close} onClick={onClose}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m4.5 4.5 7 7m0-7-7 7" />
+          </svg>
+        </IconButton>
+      </header>
+      <div data-scroll="">{children}</div>
+    </aside>
+  );
+}
+
+/** Things that belong together, under a heading that stays while they scroll. */
+export function Group({ title, count, action, need, children }: {
+  title: ReactNode;
+  count?: ReactNode;
+  action?: ReactNode;
+  /** They wait for the user. */
+  need?: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className="ui-group" data-need={need || undefined} aria-labelledby={id}>
+      <header>
+        <h2 id={id}>{title}</h2>
+        {count !== undefined && <span>{count}</span>}
+        {action && <div>{action}</div>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export type Column = {
+  id: string;
+  /** Above the column. */
+  title?: ReactNode;
+  /** As in grid-template-columns. */
+  width: string;
+  end?: boolean;
+  /** Only shown while the list is at least this wide, in pixels. */
+  from?: Width;
+};
+/** A style sheet can't take these from a property, so there are only a few. */
+export type Width = 360 | 440 | 600 | 760 | 900;
+
+const step = (event: KeyboardEvent<HTMLElement>) => {
+  const by = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[event.key];
+  const at = (event.target as HTMLElement).closest(".ui-line-open");
+  if (by === undefined || !at) return;
+  const all = [...event.currentTarget.querySelectorAll<HTMLElement>(".ui-line-open")];
+  const next = all[Math.min(all.length - 1, Math.max(0, all.indexOf(at as HTMLElement) + by))];
+  event.preventDefault();
+  next.focus();
+  next.scrollIntoView({ block: "nearest" });
+};
+
+/** Lines with the same columns. The arrow keys go from line to line. */
+export function List({ label, columns, tall, children }: {
+  label: string;
+  columns: Column[];
+  /** For lines with two rows of text. */
+  tall?: boolean;
+  children: ReactNode;
+}) {
+  const style: Record<string, string> = {};
+  for (const width of [0, 360, 440, 600, 760, 900]) {
+    style[`--from-${width}`] = columns
+      .filter((column) => (column.from ?? 0) <= width)
+      .map((column) => column.width)
+      .join(" ");
+  }
+  return (
+    <div className="ui-list" data-tall={tall || undefined} style={style as CSSProperties} onKeyDown={step}>
+      {columns.some((column) => column.title) && (
+        <div className="ui-list-head" aria-hidden="true">
+          {columns.map((column) => (
+            <span key={column.id} data-end={column.end || undefined} data-from={column.from}>
+              {column.title}
+            </span>
+          ))}
+        </div>
+      )}
+      <ul aria-label={label}>{children}</ul>
+    </div>
+  );
+}
+
+/** A line that opens as a whole. Buttons in it still work on their own. */
+export function Line({ name, open, chosen, faded, children }: {
+  /** What is read aloud for the line. */
+  name: string;
+  open?: () => void;
+  chosen?: boolean;
+  faded?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="ui-line" data-line="" data-chosen={chosen || undefined} data-faded={faded || undefined}>
+      {open && (
+        <button
+          type="button"
+          className="ui-line-open"
+          aria-label={name}
+          aria-expanded={chosen === undefined ? undefined : chosen}
+          onClick={open}
+        />
+      )}
+      {children}
+    </li>
+  );
+}
+
+/** One column of a line. Give it the same "from" as its column. */
+export function Cell({ end, from, soft, children }: {
+  end?: boolean;
+  from?: Width;
+  soft?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="ui-cell" data-end={end || undefined} data-from={from} data-soft={soft || undefined}>
+      {children}
+    </div>
+  );
+}
+
+/** Numbers to compare. The first column names the line. */
+export function Table({ label, head, rows }: {
+  label: string;
+  head: ReactNode[];
+  rows: { id: string; cells: ReactNode[]; chosen?: boolean }[];
+}) {
+  return (
+    <table className="ui-table" aria-label={label}>
+      <thead>
+        <tr>
+          {head.map((cell, i) => (
+            <th key={i} scope="col">
+              {cell}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ id, cells, chosen }) => (
+          <tr key={id} data-chosen={chosen || undefined}>
+            {cells.map((cell, i) => (i ? <td key={i}>{cell}</td> : <th key={i} scope="row">{cell}</th>))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Parts of one page. The arrow keys go from one to the next. */
+export function Tabs<T extends string>({ label, value, tabs, onChange, children }: {
+  label: string;
+  value: T;
+  tabs: { id: T; label: string }[];
+  onChange: (value: T) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <>
+      <div
+        className="ui-tabs"
+        role="tablist"
+        aria-label={label}
+        onKeyDown={(event) => {
+          const at = tabs.findIndex((tab) => tab.id === value);
+          const to = {
+            ArrowLeft: (at - 1 + tabs.length) % tabs.length,
+            ArrowRight: (at + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+          }[event.key];
+          if (to === undefined) return;
+          event.preventDefault();
+          onChange(tabs[to].id);
+          (event.currentTarget.children[to] as HTMLElement).focus();
+        }}
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`${id}-${tab.id}`}
+            aria-selected={tab.id === value}
+            aria-controls={`${id}-panel`}
+            tabIndex={tab.id === value ? 0 : -1}
+            onClick={() => onChange(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${value}`}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** One choice out of a few that changes what is shown. */
+export function Segments<T extends string | number>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: { id: T; label: ReactNode }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="ui-segments" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The letter of an account or a project, in its colour. The name is next to it. */
+export function Letter({ name, hue, large }: { name: string; hue: number; large?: boolean }) {
+  return (
+    <span
+      className="ui-letter"
+      data-large={large || undefined}
+      style={{ "--hue": `var(--ui-hue-${hue})` } as CSSProperties}
+      aria-hidden="true"
+    >
+      {[...name.trim()][0]?.toUpperCase()}
+    </span>
+  );
+}
+
+/** Says what will be here, and how to begin. */
+export function Empty({ title, action, children }: { title: string; action?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="ui-empty">
+      <strong>{title}</strong>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
