@@ -1,0 +1,7 @@
+{
+  "description": "檢視各個 Antigravity 帳號的額度，用正確的帳號開啟資料夾",
+  "accounts": "檢視帳號和額度",
+  "open": "用 agy 開啟資料夾",
+  "command": "`antigravity-agent-cli` 的路徑。留空時自動尋找。",
+  "untrusted": "不能從這裡用 agy 開啟你不信任的資料夾。"
+}

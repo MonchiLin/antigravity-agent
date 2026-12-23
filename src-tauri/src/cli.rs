@@ -10,8 +10,8 @@ use serde::Serialize;
 
 use crate::agy;
 use crate::alerts::is_past;
-use crate::model::{now, Account, Data, Quota, QuotaBucket};
-use crate::shortcut::PROJECT;
+use crate::model::{now, Account, Data, Project, Quota, QuotaBucket};
+use crate::shortcut::{FOLDER, PROJECT, USE};
 use crate::switch::plain;
 
 const HELP: &str = "\
@@ -19,11 +19,16 @@ Shows the quota of your Antigravity Agent accounts and opens projects.
 
 Usage:
   antigravity-agent-cli quota [--json] [--emails]
+  antigravity-agent-cli project <folder> [--json]
+  antigravity-agent-cli use <account> <folder>
   antigravity-agent-cli open <folder or project name>
 
 quota   What each account has left, as of the app's last check.
         --json    For other programs.
         --emails  Include the accounts' email addresses.
+project Which account the project in a folder uses.
+use     Has the app use an account for a folder, given by its name or ID. Adds the
+        folder as a project if it isn't one yet.
 open    Opens a project from the app in a terminal, with its account.
 ";
 
@@ -38,7 +43,17 @@ struct Output {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct ProjectOutput {
+    version: u32,
+    /// Nothing if the folder isn't a project.
+    name: Option<String>,
+    account_id: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct AccountOutput {
+    id: String,
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     email: Option<String>,
@@ -70,6 +85,11 @@ pub fn run() -> i32 {
         [] | ["help" | "--help" | "-h"] => Ok(HELP.to_owned()),
         ["--version" | "-V"] => Ok(format!("{}\n", env!("CARGO_PKG_VERSION"))),
         ["quota", options @ ..] => quota(options),
+        ["project", folder] => project(folder, false),
+        ["project", folder, "--json"] => project(folder, true),
+        ["project", ..] => Err("Say which folder.".to_owned()),
+        ["use", account, folder] => use_account(account, folder),
+        ["use", ..] => Err("Say which account to use, and for which folder.".to_owned()),
         ["open", project] => open(project),
         ["open"] => Err("Say which project to open: a folder or a name.".to_owned()),
         [other, ..] => Err(format!("Unknown command: {other}\n\n{HELP}")),
@@ -117,6 +137,7 @@ fn quota(options: &[&str]) -> Result<String, String> {
 fn describe(account: &Account, hidden: &[String], emails: bool) -> AccountOutput {
     let quota = account.quota.as_ref().map(|quota| quota.without(hidden));
     AccountOutput {
+        id: account.id.clone(),
         name: account.name.clone(),
         email: account.email.clone().filter(|_| emails),
         plan: account.plan.as_ref().map(|plan| plan.name.clone()),
@@ -209,25 +230,86 @@ fn duration(seconds: u64) -> String {
     }
 }
 
-fn open(wanted: &str) -> Result<String, String> {
-    // The app would take over this terminal's account as if it were the user.
-    if env::var_os(agy::FILE_STORAGE).is_some() {
-        return Err(
-            "This terminal belongs to one of your accounts. Run this in a terminal you opened yourself."
-                .to_owned(),
-        );
-    }
-    let data = read()?;
-    let folder = Path::new(wanted)
-        .canonicalize()
-        .ok()
-        .map(|path| plain(&path));
-    let same = |path: &str| {
-        let path = Path::new(path);
-        let real = path.canonicalize().map(|path| plain(&path)).ok();
-        folder.is_some() && (real == folder || Some(plain(path)) == folder)
+/// The projects in this folder, however it is written.
+fn in_folder<'a>(data: &'a Data, folder: &str) -> Vec<&'a Project> {
+    let Ok(wanted) = Path::new(folder).canonicalize() else {
+        return Vec::new();
     };
-    let mut found: Vec<_> = data.projects.iter().filter(|p| same(&p.path)).collect();
+    let wanted = plain(&wanted);
+    data.projects
+        .iter()
+        .filter(|project| {
+            let path = Path::new(&project.path);
+            plain(path) == wanted || path.canonicalize().is_ok_and(|p| plain(&p) == wanted)
+        })
+        .collect()
+}
+
+fn project(folder: &str, json: bool) -> Result<String, String> {
+    let data = read()?;
+    let project = in_folder(&data, folder).first().copied();
+    let account = project
+        .and_then(|p| p.account_id.as_ref())
+        .and_then(|id| data.accounts.iter().find(|a| a.id == *id));
+    if json {
+        let output = ProjectOutput {
+            version: FORMAT,
+            name: project.map(|p| p.name.clone()),
+            account_id: account.map(|a| a.id.clone()),
+        };
+        return serde_json::to_string_pretty(&output)
+            .map(|text| text + "\n")
+            .map_err(|e| e.to_string());
+    }
+    let project = project.ok_or("This folder isn't a project in Antigravity Agent.")?;
+    Ok(format!(
+        "{}: {}\n",
+        visible(&project.name),
+        account.map_or("no account".to_owned(), |a| visible(&a.name))
+    ))
+}
+
+/// The app would take over this terminal's account as if it were the user.
+fn refuse_inside_account() -> Result<(), String> {
+    if env::var_os(agy::FILE_STORAGE).is_none() {
+        return Ok(());
+    }
+    Err("This terminal belongs to one of your accounts. Run this in a terminal you opened yourself.".to_owned())
+}
+
+fn use_account(wanted: &str, folder: &str) -> Result<String, String> {
+    refuse_inside_account()?;
+    let data = read()?;
+    let mut found: Vec<_> = data.accounts.iter().filter(|a| a.id == wanted).collect();
+    if found.is_empty() {
+        found = data.accounts.iter().filter(|a| a.name == wanted).collect();
+    }
+    let account = match found.as_slice() {
+        [account] => *account,
+        [] => return Err(format!("There is no account called “{wanted}”.")),
+        _ => {
+            return Err(format!(
+                "Several accounts are called “{wanted}”. Give the ID from “quota --json” instead."
+            ))
+        }
+    };
+    let path = std::path::absolute(folder).map_err(|e| e.to_string())?;
+    if !path.is_dir() {
+        return Err(format!("There is no folder “{folder}”."));
+    }
+    // As the app knows it, so that it doesn't become a second project.
+    let path = in_folder(&data, folder)
+        .first()
+        .map_or_else(|| path.to_string_lossy().into_owned(), |p| p.path.clone());
+    start(&[&format!("{USE}{}", account.id), &format!("{FOLDER}{path}")])
+        .map_err(|e| format!("Antigravity Agent couldn't be started: {e}"))?;
+    Ok(String::new())
+}
+
+fn open(wanted: &str) -> Result<String, String> {
+    refuse_inside_account()?;
+    let data = read()?;
+    let mut found = in_folder(&data, wanted);
     if found.is_empty() {
         found = data.projects.iter().filter(|p| p.name == wanted).collect();
     }
@@ -252,7 +334,7 @@ fn open(wanted: &str) -> Result<String, String> {
     if account.paused {
         return Err(format!("The account “{}” is paused.", account.name));
     }
-    start(&format!("{PROJECT}{}", project.id))
+    start(&[&format!("{PROJECT}{}", project.id)])
         .map_err(|e| format!("Antigravity Agent couldn't be started: {e}"))?;
     // Only for people: scripts have the exit code.
     Ok(if std::io::stdout().is_terminal() {
@@ -262,14 +344,14 @@ fn open(wanted: &str) -> Result<String, String> {
     })
 }
 
-/// Hands the argument to the app, starting it if it isn't running.
-fn start(argument: &str) -> std::io::Result<()> {
+/// Hands the arguments to the app, starting it if it isn't running.
+fn start(arguments: &[&str]) -> std::io::Result<()> {
     let name = format!("antigravity-agent{}", env::consts::EXE_SUFFIX);
     // Through a link, the app is where the real program is.
     let program = env::current_exe()?.canonicalize()?.with_file_name(name);
     let mut command = Command::new(program);
     command
-        .arg(argument)
+        .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

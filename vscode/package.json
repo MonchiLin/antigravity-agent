@@ -1,0 +1,46 @@
+{
+  "name": "antigravity-agent",
+  "displayName": "Antigravity Agent",
+  "description": "%description%",
+  "version": "2.0.0",
+  "publisher": "MonchiLin",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MonchiLin/antigravity-agent",
+    "directory": "vscode"
+  },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "%untrusted%",
+      "restrictedConfigurations": ["antigravity-agent.command"]
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "l10n": "./l10n",
+  "contributes": {
+    "commands": [
+      { "command": "antigravity-agent.accounts", "title": "%accounts%", "category": "Antigravity Agent" },
+      { "command": "antigravity-agent.open", "title": "%open%", "category": "Antigravity Agent" }
+    ],
+    "configuration": {
+      "title": "Antigravity Agent",
+      "properties": {
+        "antigravity-agent.command": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%command%"
+        }
+      }
+    }
+  },
+  "scripts": { "package": "npx --yes @vscode/vsce@3 package --no-dependencies" }
+}

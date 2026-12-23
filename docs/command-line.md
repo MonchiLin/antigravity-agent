@@ -28,6 +28,7 @@ JSON 的格式：
   "version": 1,
   "accounts": [
     {
+      "id": "b01f4f0e-0000-4000-8000-000000000000",
       "name": "工作",
       "plan": "Google AI Pro",
       "paused": false,
@@ -51,6 +52,20 @@ JSON 的格式：
 - `checkedAt` 和 `runsOutAt` 是 1970 年以来的秒数。`runsOutAt` 是按最近速度估计的用完时间，能撑到重置时是 `null`。
 - `problem` 是上次查询失败的原因，例如 `signed_out`。
 - 以后可能增加字段。已有字段的含义改变时，`version` 会加一。
+
+账号还有 `id`，改名后也不变，可以用来区分重名的账号。
+
+## 文件夹使用的账号
+
+```sh
+antigravity-agent-cli project .
+antigravity-agent-cli project . --json
+antigravity-agent-cli use 工作 .
+```
+
+`project` 显示这个文件夹使用的账号。`--json` 输出 `name`（项目名）和 `accountId`，不是项目时都是 `null`。
+
+`use` 让软件给这个文件夹换账号，可以写账号的名称或 `id`；文件夹还不是项目时会先添加。
 
 ## 打开项目
 

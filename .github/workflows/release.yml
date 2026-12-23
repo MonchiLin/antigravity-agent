@@ -68,6 +68,16 @@ jobs:
           # the latest release, so the app doesn't offer it as an update.
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}
+      - name: Package the VS Code extension
+        if: runner.os == 'Linux'
+        working-directory: vscode
+        run: npm run package
+      # Goes into the same draft. Publishing it in a marketplace is done by hand.
+      - name: Add the VS Code extension to the draft
+        if: runner.os == 'Linux' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" vscode/*.vsix --clobber
       - name: Keep the installers of a trial build
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
@@ -82,3 +92,4 @@ jobs:
             src-tauri/target/**/bundle/**/*.AppImage
             src-tauri/target/**/bundle/**/*.app.tar.gz
             src-tauri/target/**/bundle/**/*.sig
+            vscode/*.vsix
