@@ -4,6 +4,7 @@ mod alerts;
 mod desktop;
 mod editors;
 mod git;
+mod hotkey;
 mod hub;
 mod lang;
 mod launch;
@@ -417,7 +418,18 @@ async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
 async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     switch::check(&app, &mut settings.switch_accounts);
     settings.zoom = settings.zoom.clamp(window::ZOOM.0, window::ZOOM.1);
-    let path_changed = store(&app).data().settings.agy_path != settings.agy_path;
+    let (path_changed, hotkey) = {
+        let store = store(&app);
+        let old = &store.data().settings;
+        (old.agy_path != settings.agy_path, old.hotkey.clone())
+    };
+    if hotkey != settings.hotkey {
+        if let Err(problem) = hotkey::set(&app, settings.hotkey.as_deref()) {
+            // The one before keeps working.
+            let _ = hotkey::set(&app, hotkey.as_deref());
+            return Err(problem);
+        }
+    }
     update(&app, |data| {
         data.settings = settings;
         Ok(())
@@ -567,6 +579,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_autostart::Builder::new().arg(IN_TRAY).build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -592,6 +605,7 @@ pub fn run() {
                 desktop::look_for_windows(&windows);
                 std::thread::sleep(Duration::from_secs(3));
             });
+            hotkey::restore(&handle);
             tray::create(&handle)?;
             let args: Vec<String> = std::env::args().collect();
             let quiet = shortcut::follow(&handle, &args);

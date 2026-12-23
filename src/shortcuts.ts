@@ -7,6 +7,32 @@ export function shortcut(keys: string): string {
   return MAC ? keys.replace("Mod+", "⌘") : keys.replace("Mod", "Ctrl");
 }
 
+/** The combination that was pressed, as the backend wants it, or null while only
+ * Ctrl, Alt and the like are down. */
+export function pressed(event: { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }): string | null {
+  if (!event.code || /^(Control|Alt|Shift|Meta|OS)/.test(event.code)) return null;
+  return [
+    event.ctrlKey && "Control",
+    event.altKey && "Alt",
+    event.shiftKey && "Shift",
+    event.metaKey && "Super",
+    event.code,
+  ]
+    .filter(Boolean)
+    .join("+");
+}
+
+/** The same for people to read. */
+export function readable(keys: string): string {
+  const names: Record<string, string> = MAC
+    ? { Control: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘" }
+    : { Control: "Ctrl", Super: "Win" };
+  return keys
+    .split("+")
+    .map((key) => names[key] ?? key.replace(/^(Key|Digit)/, ""))
+    .join(MAC ? "" : "+");
+}
+
 /**
  * Runs the action for "Mod+K" and the like. Nothing happens while a dialog is
  * open, because it would act on something the user can't see.

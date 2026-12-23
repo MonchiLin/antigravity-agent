@@ -84,6 +84,8 @@ export type Settings = {
   quotaAlerts: boolean;
   hidePrivate: boolean;
   guideDone: boolean;
+  /** Shows or hides the window from anywhere, such as "Control+Alt+KeyG". */
+  hotkey: string | null;
   checkUpdates: boolean;
   skippedVersion: string | null;
   theme: "system" | "light" | "dark";

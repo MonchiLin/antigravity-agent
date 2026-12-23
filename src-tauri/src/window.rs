@@ -38,6 +38,20 @@ pub fn show(app: &AppHandle) {
     });
 }
 
+/// Hides the window when the user is in it, and brings it up otherwise.
+pub fn toggle(app: &AppHandle) {
+    let in_front = app.get_webview_window(MAIN).is_some_and(|window| {
+        window.is_visible().unwrap_or(false)
+            && window.is_focused().unwrap_or(false)
+            && !window.is_minimized().unwrap_or(false)
+    });
+    if in_front {
+        hide(app);
+    } else {
+        show(app);
+    }
+}
+
 /// Shows the window with an explanation, for something that was started outside
 /// of it.
 pub fn explain(app: &AppHandle, problem: Problem) {
