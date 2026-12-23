@@ -1,6 +1,6 @@
 export { Button, IconButton, Spinner } from "./Button";
-export { Checkbox, Radios, Switch } from "./choices";
-export { SearchField, Select, TextArea, TextField } from "./fields";
+export { Checkbox, Hues, Radios, Switch } from "./choices";
+export { IconSelect, SearchField, Select, TextArea, TextField } from "./fields";
 export {
   Cell,
   type Column,
@@ -11,6 +11,8 @@ export {
   Letter,
   Line,
   List,
+  Option,
+  Options,
   Page,
   Segments,
   Sidebar,

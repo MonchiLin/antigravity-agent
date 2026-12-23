@@ -1,5 +1,6 @@
 import type { Point } from "@antigravity-agent/ui";
 import type { Account, Bucket, QuotaPoint } from "./backend";
+import type { Translate } from "./i18n";
 import { wasReset } from "./quota";
 
 const DAY = 86_400_000;
@@ -14,6 +15,11 @@ export const mainLimits = ({ quota }: Account) => {
 /** What the other models have left in a week. */
 export const otherWeek = ({ quota }: Account) =>
   quota?.groups[1]?.buckets.find((bucket) => bucket.window === "weekly");
+
+type Group = NonNullable<Account["quota"]>["groups"][number];
+
+export const limitName = (t: Translate, group: Group, { window, name }: Bucket) =>
+  `${group.name.split(" ")[0]}${t("comma")}${window === "weekly" ? t("weekly") : window === "5h" ? t("fiveHour") : name}`;
 
 export const resetTime = (bucket: Bucket) =>
   bucket.resetsAt !== null && !wasReset(bucket) ? Date.parse(bucket.resetsAt) : null;
@@ -33,6 +39,18 @@ export function pastOf(points: QuotaPoint[], bucket: Bucket, start: number, now:
     return limit && at * 1000 >= start && at * 1000 < now ? [{ at: at * 1000, left: limit.left }] : [];
   });
   return [...list, { at: now, left: bucket.remaining }];
+}
+
+/** The lowest of each day. A limit of a few hours comes back so often that all its checks
+ * over several days would only be a grey area. */
+export function lowestDaily(points: Point[]): Point[] {
+  const days = new Map<number, Point>();
+  for (const point of points) {
+    const day = new Date(point.at).setHours(0, 0, 0, 0);
+    const lowest = days.get(day);
+    if (!lowest || point.left < lowest.left) days.set(day, point);
+  }
+  return [...days.values()];
 }
 
 /** What will be left at the recent pace, until `end`. Nothing while the pace isn't known. */

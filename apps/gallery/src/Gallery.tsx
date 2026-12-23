@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Select } from "@antigravity-agent/ui";
 import { Charts, Meters } from "./Charts";
-import { Buttons, Choices, Fields } from "./Controls";
+import { Buttons, Choices, Fields, Settings } from "./Controls";
 import { Parts, Windows } from "./Layout";
 import { Overlays } from "./Overlays";
 import { Colors, Motion, Shapes, Type } from "./Foundations";
@@ -17,6 +17,7 @@ const SECTIONS = [
   { id: "buttons", name: "Buttons", Content: Buttons },
   { id: "fields", name: "Fields", Content: Fields },
   { id: "choices", name: "Choices", Content: Choices },
+  { id: "settings", name: "Settings", Content: Settings },
   { id: "parts", name: "Tabs and tables", Content: Parts },
   { id: "meters", name: "Meters", Content: Meters },
   { id: "charts", name: "Charts", Content: Charts },

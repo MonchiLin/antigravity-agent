@@ -424,7 +424,7 @@ function Keys({ onSearch }: { onSearch: () => void }) {
   const larger = () => resize(ZOOMS.find((z) => z > zoom));
   const actions = useRef<Record<string, (() => void) | undefined>>({});
   actions.current = {
-    "Mod+F": () => document.getElementById("page-search")?.focus(),
+    "Mod+F": () => document.querySelector<HTMLElement>("main [type=search]")?.focus(),
     "Mod+O": addProject,
     "Mod+K": onSearch,
     "Mod+N": ready ? () => signIn(null) : undefined,

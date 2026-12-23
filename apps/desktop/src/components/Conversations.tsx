@@ -1,3 +1,4 @@
+import { Button, Cell, Checkbox, Empty, Line, List } from "@antigravity-agent/ui";
 import { useContext, useEffect, useState } from "react";
 import {
   type Account,
@@ -69,79 +70,87 @@ export function Conversations({ account }: { account: Account }) {
     setBusy(false);
   };
 
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(id)) next.add(id);
+    setChosen(next);
+  };
+
   return (
-    <div className="part">
+    <>
       {problem && <ProblemNote problem={problem} />}
-      <div className="part-head">
-        <p className="muted">{t("conversationsHint")}</p>
-        <button className="link" onClick={() => go({ name: "talks", account: account.id })}>
+      <div className="tab-head">
+        <p>{t("conversationsHint")}</p>
+        <Button small onClick={() => go({ name: "talks", account: account.id })}>
           {t("readTalks")}
-        </button>
+        </Button>
       </div>
-      {!list && !problem && <p className="muted">{t("loading")}</p>}
-      {list?.length === 0 && <p>{t("noConversations")}</p>}
+      {!list && !problem && <p className="details-note">{t("loading")}</p>}
+      {list?.length === 0 && <Empty title={t("noConversations")} />}
       {list && list.length > 0 && (
         <>
-          <div className="actions between" role="group" aria-label={t("olderThan")}>
+          <div className="tab-head" role="group" aria-label={t("olderThan")}>
             <p>{t("conversationsTotal", { n: list.length, size: total(list) })}</p>
-            <span className="muted">{t("olderThan")}</span>
+            <span>{t("olderThan")}</span>
             {AGES.map((n) => (
-              <button key={n} className="button small" disabled={busy} onClick={() => pick(n)}>
+              <Button key={n} small disabled={busy} onClick={() => pick(n)}>
                 {t("days", { n })}
-              </button>
+              </Button>
             ))}
           </div>
-          <ul className="conversations">
-            {list.map((c) => (
-              <li key={c.id}>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={chosen.has(c.id)}
-                    disabled={c.open || busy}
-                    onChange={(event) => {
-                      const next = new Set(chosen);
-                      if (event.target.checked) next.add(c.id);
-                      else next.delete(c.id);
-                      setChosen(next);
-                    }}
-                  />
-                  <span>
-                    {c.title || t("untitled")}
-                    <small>
-                      {c.day} · {c.size}
-                      {c.open && ` · ${t("openNow")}`}
-                    </small>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <div className="tab-list">
+            <List
+              label={t("conversations")}
+              columns={[
+                { id: "pick", width: "16px" },
+                { id: "title", width: "minmax(0, 1fr)" },
+                { id: "open", width: "auto", from: 440 },
+                { id: "size", width: "76px", end: true },
+                { id: "day", width: "84px", end: true, from: 440 },
+              ]}
+            >
+              {list.map((c) => {
+                const title = c.title || t("untitled");
+                const fixed = c.open || busy;
+                return (
+                  <Line key={c.id} name={title} chosen={chosen.has(c.id)} open={fixed ? undefined : () => toggle(c.id)}>
+                    <Cell>
+                      <Checkbox hideLabel label={title} checked={chosen.has(c.id)} disabled={fixed} onChange={() => toggle(c.id)} />
+                    </Cell>
+                    <Cell>
+                      <span title={title}>{title}</span>
+                    </Cell>
+                    <Cell soft from={440}>
+                      {c.open && t("openNow")}
+                    </Cell>
+                    <Cell soft end>
+                      {c.size}
+                    </Cell>
+                    <Cell soft end from={440}>
+                      {c.day}
+                    </Cell>
+                  </Line>
+                );
+              })}
+            </List>
+          </div>
           {picked.length > 0 && (
-            <div className="bar" role={asking ? "alert" : undefined}>
+            <div className="several" role={asking ? "alert" : undefined}>
               <p>
                 {asking
                   ? t("deleteAsk", { n: picked.length })
                   : t("picked", { n: picked.length, size: total(picked) })}
               </p>
-              <button
-                className="button"
-                disabled={busy}
-                onClick={() => (asking ? setAsking(false) : setChosen(new Set()))}
-              >
+              <Button small disabled={busy} onClick={() => (asking ? setAsking(false) : setChosen(new Set()))}>
                 {t("cancel")}
-              </button>
-              <button
-                className="button danger"
-                disabled={busy}
-                onClick={asking ? remove : () => setAsking(true)}
-              >
+              </Button>
+              <Button small kind="danger" busy={busy} onClick={asking ? remove : () => setAsking(true)}>
                 {t(asking ? "deleteForGood" : "deleteThese")}
-              </button>
+              </Button>
             </div>
           )}
         </>
       )}
-    </div>
+    </>
   );
 }

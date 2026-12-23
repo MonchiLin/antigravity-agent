@@ -1,3 +1,4 @@
+import { Options, Switch } from "@antigravity-agent/ui";
 import { useEffect, useState } from "react";
 import {
   type Account,
@@ -8,7 +9,7 @@ import {
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
-import { ProblemNote, Toggle } from "./ui";
+import { ProblemNote } from "./ui";
 
 /** What an account can use, with agy's own switches where there are any. */
 export function Extras({ account }: { account: Account }) {
@@ -35,11 +36,10 @@ export function Extras({ account }: { account: Account }) {
   };
 
   const switches = (title: string, kind: "plugin" | "mcp", list: Extra[]) => (
-    <section className="card">
-      <h2>{title}</h2>
-      {list.length === 0 && <p className="muted">{t("extrasNone")}</p>}
+    <Options title={title}>
+      {list.length === 0 && <p className="details-note">{t("extrasNone")}</p>}
       {list.map(({ name, on, shared }) => (
-        <Toggle
+        <Switch
           key={name}
           label={name}
           hint={shared ? t("extrasShared") : undefined}
@@ -48,21 +48,19 @@ export function Extras({ account }: { account: Account }) {
           onChange={(on) => turn(kind, name, on)}
         />
       ))}
-    </section>
+    </Options>
   );
 
   return (
-    <div className="part">
+    <div className="options">
       {problem && <ProblemNote problem={problem} />}
-      <p className="muted">{t("extrasHint")}</p>
-      {!extras && !problem && <p className="muted">{t("loading")}</p>}
+      <p className="details-note">{t("extrasHint")}</p>
+      {!extras && !problem && <p className="details-note">{t("loading")}</p>}
       {extras && (
         <>
           {switches(t("extrasPlugins"), "plugin", extras.plugins)}
           {switches(t("extrasServers"), "mcp", extras.servers)}
-          <section className="card">
-            <h2>Skills ({extras.skills.length})</h2>
-            <p className="muted">{t("skillsHint")}</p>
+          <Options title={`Skills (${extras.skills.length})`} hint={t("skillsHint")}>
             <ul className="skills">
               {extras.skills.map(({ name, shared }) => (
                 <li key={name}>
@@ -71,7 +69,7 @@ export function Extras({ account }: { account: Account }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </Options>
         </>
       )}
     </div>

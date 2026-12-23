@@ -27,9 +27,9 @@ export function TagField({
     if (fresh.length > 0) onChange([...value, ...fresh]);
   };
   return (
-    <div className="tag-field">
+    <div className="tags-field ui-input">
       {value.map((tag) => (
-        <span key={tag} className="tag">
+        <span key={tag} className="tag-small">
           {tag}
           <button
             aria-label={t("removeTag", { name: tag })}

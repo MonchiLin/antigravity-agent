@@ -1,13 +1,28 @@
-import { ArrowRight, ListChecks, Plus, RefreshCw } from "lucide-react";
+import {
+  Button,
+  Cell,
+  Empty,
+  Group,
+  IconButton,
+  IconSelect,
+  Letter,
+  Line,
+  List,
+  Page,
+  SearchField,
+  Segments,
+  Select,
+} from "@antigravity-agent/ui";
+import { ArrowDownWideNarrow, ArrowRight, ListChecks, Plus, RefreshCw } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { type Account, backend } from "../backend";
-import { AccountProblem, AppButton, AppState, Checked, Limits, Plan, useAccountMenu, Who } from "../components/account";
+import { AccountDetails } from "../components/AccountDetails";
+import { AccountList } from "../components/AccountList";
 import { editOf } from "../components/AccountOptions";
 import { allTags } from "../components/Tags";
-import { Grip, Menu, Notify, OrderMenu, Page, SearchField, Segments } from "../components/ui";
-import { describe, moment, useI18n } from "../i18n";
-import { usePrivate } from "../privacy";
-import { type Health, health, left, needsUser, percent } from "../quota";
+import { Notify } from "../components/ui";
+import { moment, useI18n } from "../i18n";
+import { type Health, health, left, percent } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 
@@ -31,6 +46,8 @@ export function Accounts({ from }: { from?: string }) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<Health | "all">("all");
   const [tag, setTag] = useState("");
+  const [open, setOpen] = useState<string | null>(from ?? null);
+  const field = useRef<HTMLInputElement>(null);
   const [chosenIds, setChosen] = useState<Set<string> | null>(null);
   const order = state.settings.accountOrder;
   const many = accounts.length >= MANY;
@@ -62,13 +79,92 @@ export function Accounts({ from }: { from?: string }) {
   const picking = chosenIds !== null;
   const picked = shown.filter((a) => chosenIds?.has(a.id));
   const movable = accounts.length > 1 && !picking && !only && !wanted && chosen === "all" && order === "manual";
-  const refreshing = state.refreshing.length > 0;
+
+  const chooseOne = (id: string) => setOpen(id === open ? null : id);
+  const account = picking ? undefined : accounts.find((a) => a.id === open);
+  const reorder = (account: Account, index: number) => ({
+    onMove: (step: -1 | 1) => {
+      const other = shown[index + step];
+      // Accounts in use stay above the paused ones.
+      if (other && other.paused === account.paused)
+        run(() => backend.moveAccount(account.id, accounts.indexOf(other)));
+    },
+    onDrop: (target: string) =>
+      run(() => backend.moveAccount(account.id, accounts.findIndex((a) => a.id === target))),
+  });
 
   return (
     <Page
       title={t("accounts")}
       actions={
         <>
+          {accounts.length > 1 && (
+            <IconButton
+              name={t("chooseSeveral")}
+              aria-pressed={picking}
+              onClick={() => setChosen(picking ? null : new Set())}
+            >
+              <ListChecks />
+            </IconButton>
+          )}
+          {accounts.length > 1 && (
+            <IconSelect
+              label={t("order")}
+              icon={<ArrowDownWideNarrow />}
+              value={order}
+              options={[
+                { id: "manual", label: t("orderManual") },
+                { id: "quota", label: t("orderQuota") },
+                { id: "recent", label: t("orderRecent") },
+              ]}
+              onChange={(accountOrder) => save({ accountOrder })}
+            />
+          )}
+          {accounts.length > 0 && (
+            <IconButton
+              name={`${t("refreshAll")} (${shortcut("Mod+R")})`}
+              disabled={!ready}
+              busy={state.refreshing.length > 0}
+              onClick={() => run(backend.refreshAll)}
+            >
+              <RefreshCw />
+            </IconButton>
+          )}
+          <Button
+            kind="main"
+            icon={<Plus />}
+            title={shortcut("Mod+N")}
+            disabled={!ready}
+            onClick={() => signIn(null)}
+          >
+            {t("addAccount")}
+          </Button>
+        </>
+      }
+      details={account && <AccountDetails key={account.id} account={account} onClose={() => setOpen(null)} />}
+    >
+      {(many || tags.length > 0) && (
+        <div className="filters">
+          {many && (
+            <SearchField
+              ref={field}
+              label={t("searchAccounts")}
+              title={`${t("searchAccounts")} (${shortcut("Mod+F")})`}
+              clear={t("clearSearch")}
+              value={search}
+              onChange={setSearch}
+            />
+          )}
+          {tags.length > 0 && (
+            <Select hideLabel label={t("tags")} value={only} onChange={(event) => setTag(event.target.value)}>
+              <option value="">{t("allTags")}</option>
+              {tags.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          )}
           {many && groups.length > 0 && (
             <Segments
               label={t("overview")}
@@ -80,106 +176,35 @@ export function Accounts({ from }: { from?: string }) {
               onChange={setGroup}
             />
           )}
-          {many && <SearchField label={t("searchAccounts")} value={search} onChange={setSearch} />}
-          {tags.length > 0 && (
-            <select aria-label={t("tags")} value={only} onChange={(e) => setTag(e.target.value)}>
-              <option value="">{t("allTags")}</option>
-              {tags.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          )}
-          {accounts.length > 1 && (
-            <button
-              className="icon-button"
-              title={t("chooseSeveral")}
-              aria-label={t("chooseSeveral")}
-              aria-pressed={picking}
-              onClick={() => setChosen(picking ? null : new Set())}
-            >
-              <ListChecks />
-            </button>
-          )}
-          {accounts.length > 1 && (
-            <OrderMenu
-              value={order}
-              options={[
-                ["manual", t("orderManual")],
-                ["quota", t("orderQuota")],
-                ["recent", t("orderRecent")],
-              ]}
-              onChange={(accountOrder) => save({ accountOrder })}
-            />
-          )}
-          {accounts.length > 0 && (
-            <button
-              className="icon-button"
-              title={`${t("refreshAll")} (${shortcut("Mod+R")})`}
-              aria-label={t("refreshAll")}
-              disabled={!ready || refreshing}
-              onClick={() => run(backend.refreshAll)}
-            >
-              <RefreshCw className={refreshing ? "spin" : undefined} />
-            </button>
-          )}
-          <button
-            className="button primary"
-            title={shortcut("Mod+N")}
-            disabled={!ready}
-            onClick={() => signIn(null)}
-          >
-            <Plus />
-            {t("addAccount")}
-          </button>
-        </>
-      }
-    >
+        </div>
+      )}
       {accounts.length === 0 ? (
-        <div className="empty">
-          <h2>{t("noAccounts")}</h2>
-          <p>{t("noAccountsHint")}</p>
-        </div>
+        <Empty
+          title={t("noAccounts")}
+          action={
+            <Button kind="main" disabled={!ready} onClick={() => signIn(null)}>
+              {t("addAccount")}
+            </Button>
+          }
+        >
+          {t("noAccountsHint")}
+        </Empty>
       ) : shown.length === 0 ? (
-        <div className="empty">
-          <p>{t("noResults", { text: wanted })}</p>
-        </div>
+        <Empty title={t("noResults", { text: wanted || only })} />
       ) : (
-        <ul className="lines">
-          {shown.map((account, index) => (
-            <Line
-              key={account.id}
-              account={account}
-              focused={account.id === from}
-              picked={chosenIds ? chosenIds.has(account.id) : undefined}
-              onPick={() => {
-                const next = new Set(chosenIds);
-                if (!next.delete(account.id)) next.add(account.id);
-                setChosen(next);
-              }}
-              reorder={
-                movable
-                  ? {
-                      onMove: (step) => {
-                        const other = shown[index + step];
-                        // Accounts in use stay above the paused ones.
-                        if (other && other.paused === account.paused)
-                          run(() => backend.moveAccount(account.id, accounts.indexOf(other)));
-                      },
-                      onDrop: (target) =>
-                        run(() =>
-                          backend.moveAccount(
-                            account.id,
-                            accounts.findIndex((a) => a.id === target),
-                          ),
-                        ),
-                    }
-                  : undefined
-              }
-            />
-          ))}
-        </ul>
+        <AccountList
+          full
+          accounts={shown}
+          chosen={open}
+          onChoose={chooseOne}
+          picked={chosenIds ?? undefined}
+          onPick={(id) => {
+            const next = new Set(chosenIds);
+            if (!next.delete(id)) next.add(id);
+            setChosen(next);
+          }}
+          reorder={movable ? reorder : undefined}
+        />
       )}
       {picking && (
         <Several
@@ -191,112 +216,6 @@ export function Accounts({ from }: { from?: string }) {
       )}
       <Switches />
     </Page>
-  );
-}
-
-function Line({
-  account,
-  focused,
-  picked,
-  onPick,
-  reorder,
-}: {
-  account: Account;
-  /** Its page was just left. */
-  focused: boolean;
-  /** Undefined while accounts aren't being chosen. */
-  picked: boolean | undefined;
-  onPick: () => void;
-  reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
-}) {
-  const { t } = useI18n();
-  const shown = usePrivate();
-  const { go, run, signIn } = useShell();
-  const line = useRef<HTMLLIElement>(null);
-  const menu = useAccountMenu(account);
-  const signedOut = !account.paused && account.problem?.code === "signed_out";
-  const wide = account.quota && !account.paused && !signedOut;
-  return (
-    <li
-      ref={line}
-      className="line account-line"
-      data-color={account.color}
-      data-paused={account.paused || undefined}
-      data-picked={picked || undefined}
-      data-item="account"
-      data-id={account.id}
-    >
-      {reorder && <Grip name={account.name} {...reorder} />}
-      {picked !== undefined && (
-        <input
-          type="checkbox"
-          aria-label={t("chooseNamed", { name: account.name })}
-          checked={picked}
-          onChange={onPick}
-        />
-      )}
-      <div className="line-main">
-        <div className="line-name">
-          <button
-            className="cover"
-            data-autofocus={focused || undefined}
-            aria-label={t(picked === undefined ? "detailsOf" : "chooseNamed", { name: account.name })}
-            onClick={() => (picked === undefined ? go({ name: "account", id: account.id }) : onPick())}
-          >
-            <Who account={account} />
-          </button>
-          <Plan account={account} />
-          {account.tags.slice(0, 2).map((tag) => (
-            <span key={tag} className="tag">
-              {tag}
-            </span>
-          ))}
-          {account.tags.length > 2 && (
-            <span className="tag" title={account.tags.slice(2).join(", ")}>
-              +{account.tags.length - 2}
-            </span>
-          )}
-        </div>
-        <p title={shown(account.note || (account.email ?? ""))}>
-          {shown(account.note || (account.email ?? ""))}
-        </p>
-      </div>
-      {wide ? (
-        <Limits account={account} first />
-      ) : (
-        <p className="line-note" data-bad={signedOut || undefined}>
-          {account.paused ? t("pausedHint") : signedOut && account.problem ? describe(t, account.problem) : null}
-        </p>
-      )}
-      <div className="line-state">
-        {!account.paused && (
-          <>
-            <AppState account={account} />
-            {!needsUser(account) && <Checked account={account} />}
-          </>
-        )}
-      </div>
-      <div className="line-actions">
-        {account.paused ? (
-          <button
-            className="button"
-            onClick={() => run(() => backend.pauseAccount(account.id, false))}
-          >
-            {t("unpause")}
-          </button>
-        ) : signedOut ? (
-          <button className="button" onClick={() => signIn(account)}>
-            {t("signInAgain")}
-          </button>
-        ) : (
-          <AppButton account={account} />
-        )}
-        <Menu label={t("accountActions", { name: account.name })} area={line} items={menu} />
-      </div>
-      <div className="line-more">
-        <AccountProblem account={account} inLine />
-      </div>
-    </li>
   );
 }
 
@@ -341,31 +260,31 @@ function Several({
     setTag("");
   };
   return (
-    <div className="bar several" role="toolbar" aria-label={t("chooseSeveral")}>
+    <div className="several" role="toolbar" aria-label={t("chooseSeveral")}>
       <p>{n > 0 ? t("chosenCount", { n }) : t("chooseHint")}</p>
-      <button className="button" disabled={busy} onClick={() => onChoose(n === all.length ? [] : all)}>
+      <Button small disabled={busy} onClick={() => onChoose(n === all.length ? [] : all)}>
         {t(n === all.length ? "chooseNone" : "chooseAll")}
-      </button>
+      </Button>
       {n > 0 && (
         <>
-          <button
-            className="button"
+          <Button
+            small
             disabled={busy || active.length === 0}
             onClick={() => each(active, (a) => backend.refreshAccount(a.id))}
           >
             {t("refreshAll")}
-          </button>
+          </Button>
           {state.app !== null && (
-            <button
-              className="button"
+            <Button
+              small
               disabled={busy || usable.length === 0}
               onClick={() => each(usable, (a) => backend.openApp(a.id))}
             >
               {t("openAppShort")}
-            </button>
+            </Button>
           )}
-          <button
-            className="button"
+          <Button
+            small
             disabled={busy}
             onClick={() =>
               each(
@@ -375,9 +294,10 @@ function Several({
             }
           >
             {t(active.length > 0 ? "pause" : "unpause")}
-          </button>
+          </Button>
           <span className="several-tag">
             <input
+              className="ui-input"
               list="several-tags"
               maxLength={20}
               aria-label={t("tags")}
@@ -395,16 +315,16 @@ function Several({
               ))}
             </datalist>
             {name && (
-              <button className="button" disabled={busy} onClick={() => changeTag(having.length < n)}>
+              <Button small disabled={busy} onClick={() => changeTag(having.length < n)}>
                 {t(having.length < n ? "add" : "remove")}
-              </button>
+              </Button>
             )}
           </span>
         </>
       )}
-      <button className="button primary" disabled={busy} onClick={onClose}>
+      <Button small kind="main" disabled={busy} onClick={onClose}>
         {t("done")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -418,41 +338,58 @@ function Switches() {
   const [whole, setWhole] = useState(false);
   const { switches } = state;
   if (switches.length === 0) return null;
-  const color = (name: string) => accounts.find((a) => a.name === name)?.color;
+  const hue = (name: string) => accounts.find((a) => a.name === name)?.color ?? 7;
   return (
-    <section className="switches" aria-labelledby="switches-title">
-      <h2 id="switches-title">{t("switchHistory")}</h2>
-      <ul>
+    <Group
+      title={t("switchHistory")}
+      count={switches.length}
+      action={
+        !whole &&
+        switches.length > FEW && (
+          <Button small kind="quiet" onClick={() => setWhole(true)}>
+            {t("todoMore", { n: switches.length - FEW })}
+          </Button>
+        )
+      }
+    >
+      <List
+        label={t("switchHistory")}
+        columns={[
+          { id: "project", width: "minmax(0, 1fr)" },
+          { id: "accounts", width: "minmax(0, 1.3fr)" },
+          { id: "why", width: "minmax(0, 1.4fr)", from: 600 },
+          { id: "at", width: "96px", from: 440 },
+        ]}
+      >
         {(whole ? switches : switches.slice(0, FEW)).map((entry) => (
-          <li key={`${entry.at} ${entry.project}`}>
-            <time>{moment(language, entry.at * 1000, now)}</time>
-            <strong>{entry.project}</strong>
-            <span className="who" data-color={color(entry.from)}>
-              <i className="dot" />
-              <span>{entry.from}</span>
-            </span>
-            <ArrowRight aria-label={t("switchedTo")} />
-            <span className="who" data-color={color(entry.to)}>
-              <i className="dot" />
-              <span>{entry.to}</span>
-            </span>
-            <small>
-              {[
-                entry.left !== null && t("left", { percent: percent(entry.left) }),
-                t(entry.auto ? "switchedAuto" : "switchedByUser"),
-                entry.conversation && t("switchedTalk"),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </small>
-          </li>
+          <Line key={`${entry.at} ${entry.project}`} name={entry.project}>
+            <Cell>
+              <strong title={entry.project}>{entry.project}</strong>
+            </Cell>
+            <Cell>
+              <Letter name={entry.from} hue={hue(entry.from)} />
+              <span title={entry.from}>{entry.from}</span>
+              <ArrowRight className="line-icon" aria-label={t("switchedTo")} />
+              <Letter name={entry.to} hue={hue(entry.to)} />
+              <span title={entry.to}>{entry.to}</span>
+            </Cell>
+            <Cell soft from={600}>
+              <span>
+                {[
+                  entry.left !== null && t("left", { percent: percent(entry.left) }),
+                  t(entry.auto ? "switchedAuto" : "switchedByUser"),
+                  entry.conversation && t("switchedTalk"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </Cell>
+            <Cell soft from={440}>
+              {moment(language, entry.at * 1000, now)}
+            </Cell>
+          </Line>
         ))}
-      </ul>
-      {!whole && switches.length > FEW && (
-        <button className="link after" onClick={() => setWhole(true)}>
-          {t("todoMore", { n: switches.length - FEW })}
-        </button>
-      )}
-    </section>
+      </List>
+    </Group>
   );
 }

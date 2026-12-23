@@ -73,6 +73,30 @@ export function Select({ label, hideLabel, hint, error, children, ...rest }: Aro
   );
 }
 
+/** A list behind an icon, for what is rarely changed. The icon has a colour while it
+ * isn't at its first choice. */
+export function IconSelect<T extends string>({ label, icon, value, options, onChange }: {
+  label: string;
+  icon: ReactNode;
+  value: T;
+  options: { id: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    // The real list lies over the icon, so it opens and reads like any other.
+    <span className="ui-icon-button ui-icon-select" title={label} data-active={value !== options[0].id || undefined}>
+      {icon}
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as T)}>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 /** Escape and the button at the end empty it. */
 export function SearchField({ label, clear, value, onChange, ref, title }: {
   label: string;

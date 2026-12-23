@@ -1,4 +1,17 @@
-import { Button, Checkbox, IconButton, Radios, SearchField, Select, Switch, TextArea, TextField } from "@antigravity-agent/ui";
+import {
+  Button,
+  Checkbox,
+  Hues,
+  IconButton,
+  Option,
+  Options,
+  Radios,
+  SearchField,
+  Select,
+  Switch,
+  TextArea,
+  TextField,
+} from "@antigravity-agent/ui";
 import { useState } from "react";
 
 const Plus = () => (
@@ -144,6 +157,29 @@ export function Choices() {
           { value: "auto", label: "Switch by itself" },
         ]}
       />
+    </div>
+  );
+}
+
+export function Settings() {
+  const [hue, setHue] = useState(4);
+  const [on, setOn] = useState(true);
+  return (
+    <div>
+      <Options title="Name and look">
+        <Option label="Name">
+          <TextField hideLabel label="Name" defaultValue="个人" />
+        </Option>
+        <Option label="Colour">
+          <Hues label="Colour" value={hue} names={["Teal", "Amber", "Violet", "Rose", "Green", "Blue"]} onChange={setHue} />
+        </Option>
+      </Options>
+      <Options title="Shared" hint="With what you use without this app.">
+        <Switch label="Use my Skills" hint="Takes effect the next time it opens." checked={on} onChange={setOn} />
+        <Option label="Sign in again" hint="The old sign-in stays until the new one works.">
+          <Button>Sign in again</Button>
+        </Option>
+      </Options>
     </div>
   );
 }
