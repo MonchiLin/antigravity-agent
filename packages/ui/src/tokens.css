@@ -34,6 +34,15 @@
   --ui-hue-6: light-dark(#a0468f, #e39ad6);
   --ui-hue-7: light-dark(#5f6b73, #9aa7ae);
 
+  /* The same accounts in charts. Any two can lie next to each other there, so these
+     also differ for people who don't see all colours. */
+  --ui-chart-0: light-dark(#0a9891, #1db3ad);
+  --ui-chart-1: light-dark(#bb8a26, #bc8726);
+  --ui-chart-2: light-dark(#685aab, #7654a4);
+  --ui-chart-3: light-dark(#842e56, #b9596e);
+  --ui-chart-4: light-dark(#557106, #506e02);
+  --ui-chart-5: light-dark(#7d8fe2, #698cdb);
+
   --ui-font: "Geist Variable", "PingFang SC", "PingFang TC", "Microsoft YaHei UI",
     "Microsoft JhengHei UI", "Noto Sans CJK SC", sans-serif;
   --ui-mono: "Cascadia Mono", ui-monospace, "SF Mono", monospace;

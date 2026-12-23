@@ -29,3 +29,4 @@ export {
   Messages,
   Note,
 } from "./overlays";
+export { type Bar, Bars, Curve, HeatMap, type Level, levelOf, Meter, type Point, Ring, Spark } from "./charts";

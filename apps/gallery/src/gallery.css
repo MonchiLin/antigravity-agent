@@ -314,3 +314,35 @@ figure {
     margin: 8px;
   }
 }
+
+.meters {
+  display: grid;
+  gap: 6px;
+  max-width: 260px;
+}
+
+.meters p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meters span:last-child {
+  width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--ui-soft);
+}
+
+.figure strong {
+  font: var(--ui-text-figure);
+  letter-spacing: -0.03em;
+  color: var(--ui-ink);
+}
