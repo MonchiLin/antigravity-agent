@@ -4,12 +4,20 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
-    "build": "node scripts/contrast.mjs"
+    "build": "tsc && node scripts/contrast.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^7"
   }
 }

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Select } from "@antigravity-agent/ui";
+import { Buttons, Choices, Fields } from "./Controls";
 import { Colors, Motion, Shapes, Type } from "./Foundations";
 
 const THEMES = ["system", "light", "dark"] as const;
@@ -9,6 +11,9 @@ const SECTIONS = [
   { id: "type", name: "Type", Content: Type },
   { id: "shapes", name: "Spacing, corners and shadows", Content: Shapes },
   { id: "motion", name: "Motion", Content: Motion },
+  { id: "buttons", name: "Buttons", Content: Buttons },
+  { id: "fields", name: "Fields", Content: Fields },
+  { id: "choices", name: "Choices", Content: Choices },
 ];
 
 /** Everything in the component package, without the app. */
@@ -30,14 +35,13 @@ export function Gallery() {
             {name}
           </a>
         ))}
-        <label>
-          Theme
-          <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
+        <div className="theme">
+          <Select label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
             <option value="system">As the system</option>
             <option value="light">Light</option>
             <option value="dark">Dark</option>
-          </select>
-        </label>
+          </Select>
+        </div>
       </nav>
       <main>
         {SECTIONS.map(({ id, name, Content }) => (

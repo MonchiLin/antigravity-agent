@@ -1,0 +1,437 @@
+.ui-button,
+.ui-icon-button,
+.ui-input,
+.ui-switch,
+.ui-check {
+  box-sizing: border-box;
+  margin: 0;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+}
+
+:is(.ui-button, .ui-icon-button, .ui-search, .ui-select, .ui-choice) svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:is(.ui-button, .ui-icon-button, .ui-switch, .ui-check):focus-visible {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: 2px;
+}
+
+.ui-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Buttons */
+.ui-button {
+  --around: color-mix(in srgb, var(--ui-ink) 13%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--ui-lift);
+  border: 1px solid var(--around);
+  border-radius: var(--ui-round);
+  box-shadow: 0 1px 2px light-dark(#13201f0d, #00000000);
+  transition:
+    background-color var(--ui-fast),
+    border-color var(--ui-fast),
+    color var(--ui-fast);
+}
+
+.ui-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ui-button[data-small] {
+  height: 26px;
+  padding: 0 9px;
+  font: 500 12px/20px var(--ui-font);
+  border-radius: 7px;
+}
+
+.ui-button[data-kind="main"] {
+  --around: transparent;
+  color: var(--ui-on-teal);
+  background: var(--ui-teal);
+}
+
+.ui-button[data-kind="danger"] {
+  color: var(--ui-red);
+}
+
+.ui-button[data-kind="quiet"] {
+  --around: transparent;
+  color: var(--ui-soft);
+  font-weight: 400;
+  background: none;
+  box-shadow: none;
+}
+
+.ui-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  padding: 0;
+  color: var(--ui-soft);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--ui-round);
+  transition:
+    background-color var(--ui-fast),
+    color var(--ui-fast);
+}
+
+.ui-icon-button[data-small] {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.ui-icon-button[aria-pressed="true"],
+.ui-button[aria-pressed="true"] {
+  color: var(--ui-teal);
+  background: var(--ui-pick);
+}
+
+.ui-button:hover:not(:disabled, [aria-disabled="true"]) {
+  --around: color-mix(in srgb, var(--ui-ink) 24%, transparent);
+  background: var(--ui-hover);
+}
+
+.ui-button[data-kind="main"]:hover:not(:disabled, [aria-disabled="true"]) {
+  --around: transparent;
+  background: color-mix(in srgb, var(--ui-teal) 88%, var(--ui-ink));
+}
+
+.ui-button[data-kind="danger"]:hover:not(:disabled, [aria-disabled="true"]) {
+  --around: color-mix(in srgb, var(--ui-red) 50%, transparent);
+}
+
+.ui-icon-button:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-ink) 6%, transparent);
+}
+
+/* A quiet button shows itself while its line is pointed at or has the focus. */
+:is(.ui-button[data-kind="quiet"]:is(:hover, :focus-visible), [data-line]:is(:hover, :focus-within) .ui-button[data-kind="quiet"]):not(:disabled) {
+  --around: color-mix(in srgb, var(--ui-ink) 13%, transparent);
+  color: var(--ui-ink);
+  background: var(--ui-lift);
+}
+
+:is(.ui-button, .ui-icon-button):active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.98;
+}
+
+:is(.ui-button, .ui-icon-button, .ui-input, .ui-switch, .ui-check):disabled {
+  opacity: 0.45;
+}
+
+.ui-spinner circle {
+  opacity: 0.25;
+}
+
+.ui-spinner path {
+  transform-origin: center;
+  animation: ui-turn 0.9s linear infinite;
+}
+
+@keyframes ui-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Fields */
+.ui-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+}
+
+.ui-field label {
+  justify-self: start;
+}
+
+.ui-field small,
+.ui-choice small {
+  display: block;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.ui-field small[data-error] {
+  color: var(--ui-red);
+}
+
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  background: var(--ui-lift);
+  border: 1px solid light-dark(#7f8d8b, #66757a);
+  border-radius: var(--ui-round);
+  transition: border-color var(--ui-fast);
+}
+
+textarea.ui-input {
+  display: block;
+  height: auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  resize: vertical;
+}
+
+.ui-input::placeholder {
+  color: var(--ui-soft);
+  opacity: 1;
+}
+
+.ui-input:hover:enabled {
+  border-color: var(--ui-soft);
+}
+
+.ui-input[aria-invalid="true"] {
+  border-color: var(--ui-red);
+}
+
+.ui-input:focus-visible {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: -1px;
+}
+
+.ui-select,
+.ui-search {
+  position: relative;
+  display: block;
+}
+
+.ui-select select {
+  appearance: none;
+  padding-right: 30px;
+}
+
+.ui-select option {
+  color: var(--ui-ink);
+  background: var(--ui-lift);
+}
+
+.ui-select > svg,
+.ui-search > svg {
+  position: absolute;
+  top: 7px;
+  color: var(--ui-soft);
+  pointer-events: none;
+}
+
+.ui-select > svg {
+  right: 8px;
+}
+
+.ui-select:has(:disabled) > svg {
+  opacity: 0.45;
+}
+
+.ui-search > svg {
+  left: 9px;
+}
+
+.ui-search input {
+  padding: 0 32px;
+  appearance: none;
+}
+
+.ui-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.ui-search .ui-icon-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+/* Choices */
+.ui-choice {
+  display: flex;
+  gap: 10px;
+  width: fit-content;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+}
+
+.ui-choice[data-end] {
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+}
+
+.ui-choice > span {
+  min-width: 0;
+}
+
+.ui-choice:has(:disabled) > span {
+  opacity: 0.6;
+}
+
+.ui-check,
+.ui-switch {
+  appearance: none;
+  flex: none;
+  border: 1px solid light-dark(#7f8d8b, #66757a);
+  background: var(--ui-lift);
+  transition:
+    background-color var(--ui-fast),
+    border-color var(--ui-fast);
+}
+
+.ui-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 5px;
+}
+
+.ui-check[type="radio"] {
+  border-radius: 50%;
+}
+
+.ui-check::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  scale: 0;
+  background: var(--ui-on-teal);
+  clip-path: polygon(12% 47%, 0 60%, 38% 95%, 100% 20%, 86% 8%, 37% 68%);
+  transition: scale var(--ui-fast) var(--ui-ease);
+}
+
+.ui-check:indeterminate::before {
+  clip-path: inset(40% 8%);
+}
+
+.ui-check[type="radio"]::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  clip-path: none;
+}
+
+.ui-check:checked::before,
+.ui-check[type="checkbox"]:indeterminate::before {
+  scale: 1;
+}
+
+.ui-switch {
+  display: flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 9px;
+}
+
+.ui-switch::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ui-soft);
+  transition:
+    translate var(--ui-pop) var(--ui-ease),
+    background-color var(--ui-fast);
+}
+
+.ui-switch:checked::before {
+  translate: 14px;
+  background: var(--ui-on-teal);
+}
+
+:is(.ui-check, .ui-switch):hover:enabled {
+  border-color: var(--ui-ink);
+}
+
+:is(.ui-check, .ui-switch):checked,
+.ui-check[type="checkbox"]:indeterminate {
+  background: var(--ui-teal);
+  border-color: var(--ui-teal);
+}
+
+.ui-radios {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+}
+
+.ui-radios legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner path {
+    animation-duration: 4s;
+  }
+}
+
+/* With the forced colours of Windows, grounds are gone and only borders remain. */
+@media (forced-colors: active) {
+  .ui-check::before,
+  .ui-switch::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  :is(.ui-check, .ui-switch):checked,
+  .ui-check[type="checkbox"]:indeterminate {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  :is(.ui-check, .ui-switch):is(:checked, :indeterminate)::before {
+    background: HighlightText;
+  }
+
+  .ui-button[aria-pressed="true"],
+  .ui-icon-button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+
+  .ui-button,
+  .ui-button[data-kind] {
+    --around: ButtonText;
+  }
+}

@@ -52,33 +52,18 @@ nav a {
   text-decoration: none;
 }
 
+nav a:focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
 nav a:hover {
   color: var(--ui-ink);
   background: color-mix(in srgb, var(--ui-ink) 5%, transparent);
 }
 
-nav label {
-  display: grid;
-  gap: 4px;
+.theme {
   margin-top: auto;
   padding: 0 10px;
-  color: var(--ui-soft);
-}
-
-button,
-select {
-  height: 30px;
-  padding: 0 10px;
-  font: inherit;
-  color: var(--ui-ink);
-  background: var(--ui-lift);
-  border: 1px solid var(--ui-edge);
-  border-radius: var(--ui-round);
-}
-
-:focus-visible {
-  outline: 2px solid var(--ui-teal);
-  outline-offset: 2px;
 }
 
 main {
@@ -109,9 +94,10 @@ h3 {
   color: var(--ui-soft);
 }
 
-small,
-dd,
-figcaption {
+dt small,
+.grounds small,
+figcaption,
+dd {
   font: var(--ui-text-small);
   color: var(--ui-soft);
 }
@@ -122,6 +108,40 @@ strong {
 
 i {
   font-style: normal;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  align-items: start;
+  gap: 16px 20px;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.example-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 420px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border-radius: var(--ui-round);
+}
+
+.example-line:hover {
+  background: var(--ui-hover);
 }
 
 .grounds {
@@ -273,7 +293,7 @@ figure {
     height: auto;
   }
 
-  nav label {
+  .theme {
     margin-top: 12px;
   }
 
