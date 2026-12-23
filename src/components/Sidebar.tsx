@@ -5,7 +5,7 @@ import {
   Folder,
   LayoutDashboard,
   type LucideIcon,
-  MessageSquareText,
+  Search,
   Settings,
   Users,
 } from "lucide-react";
@@ -28,18 +28,16 @@ export function Sidebar({ page, onSearch }: { page: Page; onSearch: () => void }
   return (
     <nav className="sidebar" aria-label={t("pages")}>
       <p className="brand">Antigravity Agent</p>
-      {accounts.length > 0 && (
-        <button
-          className="find"
-          title={`${t("searchTalks")} (${shortcut("Mod+K")})`}
-          aria-label={t("searchTalks")}
-          onClick={onSearch}
-        >
-          <MessageSquareText />
-          <span>{t("searchTalks")}</span>
-          <kbd>{shortcut("Mod+K")}</kbd>
-        </button>
-      )}
+      <button
+        className="find"
+        title={`${t("palette")} (${shortcut("Mod+K")})`}
+        aria-label={t("palette")}
+        onClick={onSearch}
+      >
+        <Search />
+        <span>{t("searchShort")}</span>
+        <kbd>{shortcut("Mod+K")}</kbd>
+      </button>
       {PAGES.map(({ page: to, also, icon: Icon, label }) => (
         <button
           key={to.name}

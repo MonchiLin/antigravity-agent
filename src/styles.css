@@ -1887,47 +1887,104 @@ progress::-webkit-progress-value {
   user-select: text;
 }
 
-.found {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  max-height: 52vh;
-  overflow-y: auto;
-  list-style: none;
+/* The command palette */
+
+.palette {
+  width: min(660px, calc(100vw - 32px));
+  height: min(520px, calc(88vh - 16px));
+  margin-top: 12vh;
+  padding: 0;
+  overflow: hidden;
 }
 
-.found li {
+.palette[open] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+}
+
+.palette-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 0 9px 10px;
-  border-top: 1px solid var(--line);
-  border-left: 3px solid var(--account);
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
 }
 
-.found li > div {
+.palette-field input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.palette-field input:focus {
+  outline: none;
+}
+
+.palette-list {
+  padding: 4px 8px 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.palette-list h3 {
+  padding: 10px 10px 4px;
+}
+
+.palette-list [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  scroll-margin: 36px 0 10px;
+}
+
+.palette-list [role="option"] > svg {
+  color: var(--soft);
+}
+
+.palette-list [aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+
+.palette-list [aria-selected="true"] > svg {
+  color: var(--accent);
+}
+
+.palette-list [role="option"] > div {
   flex: 1;
   min-width: 0;
 }
 
-.found h3,
-.found small {
+.palette-list [role="option"] > :is(div, .palette-hint) > :is(span, small) {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.found h3 {
-  font-size: 14px;
-  color: var(--text);
+.palette-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 45%;
+  font-size: 12px;
+  color: var(--soft);
 }
 
-.found p {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.found small {
-  display: block;
+.palette-end {
+  padding: 8px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--soft);
 }
 
 .chart {

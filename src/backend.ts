@@ -234,8 +234,10 @@ export const backend = {
   moveProject: (id: string, target: string) => invoke<void>("move_project", { id, target }),
   removeProject: (id: string) => invoke<RemovedProject>("remove_project", { id }),
   restoreProject: (removed: RemovedProject) => invoke<void>("restore_project", { removed }),
-  /** False when the account doesn't have the model that was chosen. */
-  openProject: (id: string) => invoke<boolean>("open_project", { id }),
+  /** False when the account doesn't have the model that was chosen. Another
+   * account than the project's is only used this time. */
+  openProject: (id: string, accountId?: string) =>
+    invoke<boolean>("open_project", { id, accountId }),
   /** Opens the project at its last conversation. False without the chosen model. */
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
   /** Starts agy's web page for the project in a terminal, which shows its address. */
