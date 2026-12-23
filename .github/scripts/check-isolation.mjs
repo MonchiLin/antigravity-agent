@@ -116,7 +116,7 @@ try {
         ...process.env,
         AGY_CLI_DISABLE_AUTO_UPDATE: "true",
         NO_COLOR: "1",
-        // The same variables as in apps/desktop/src-tauri/src/agy.rs.
+        // The same variables as in crates/core/src/agy.rs.
         ...(home && { HOME: home, USERPROFILE: home, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "true" }),
       },
     });
