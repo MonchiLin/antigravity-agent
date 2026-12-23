@@ -813,6 +813,55 @@ progress::-webkit-progress-value {
   display: inline;
 }
 
+.found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 52vh;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.found li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0 9px 10px;
+  border-top: 1px solid var(--line);
+  border-left: 3px solid var(--account);
+}
+
+.found li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.found h3,
+.found small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found h3 {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.found p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.found small {
+  display: block;
+}
+
+mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: inherit;
+}
+
 .shortcuts {
   display: grid;
   gap: 7px;

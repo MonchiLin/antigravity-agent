@@ -330,6 +330,7 @@ export function SettingsDialog({
           {(
             [
               ["Mod+F", "findSomething"],
+              ["Mod+K", "searchTalks"],
               ["Mod+O", "addProject"],
               ["Mod+N", "addAccount"],
               ["Mod+R", "refreshAll"],

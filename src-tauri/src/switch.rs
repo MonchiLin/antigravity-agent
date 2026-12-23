@@ -398,6 +398,19 @@ pub async fn resume(app: &AppHandle, project_id: &str) -> Result<bool> {
     launch::open_project_at(app, project_id, Start::Conversation(&id)).await
 }
 
+/// Whether a conversation of the account can be opened now.
+pub async fn can_resume(app: &AppHandle, account_id: &str, id: &str) -> Result<()> {
+    let account = accounts::usable(app, account_id)?;
+    let home = store(app).account_home(&account.id);
+    if uuid::Uuid::parse_str(id).is_err() || !file(&home, id).is_file() {
+        return Err(Problem::new("conversation_gone"));
+    }
+    if state(app, &home, id).await? != State::Closed {
+        return Err(Problem::new("conversation_open"));
+    }
+    Ok(())
+}
+
 /// Projects that have a conversation to go on with.
 pub fn resumable(store: &Store, data: &Data) -> Vec<String> {
     data.projects
