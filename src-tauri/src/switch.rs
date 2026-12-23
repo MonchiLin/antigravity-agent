@@ -49,6 +49,10 @@ pub fn suggestions(data: &Data) -> HashMap<String, String> {
 }
 
 fn target<'a>(data: &'a Data, project: &Project) -> Option<&'a Account> {
+    // The conversation is on the other system and wouldn't come along.
+    if crate::remote::place(&project.path).is_some() {
+        return None;
+    }
     let takes_part = |a: &&Account| data.settings.switch_accounts.contains(&a.id);
     let current = data
         .accounts
@@ -415,6 +419,8 @@ pub async fn can_resume(app: &AppHandle, account_id: &str, id: &str) -> Result<(
 pub fn resumable(store: &Store, data: &Data) -> Vec<String> {
     data.projects
         .iter()
+        // Their conversations are on the other system.
+        .filter(|project| crate::remote::place(&project.path).is_none())
         .filter(|project| {
             project.account_id.as_deref().is_some_and(|account| {
                 let home = store.account_home(account);

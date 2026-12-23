@@ -117,6 +117,11 @@ export type QuotaPoint = {
   limits: Record<string, { left: number; resets: number | null }>;
 };
 
+/** Whether the folder is on another computer. */
+export const onSsh = (path: string) => path.startsWith("ssh://");
+/** Whether the folder is on another computer or in WSL, where agy runs there. */
+export const isRemote = (path: string) => onSsh(path) || /^(\\\\\?\\UNC\\|\\\\)wsl(\$|\.localhost)\\/i.test(path);
+
 /** What one account used of one model in a quarter of an hour. */
 export type Used = {
   accountId: string;
@@ -214,6 +219,8 @@ export const backend = {
   removeAccount: (id: string) => invoke<void>("remove_account", { id }),
   refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
   refreshAll: () => invoke<void>("refresh_all"),
+  addSshProject: (host: string, folder: string) =>
+    invoke<string>("add_ssh_project", { host, folder }),
   addProject: (path: string) => invoke<string>("add_project", { path }),
   /** Adds the folders among the paths and tells how many there were. */
   addProjects: (paths: string[]) => invoke<number>("add_projects", { paths }),

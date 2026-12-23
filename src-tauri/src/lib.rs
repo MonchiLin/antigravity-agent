@@ -14,6 +14,7 @@ mod launch;
 mod local;
 mod model;
 mod proxy;
+mod remote;
 mod report;
 mod search;
 mod share;
@@ -136,7 +137,17 @@ async fn add_project(app: AppHandle, path: String) -> Result<String> {
     if !Path::new(&path).is_dir() {
         return Err(Problem::with("folder_missing", &path));
     }
-    update(&app, |data| {
+    save_project(&app, path)
+}
+
+/// Adds a folder on another computer. Whether it is there shows when it is opened.
+#[tauri::command]
+async fn add_ssh_project(app: AppHandle, host: String, folder: String) -> Result<String> {
+    save_project(&app, remote::ssh_path(&host, &folder)?)
+}
+
+fn save_project(app: &AppHandle, path: String) -> Result<String> {
+    update(app, |data| {
         if let Some(existing) = data.projects.iter().find(|p| p.path == path) {
             return Ok(existing.id.clone());
         }
@@ -179,6 +190,15 @@ async fn add_projects(app: AppHandle, paths: Vec<String>) -> Result<usize> {
 }
 
 fn folder_name(path: &str) -> String {
+    if let Some(remote::Place::Ssh { host, folder }) = remote::place(path) {
+        // The user's own folder is called after the computer.
+        let name = folder.rsplit('/').next().unwrap_or_default();
+        return if ["", "~"].contains(&name) {
+            host
+        } else {
+            name.to_owned()
+        };
+    }
     Path::new(path)
         .file_name()
         .map_or_else(|| path.to_owned(), |n| n.to_string_lossy().into_owned())
@@ -832,6 +852,7 @@ pub fn run() {
             refresh_account,
             refresh_all,
             add_project,
+            add_ssh_project,
             add_projects,
             assign_project,
             edit_project,

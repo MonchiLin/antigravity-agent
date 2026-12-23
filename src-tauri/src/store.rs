@@ -244,6 +244,8 @@ pub fn look_for_folders(app: &AppHandle) {
     let projects = store(app).data().projects.clone();
     let gone: HashSet<String> = projects
         .into_iter()
+        // Looking would connect to the other computer, or start WSL and keep it running.
+        .filter(|project| crate::remote::place(&project.path).is_none())
         .filter(|project| !Path::new(&project.path).is_dir())
         .map(|project| project.id)
         .collect();

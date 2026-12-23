@@ -84,6 +84,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计会不会在重置前用完 |
 | `vscode/` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 | `cli.rs`、`bin/antigravity-agent-cli.rs` | 命令行程序：只读取保存的额度；打开项目时把编号交给主程序，由它检查和打开 |
+| `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
 | `usage.rs` | 按账号和模型统计对话记录里的 token；换账号时复制的对话只算一次。折算费用的单价在 `src/prices.ts` |
 | `git.rs` | 账号自己的 Git 身份和 SSH 密钥 |
 | `signin.rs`、`local.rs` | 两种登录方式 |

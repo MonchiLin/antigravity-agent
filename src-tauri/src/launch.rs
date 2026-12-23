@@ -8,7 +8,7 @@ use tauri::AppHandle;
 
 use crate::model::{now, Problem, Result, Terminal};
 use crate::store::{store, update};
-use crate::{accounts, agy, git, share};
+use crate::{accounts, agy, git, remote, share};
 
 #[derive(Clone, Copy)]
 pub enum Start<'a> {
@@ -113,7 +113,11 @@ pub async fn open_as(
         .ok_or_else(|| Problem::new("account_required"))?;
     let account = accounts::usable(app, &account_id)?;
     let folder = Path::new(&project.path);
-    if !folder.is_dir() {
+    let place = remote::place(&project.path);
+    if place.is_some() && !matches!(start, Start::New) {
+        return Err(Problem::new("remote_new_only"));
+    }
+    if place.is_none() && !folder.is_dir() {
         return Err(Problem::with("folder_missing", &project.path));
     }
     let binary = agy::ready(app).await?;
@@ -165,8 +169,25 @@ pub async fn open_as(
         args.extend(["--mode", mode.flag()]);
     }
     args.extend(more.iter().map(String::as_str));
-    open(&terminal, &title, &binary, &args, &home, folder, &env)
-        .map_err(|e| Problem::with("terminal_failed", e))?;
+    match place {
+        None => open(&terminal, &title, &binary, &args, &home, folder, &env),
+        Some(place) => {
+            let texts = remote::texts(app, &account);
+            let (program, args) = remote::command(&place, &account, &args, &texts)?;
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            // The program there gets its own environment.
+            open(
+                &terminal,
+                &title,
+                Path::new(program),
+                &args,
+                &home,
+                &home,
+                &[],
+            )
+        }
+    }
+    .map_err(|e| Problem::with("terminal_failed", e))?;
     update(app, |data| {
         accounts::mark_used(data, &account.id);
         // That was the last step.
