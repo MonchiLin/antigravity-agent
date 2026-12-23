@@ -7,7 +7,7 @@ import {
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
-import { Dialog, Notify, ProblemNote } from "./ui";
+import { Notify, ProblemNote } from "./ui";
 
 const AGES = [7, 30, 90];
 
@@ -21,13 +21,8 @@ function sizeText(bytes: number): string {
   return `${value.toFixed(1)} ${unit}`;
 }
 
-export function ConversationsDialog({
-  account,
-  onClose,
-}: {
-  account: Account;
-  onClose: () => void;
-}) {
+/** The account's conversations in the terminal, with the space they take. */
+export function Conversations({ account }: { account: Account }) {
   const { t } = useI18n();
   const notify = useContext(Notify);
   const [list, setList] = useState<Conversation[] | null>(null);
@@ -73,15 +68,15 @@ export function ConversationsDialog({
   };
 
   return (
-    <Dialog title={t("conversationsOf", { name: account.name })} busy={busy} onClose={onClose}>
+    <div className="part">
       {problem && <ProblemNote problem={problem} />}
-      <small>{t("conversationsHint")}</small>
+      <p className="muted">{t("conversationsHint")}</p>
       {!list && !problem && <p className="muted">{t("loading")}</p>}
       {list?.length === 0 && <p>{t("noConversations")}</p>}
       {list && list.length > 0 && (
         <>
-          <p>{t("conversationsTotal", { n: list.length, size: total(list) })}</p>
-          <div className="actions" role="group" aria-label={t("olderThan")}>
+          <div className="actions between" role="group" aria-label={t("olderThan")}>
+            <p>{t("conversationsTotal", { n: list.length, size: total(list) })}</p>
             <span className="muted">{t("olderThan")}</span>
             {AGES.map((n) => (
               <button key={n} className="button small" disabled={busy} onClick={() => pick(n)}>
@@ -115,29 +110,31 @@ export function ConversationsDialog({
               </li>
             ))}
           </ul>
-          {asking && <p className="problem">{t("deleteAsk", { n: picked.length })}</p>}
-          <footer>
-            {asking ? (
-              <>
-                <button className="button" disabled={busy} onClick={() => setAsking(false)}>
-                  {t("cancel")}
-                </button>
-                <button className="button danger" disabled={busy} onClick={remove}>
-                  {t("deleteForGood")}
-                </button>
-              </>
-            ) : (
+          {picked.length > 0 && (
+            <div className="bar" role={asking ? "alert" : undefined}>
+              <p>
+                {asking
+                  ? t("deleteAsk", { n: picked.length })
+                  : t("picked", { n: picked.length, size: total(picked) })}
+              </p>
+              <button
+                className="button"
+                disabled={busy}
+                onClick={() => (asking ? setAsking(false) : setChosen(new Set()))}
+              >
+                {t("cancel")}
+              </button>
               <button
                 className="button danger"
-                disabled={picked.length === 0}
-                onClick={() => setAsking(true)}
+                disabled={busy}
+                onClick={asking ? remove : () => setAsking(true)}
               >
-                {t("deleteSelected", { n: picked.length, size: total(picked) })}
+                {t(asking ? "deleteForGood" : "deleteThese")}
               </button>
-            )}
-          </footer>
+            </div>
+          )}
         </>
       )}
-    </Dialog>
+    </div>
   );
 }

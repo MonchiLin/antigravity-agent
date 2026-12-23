@@ -3,17 +3,17 @@ import {
   type Account,
   backend,
   type Extra,
-  type Extras,
+  type Extras as Found,
   type Problem,
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
-import { Check, Dialog, ProblemNote } from "./ui";
+import { ProblemNote, Toggle } from "./ui";
 
 /** What an account can use, with agy's own switches where there are any. */
-export function ExtrasDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+export function Extras({ account }: { account: Account }) {
   const { t } = useI18n();
-  const [extras, setExtras] = useState<Extras | null>(null);
+  const [extras, setExtras] = useState<Found | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -35,11 +35,11 @@ export function ExtrasDialog({ account, onClose }: { account: Account; onClose: 
   };
 
   const switches = (title: string, kind: "plugin" | "mcp", list: Extra[]) => (
-    <fieldset>
-      <legend>{title}</legend>
-      {list.length === 0 && <small>{t("extrasNone")}</small>}
+    <section className="card">
+      <h2>{title}</h2>
+      {list.length === 0 && <p className="muted">{t("extrasNone")}</p>}
       {list.map(({ name, on, shared }) => (
-        <Check
+        <Toggle
           key={name}
           label={name}
           hint={shared ? t("extrasShared") : undefined}
@@ -48,21 +48,21 @@ export function ExtrasDialog({ account, onClose }: { account: Account; onClose: 
           onChange={(on) => turn(kind, name, on)}
         />
       ))}
-    </fieldset>
+    </section>
   );
 
   return (
-    <Dialog title={t("extrasOf", { name: account.name })} onClose={onClose}>
+    <div className="part">
       {problem && <ProblemNote problem={problem} />}
-      <small>{t("extrasHint")}</small>
+      <p className="muted">{t("extrasHint")}</p>
       {!extras && !problem && <p className="muted">{t("loading")}</p>}
       {extras && (
         <>
           {switches(t("extrasPlugins"), "plugin", extras.plugins)}
           {switches(t("extrasServers"), "mcp", extras.servers)}
-          <fieldset>
-            <legend>Skills ({extras.skills.length})</legend>
-            <small>{t("skillsHint")}</small>
+          <section className="card">
+            <h2>Skills ({extras.skills.length})</h2>
+            <p className="muted">{t("skillsHint")}</p>
             <ul className="skills">
               {extras.skills.map(({ name, shared }) => (
                 <li key={name}>
@@ -71,9 +71,9 @@ export function ExtrasDialog({ account, onClose }: { account: Account; onClose: 
                 </li>
               ))}
             </ul>
-          </fieldset>
+          </section>
         </>
       )}
-    </Dialog>
+    </div>
   );
 }

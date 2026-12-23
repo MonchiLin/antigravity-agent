@@ -1,6 +1,7 @@
-import { ArrowDownWideNarrow, Ellipsis, ExternalLink, GripVertical, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowLeft, Ellipsis, ExternalLink, GripVertical, Search, X } from "lucide-react";
 import {
   createContext,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -9,9 +10,311 @@ import {
   useRef,
   useState,
 } from "react";
-import { backend, type Problem, toProblem } from "../backend";
-import { describe, detailOf, useI18n } from "../i18n";
+import { type Bucket, backend, type Problem, toProblem } from "../backend";
+import { describe, detailOf, moment, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
+import { level, percent, wasReset } from "../quota";
+import { shortcut } from "../shortcuts";
+
+/** A page with its title and actions, which stay while the rest scrolls. */
+export function Page({
+  title,
+  lead,
+  onBack,
+  actions,
+  whole,
+  children,
+}: {
+  title: ReactNode;
+  /** A line under the title. */
+  lead?: ReactNode;
+  onBack?: { label: string; go: () => void };
+  actions?: ReactNode;
+  /** The content fills the page and scrolls by itself. */
+  whole?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <main className="page" data-whole={whole || undefined}>
+      <header>
+        {onBack && (
+          <button
+            className="icon-button"
+            title={onBack.label}
+            aria-label={onBack.label}
+            onClick={onBack.go}
+          >
+            <ArrowLeft />
+          </button>
+        )}
+        <div className="title">
+          <h1 id="page-title" tabIndex={-1}>
+            {title}
+          </h1>
+          {lead && <p>{lead}</p>}
+        </div>
+        {actions && <div className="page-actions">{actions}</div>}
+      </header>
+      <div className="page-body" data-scroll={whole ? undefined : ""}>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+/** One choice out of a few, all of them visible. */
+export function Segments<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { id: T; label: ReactNode }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="segments" role="group" aria-label={label}>
+      {options.map(({ id, label }) => (
+        <button key={id} aria-pressed={id === value} onClick={() => onChange(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export type Tab<T extends string> = { id: T; label: string };
+
+/** Parts of one page. The arrow keys go from one to the next. */
+export function Tabs<T extends string>({
+  label,
+  value,
+  tabs,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  tabs: Tab<T>[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map(({ id, label }, index) => (
+        <button
+          key={id}
+          role="tab"
+          id={`tab-${id}`}
+          aria-selected={id === value}
+          aria-controls="tab-panel"
+          tabIndex={id === value ? 0 : -1}
+          onClick={() => onChange(id)}
+          onKeyDown={(event) => {
+            const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+            if (!step) return;
+            const next = (index + step + tabs.length) % tabs.length;
+            onChange(tabs[next].id);
+            (event.currentTarget.parentElement?.children[next] as HTMLElement).focus();
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useI18n();
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div className="search">
+      <Search />
+      <input
+        ref={field}
+        id="page-search"
+        type="search"
+        title={`${label} (${shortcut("Mod+F")})`}
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => event.key === "Escape" && onChange("")}
+      />
+      {value && (
+        <button
+          className="icon-button"
+          aria-label={t("clearSearch")}
+          onClick={() => {
+            onChange("");
+            field.current?.focus();
+          }}
+        >
+          <X />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A number that matters, over its name. */
+export function Figure({ name, value, hint }: { name: string; value: string; hint?: string }) {
+  // The unit behind a short number is read after it, so it is smaller.
+  const [, number, unit] = /^(.*\d)(\D*)$/.exec(value) ?? ["", value, ""];
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd title={hint}>
+        {number}
+        {unit && <small>{unit}</small>}
+      </dd>
+    </div>
+  );
+}
+
+/** What is left of one limit, on two lines. */
+export function Limit({
+  bucket,
+  name,
+  now,
+  short,
+}: {
+  bucket?: Bucket;
+  name: string;
+  now: number;
+  /** Only the day of a reset that is further away. */
+  short?: boolean;
+}) {
+  const { t, language } = useI18n();
+  if (!bucket) {
+    return (
+      <div className="limit" data-none>
+        <span className="limit-name">{name}</span>
+        <span aria-label={t("noLimit")}>–</span>
+      </div>
+    );
+  }
+  const left = percent(bucket.remaining);
+  const reset = wasReset(bucket);
+  const at = bucket.resetsAt ? Date.parse(bucket.resetsAt) : null;
+  return (
+    <div className="limit" data-level={reset ? undefined : level(bucket.remaining)}>
+      <span className="limit-name">{name}</span>
+      {reset ? <span>{t("resetNow")}</span> : <strong>{left}%</strong>}
+      {!reset && at !== null && (
+        <span className="limit-reset" title={t("resetsAt", { at: moment(language, at, now) })}>
+          {short && at - now > 86_400_000
+            ? new Date(at).toLocaleDateString(language, { weekday: "short" })
+            : moment(language, at, now)}
+        </span>
+      )}
+      <progress max={100} value={reset ? 0 : left} aria-label={name} />
+    </div>
+  );
+}
+
+/** A labelled line in the settings, with its control at the end. */
+export function Setting({
+  label,
+  hint,
+  children,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="setting">
+      <div>
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Something that is on or off and takes effect at once. */
+export function Toggle({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="setting">
+      <div>
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
+/** Text that is saved when the user leaves the field or presses Enter. Escape goes back
+ * to what was saved. */
+export function SavedText({
+  value,
+  required,
+  lines,
+  onSave,
+  ...rest
+}: {
+  value: string;
+  required?: boolean;
+  /** More than one line. */
+  lines?: number;
+  onSave: (value: string) => void;
+  type?: string;
+  placeholder?: string;
+  maxLength?: number;
+  "aria-label"?: string;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const done = () => {
+    const next = text.trim();
+    if (required && !next) setText(value);
+    else if (next !== value) onSave(next);
+  };
+  const props = {
+    ...rest,
+    value: text,
+    autoComplete: "off",
+    spellCheck: false,
+    onChange: (event: { target: { value: string } }) => setText(event.target.value),
+    onBlur: done,
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === "Escape") setText(value);
+      if (event.key === "Enter" && !lines && !event.nativeEvent.isComposing) event.currentTarget.blur();
+    },
+  };
+  return lines ? <textarea rows={lines} {...props} /> : <input {...props} />;
+}
 
 export function Dialog({
   title,
@@ -130,7 +433,7 @@ export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose:
   useEffect(() => {
     const undo = notice?.undo;
     if (!undo) return;
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       const typing = (event.target as Element).closest("input, textarea");
       if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey || typing) return;
       event.preventDefault();
@@ -305,12 +608,7 @@ export function Grip({
   const start = (event: PointerEvent<HTMLButtonElement>) => {
     const grip = event.currentTarget;
     const item = grip.closest<HTMLElement>("[data-item]");
-    // In a small window both lists scroll together, in the element around them.
-    const inner = grip.closest<HTMLElement>(".scroll");
-    const list =
-      inner && getComputedStyle(inner).overflowY === "visible"
-        ? inner.closest<HTMLElement>(".columns")
-        : inner;
+    const list = grip.closest<HTMLElement>("[data-scroll]");
     if (event.button !== 0 || !item || !list) return;
     grip.setPointerCapture(event.pointerId);
     const from = { x: event.clientX, y: event.clientY, scroll: list.scrollTop };

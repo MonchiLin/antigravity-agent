@@ -4,19 +4,20 @@ English | [简体中文](../README.md)
 
 Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, each kept separate. Work projects open with your work account and personal projects with your personal one.
 
-![Accounts, quota and projects](screenshot.png)
+![Overview: what needs attention, the quota of each account and today's usage](screenshot.png)
 
 ## Features
 
 **Accounts**
 
 - **Separate accounts**: each account has its own sign-in, settings and conversations. They can run at the same time, and the Antigravity you already use stays as it is.
-- **Desktop app for each account**: select Open Antigravity on an account to open a separate window signed in to it. The tray and desktop shortcuts can open it too.
+- **Desktop app for each account**: select Open App on an account to open a separate window signed in to it. The tray and desktop shortcuts can open it too.
 - **Your configuration**: new accounts can use the Skills, plugins and MCP servers you already have, chosen one by one. Each account can also have its own Git identity, SSH key and network proxy.
 
 **Quota and usage**
 
-- **Quota in one place**: see each account's plan, what it has left and when it resets, also in the tray menu and a mini window that stays on top. You are notified when quota is low and when it is back.
+- **Overview**: starts with what needs your attention, then the quota of each account, recent projects and today's usage.
+- **Quota**: see what each account has left for 5 hours and for the week, and when that resets, also in the tray menu and a mini window that stays on top. You are notified when quota is low and when it is back.
 - **History and forecast**: see how quota changed, and whether it is likely to run out before the reset.
 - **Usage statistics**: tokens by account and model, with an estimate at API prices and a CSV export.
 - **Switching accounts when quota runs out**: off by default, see [the risks](#switching-accounts-when-quota-runs-out).
@@ -37,7 +38,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 1. Install [Antigravity CLI](https://antigravity.google/download) (`agy`) 1.5.28 or later. It handles sign-in and quota. Install the desktop app too if you want to use it.
 2. Download Antigravity Agent from [Releases](https://github.com/MonchiLin/antigravity-agent/releases).
 3. Select Add account, then use the sign-in `agy` already has on this computer or sign in to another Google account in your browser.
-4. Select Open Antigravity on an account to use the desktop app. To use `agy` in a terminal, add a project folder, choose its account, and select Open.
+4. Select Open App on an account to use the desktop app. To use `agy` in a terminal, add a project folder, choose its account, and select Open.
 
 If macOS won't open the app, see [Installing on macOS](macos.md).
 
