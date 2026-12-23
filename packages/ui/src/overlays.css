@@ -198,6 +198,14 @@
   overflow-wrap: anywhere;
 }
 
+.ui-note strong {
+  font-weight: 500;
+}
+
+.ui-note strong + p {
+  color: var(--ui-mid);
+}
+
 .ui-note :is(.ui-button, .ui-icon-button) {
   flex: none;
   margin: -2px 0;
@@ -227,6 +235,7 @@
   box-sizing: border-box;
   width: min(560px, 100vw - 32px);
   max-width: none;
+  max-height: none;
   margin: 10vh auto auto;
   padding: 0;
   background: none;
@@ -234,8 +243,9 @@
 }
 
 .ui-palette > div {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* Not a grid: WebKit makes its middle row as high as it could be. */
+  display: flex;
+  flex-direction: column;
   max-height: min(440px, 80vh);
   overflow: hidden;
   background: var(--ui-panel);
@@ -249,6 +259,7 @@
 }
 
 .ui-palette label {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -275,6 +286,7 @@
 }
 
 .ui-palette [role="listbox"] {
+  min-height: 0;
   padding: 0 8px 8px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -337,6 +349,8 @@
 }
 
 .ui-palette footer {
+  flex: none;
+  display: block;
   padding: 8px 18px;
   font: var(--ui-text-small);
   color: var(--ui-soft);

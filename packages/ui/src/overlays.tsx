@@ -248,8 +248,9 @@ export function Messages({ message, undo, close, onClose }: {
 }
 
 /** Something didn't work, or needs care. Says what happened, and what can be done. */
-export function Note({ kind = "problem", action, more, close, onClose, children }: {
+export function Note({ kind = "problem", title, action, more, close, onClose, children }: {
   kind?: "problem" | "care";
+  title?: ReactNode;
   action?: ReactNode;
   /** Technical details, folded at first. */
   more?: { label: string; text: string };
@@ -264,6 +265,7 @@ export function Note({ kind = "problem", action, more, close, onClose, children 
         <path d="M8 5v3.5M8 11h.01" />
       </svg>
       <div>
+        {title && <strong>{title}</strong>}
         <p>{children}</p>
         {more && (
           <details>

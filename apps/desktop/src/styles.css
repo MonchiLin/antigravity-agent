@@ -2,22 +2,21 @@
   color-scheme: light dark;
   /* One step for everything that is apart, and half of it for what belongs together. */
   --gap: 24px;
-  --wait: light-dark(#a86a00, #f0b13c);
-  --wait-ground: light-dark(#fdf4e1, #30280f);
+  --wait: var(--ui-gold);
+  --wait-ground: var(--ui-need);
   --good: light-dark(#2f7a4f, #7fcf9f);
-  --ground: light-dark(#eef3f3, #0c1a1d);
-  --surface: light-dark(#ffffff, #13262a);
-  --raised: light-dark(#f5f9f9, #1a3136);
-  --line: light-dark(#d3dfdf, #26434a);
-  --text: light-dark(#10272b, #e6f0ef);
-  --soft: light-dark(#4c676b, #9ab5b6);
-  --accent: light-dark(#14555f, #dcb45c);
-  --on-accent: light-dark(#ffffff, #1d1706);
-  --danger: light-dark(#ab2f22, #ff9c8d);
+  --ground: var(--ui-ground);
+  --surface: var(--ui-panel);
+  --raised: var(--ui-hover);
+  --line: var(--ui-edge);
+  --text: var(--ui-ink);
+  --soft: var(--ui-soft);
+  --accent: var(--ui-teal);
+  --on-accent: var(--ui-on-teal);
+  --danger: var(--ui-red);
   --danger-ground: light-dark(#fbeae7, #3b1f1d);
-  --medium: light-dark(#a86a00, #f0b13c);
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-    "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  --medium: var(--ui-gold);
+  font-family: var(--ui-font);
   font-size: 14px;
   line-height: 1.45;
   color: var(--text);
@@ -227,100 +226,36 @@ select option {
 
 /* The window: the way to the pages, and the page. */
 
-.app {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
-  height: 100%;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  padding: 16px 10px 12px;
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.brand {
-  padding: 2px 10px 14px;
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.sidebar button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-  color: var(--soft);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.sidebar button > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar button:hover {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  color: var(--text);
-}
-
-.sidebar button[aria-current] {
-  border-color: var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.sidebar button[aria-current] svg,
-.sidebar button[aria-pressed="true"] {
-  color: var(--accent);
-}
-
-.sidebar .find {
-  margin-bottom: 12px;
-  border-color: var(--line);
-  background: var(--surface);
-}
-
-.sidebar kbd {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 11px;
-}
-
-.sidebar .low {
-  display: grid;
-  gap: 2px;
-  margin-top: auto;
-  padding-top: 12px;
-}
-
 .stage {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
   min-height: 0;
+  margin: 8px;
+  font-size: 14px;
+  line-height: 1.45;
   background: var(--surface);
+  border-radius: var(--ui-round-panel);
+  box-shadow: var(--ui-shadow-rest);
+  overflow: hidden;
 }
 
-.messages > .problem {
-  border-radius: 0;
-  padding-inline: var(--gap);
+/* What is left of an account in the sidebar */
+.sidebar-left {
+  min-width: 20px;
+  text-align: right;
+}
+
+.sidebar-left:not([data-level="enough"]) {
+  font-weight: 500;
+  color: var(--level);
+}
+
+.messages:not(:empty) {
+  display: grid;
+  gap: 8px;
+  padding: 8px 8px 0;
 }
 
 .page {
@@ -1472,19 +1407,6 @@ code {
   color: var(--soft);
 }
 
-.badge {
-  flex: none;
-  min-width: 19px;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: var(--wait);
-  font-size: 11px;
-  line-height: 19px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  color: light-dark(#fff, #1d1706);
-}
-
 .tasks {
   display: grid;
   gap: 8px;
@@ -2193,34 +2115,6 @@ th:first-child {
     --gap: 18px;
   }
 
-  .app {
-    grid-template-columns: 54px minmax(0, 1fr);
-  }
-
-  .sidebar {
-    padding-inline: 8px;
-  }
-
-  .brand,
-  .sidebar button > :is(span, kbd) {
-    display: none;
-  }
-
-  .sidebar button {
-    position: relative;
-  }
-
-  .badge {
-    position: absolute;
-    top: -3px;
-    right: -3px;
-  }
-
-  .sidebar button {
-    justify-content: center;
-    padding: 0;
-  }
-
   .home {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2417,23 +2311,6 @@ th:first-child {
 
 /* Messages */
 
-.notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  background: var(--raised);
-  border-bottom: 1px solid var(--line);
-}
-
-.notice > div {
-  flex: 1;
-}
-
-.notice p {
-  color: var(--soft);
-}
-
 .problem {
   display: flex;
   align-items: flex-start;
@@ -2461,34 +2338,6 @@ th:first-child {
   font-size: 12px;
   overflow-wrap: anywhere;
   user-select: text;
-}
-
-.notices {
-  position: fixed;
-  inset: auto 20px 20px;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  padding: 8px 8px 8px 16px;
-  border: 1px solid var(--soft);
-  border-radius: 10px;
-  background: var(--raised);
-  box-shadow: 0 6px 24px rgb(5 18 21 / 0.2);
-  pointer-events: auto;
-}
-
-.toast > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Each account keeps one colour here and next to its projects. */
@@ -2647,104 +2496,11 @@ progress::-webkit-progress-value {
   user-select: text;
 }
 
-/* The command palette */
-
-.palette {
-  width: min(660px, calc(100vw - 32px));
-  height: min(520px, calc(88vh - 16px));
-  margin-top: 12vh;
-  padding: 0;
-  overflow: hidden;
-}
-
-.palette[open] {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 0;
-}
-
-.palette-field {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--soft);
-}
-
-.palette-field input {
-  flex: 1;
-  min-width: 0;
-  height: 52px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 16px;
-  color: var(--text);
-}
-
-.palette-field input:focus {
-  outline: none;
-}
-
-.palette-list {
-  padding: 4px 8px 10px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-
-.palette-list h3 {
-  padding: 10px 10px 4px;
-}
-
-.palette-list [role="option"] {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  scroll-margin: 36px 0 10px;
-}
-
-.palette-list [role="option"] > svg {
-  color: var(--soft);
-}
-
-.palette-list [aria-selected="true"] {
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
-}
-
-.palette-list [aria-selected="true"] > svg {
-  color: var(--accent);
-}
-
-.palette-list [role="option"] > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.palette-list [role="option"] > :is(div, .palette-hint) > :is(span, small) {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+/* The account of a command */
 .palette-hint {
   display: flex;
   align-items: center;
   gap: 7px;
-  max-width: 45%;
-  font-size: 12px;
-  color: var(--soft);
-}
-
-.palette-end {
-  padding: 8px 18px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--soft);
 }
 
 .chart {

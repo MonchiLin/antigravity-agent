@@ -34,8 +34,28 @@ export function SidebarGroup({ title, action, children }: { title: string; actio
   );
 }
 
+/** Opens the command palette. */
+export function SidebarSearch({ name, text, keys, onClick }: {
+  name: string;
+  /** What is seen, while there is room. */
+  text: string;
+  keys: string;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-sidebar-item ui-sidebar-search" title={`${name} (${keys})`} aria-label={name} onClick={onClick}>
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+        <circle cx="7" cy="7" r="4.5" />
+        <path d="m10.5 10.5 3 3" />
+      </svg>
+      <span>{text}</span>
+      <kbd className="ui-sidebar-end">{keys}</kbd>
+    </button>
+  );
+}
+
 /** In a narrow window only the icon is left, so the name is always given. */
-export function SidebarItem({ name, about, icon, end, count, current, onClick }: {
+export function SidebarItem({ name, about, icon, end, count, current, pressed, onClick }: {
   name: string;
   /** Read aloud and shown after the name, for what the end only shows. */
   about?: string;
@@ -45,6 +65,8 @@ export function SidebarItem({ name, about, icon, end, count, current, onClick }:
   /** What waits there. Stays in a narrow window. */
   count?: number;
   current?: boolean;
+  /** For something that is on or off. */
+  pressed?: boolean;
   onClick: () => void;
 }) {
   const full = about ? `${name}, ${about}` : name;
@@ -55,6 +77,7 @@ export function SidebarItem({ name, about, icon, end, count, current, onClick }:
       title={full}
       aria-label={full}
       aria-current={current ? "page" : undefined}
+      aria-pressed={pressed}
       onClick={onClick}
     >
       {icon}

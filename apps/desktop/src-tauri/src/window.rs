@@ -111,10 +111,10 @@ pub fn apply_appearance(app: &AppHandle) {
         .filter_map(|label| app.get_webview_window(label))
     {
         let _ = window.set_zoom(factor(percent));
-        // Seen until the page is there. The same as --ground in styles.css.
+        // Seen until the page is there. The same as --ui-ground in packages/ui.
         let _ = window.set_background_color(Some(match window.theme() {
-            Ok(tauri::Theme::Dark) => tauri::window::Color(12, 26, 29, 255),
-            _ => tauri::window::Color(238, 243, 243, 255),
+            Ok(tauri::Theme::Dark) => tauri::window::Color(11, 14, 15, 255),
+            _ => tauri::window::Color(238, 241, 241, 255),
         }));
     }
 }
