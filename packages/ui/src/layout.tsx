@@ -330,7 +330,15 @@ export function Cell({ end, from, soft, children }: {
 export function Table({ label, head, rows }: {
   label: string;
   head: ReactNode[];
-  rows: { id: string; cells: ReactNode[]; chosen?: boolean }[];
+  rows: {
+    id: string;
+    cells: ReactNode[];
+    chosen?: boolean;
+    /** Makes the first cell a button. */
+    choose?: () => void;
+    /** What choosing does. */
+    hint?: string;
+  }[];
 }) {
   return (
     <table className="ui-table" aria-label={label}>
@@ -344,9 +352,20 @@ export function Table({ label, head, rows }: {
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ id, cells, chosen }) => (
+        {rows.map(({ id, cells: [name, ...rest], chosen, choose, hint }) => (
           <tr key={id} data-chosen={chosen || undefined}>
-            {cells.map((cell, i) => (i ? <td key={i}>{cell}</td> : <th key={i} scope="row">{cell}</th>))}
+            <th scope="row">
+              {choose ? (
+                <button type="button" aria-pressed={!!chosen} title={hint} onClick={choose}>
+                  {name}
+                </button>
+              ) : (
+                name
+              )}
+            </th>
+            {rest.map((cell, i) => (
+              <td key={i}>{cell}</td>
+            ))}
           </tr>
         ))}
       </tbody>

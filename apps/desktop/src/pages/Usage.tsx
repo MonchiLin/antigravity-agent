@@ -1,11 +1,20 @@
+import {
+  Button,
+  Empty,
+  Group,
+  Letter,
+  Page,
+  Segments,
+  Select,
+  Table as Lines,
+} from "@antigravity-agent/ui";
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
 import { Download } from "lucide-react";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Problem, toProblem, type Used } from "../backend";
-import { Who } from "../components/account";
 import { Bars, grouped, periods, sumOf } from "../components/Bars";
 import { HeatMap } from "../components/HeatMap";
-import { Figure, Notify, Page, ProblemNote, Segments } from "../components/ui";
+import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
 import { useI18n } from "../i18n";
 import { cost } from "../prices";
@@ -62,6 +71,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
 
   const { short, exact, money, share } = formats(language);
   const total = sumOf(view.inside);
+  const today = sumOf(view.wanted.filter((u) => u.at * 1000 >= dayOf(Date.now())));
   const spent = price(view.inside);
   const rate = hits(total);
   const models = [...new Set((used ?? []).map((u) => u.model))].sort();
@@ -124,132 +134,139 @@ export function Usage({ folder: inside }: { folder?: string }) {
     }
   };
 
+  const partly = (price: { value: number; partly: boolean }) =>
+    price.value > 0 || !price.partly ? money(price.value) : "–";
+
   return (
     <Page
       title={t("usage")}
       actions={
-        <>
-          <Segments
-            label={t("period")}
-            value={range}
-            options={RANGES.map((n) => ({ id: n, label: n ? t("days", { n }) : t("allTime") }))}
-            onChange={setRange}
-          />
-          {accounts.length > 1 && (
-            <select
-              aria-label={t("account")}
-              value={account}
-              onChange={(event) => setAccount(event.target.value)}
-            >
-              <option value="">{t("allAccounts")}</option>
-              {accounts.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          )}
-          {folders.length > 1 && (
-            <select
-              aria-label={t("project")}
-              value={folder}
-              onChange={(event) => setFolder(event.target.value)}
-            >
-              <option value="">{t("allProjects")}</option>
-              {folders.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          )}
-          {models.length > 1 && (
-            <select
-              aria-label={t("model")}
-              value={model}
-              onChange={(event) => setModel(event.target.value)}
-            >
-              <option value="">{t("allModels")}</option>
-              {models.filter(Boolean).map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
-            </select>
-          )}
-          <button className="button" disabled={all(total) === 0} onClick={exportTable}>
-            <Download />
-            {t("exportCsv")}
-          </button>
-        </>
+        <Button icon={<Download />} disabled={all(total) === 0} onClick={exportTable}>
+          {t("exportCsv")}
+        </Button>
       }
     >
+      <div className="filters">
+        <Segments
+          label={t("period")}
+          value={range}
+          options={RANGES.map((n) => ({ id: n, label: n ? t("days", { n }) : t("allTime") }))}
+          onChange={setRange}
+        />
+        {accounts.length > 1 && (
+          <Select hideLabel label={t("account")} value={account} onChange={(event) => setAccount(event.target.value)}>
+            <option value="">{t("allAccounts")}</option>
+            {accounts.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {folders.length > 1 && (
+          <Select hideLabel label={t("project")} value={folder} onChange={(event) => setFolder(event.target.value)}>
+            <option value="">{t("allProjects")}</option>
+            {folders.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {models.length > 1 && (
+          <Select hideLabel label={t("model")} value={model} onChange={(event) => setModel(event.target.value)}>
+            <option value="">{t("allModels")}</option>
+            {models.filter(Boolean).map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
       {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
-      {!used && !problem && <p className="muted">{t("loading")}</p>}
-      {used && all(total) === 0 && (
-        <div className="empty">
-          <h2>{t("usageNone")}</h2>
-          <p>{t("usageHint")}</p>
-        </div>
-      )}
+      {!used && !problem && <p className="page-note">{t("loading")}</p>}
+      {used && all(total) === 0 && <Empty title={t("usageNone")}>{t("usageHint")}</Empty>}
       {used && all(total) > 0 && (
-        <>
-          <dl className="figures">
-            <Figure name={t("tokensAll")} hint={exact(all(total))} value={short(all(total))} />
-            <Figure
-              name={t("cost")}
-              hint={spent.partly ? t("costPart") : undefined}
-              value={`${money(spent.value)}${spent.partly ? "*" : ""}`}
-            />
-            <Figure name={t("cacheHits")} hint={t("cacheHitsHint")} value={rate === null ? "–" : share(rate)} />
-            <Figure name={t("tokensOutput")} hint={exact(total.output)} value={short(total.output)} />
+        <div className="usage">
+          <dl className="numbers">
+            <div>
+              <dt>{t("todayShort")}</dt>
+              <dd title={exact(all(today))}>{short(all(today))}</dd>
+            </div>
+            <div>
+              <dt>{t("tokensAll")}</dt>
+              <dd title={exact(all(total))}>{short(all(total))}</dd>
+            </div>
+            <div>
+              <dt>{t("cost")}</dt>
+              <dd title={spent.partly ? t("costPart") : undefined}>
+                {money(spent.value)}
+                {spent.partly && "*"}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("cacheHits")}</dt>
+              <dd title={t("cacheHitsHint")}>{rate === null ? "–" : share(rate)}</dd>
+            </div>
+            <div>
+              <dt>{t("tokensOutput")}</dt>
+              <dd title={exact(total.output)}>{short(total.output)}</dd>
+            </div>
           </dl>
-          <Bars view={view} />
+          <div className="usage-chart">
+            <Bars view={view} />
+          </div>
           {(byProject.length > 1 || folder) && (
-            <section className="by-project">
-              <header className="part-head">
-                <h2>{t("byProject")}</h2>
-                {chosen && (
-                  <button className="link" onClick={() => go({ name: "projects", id: chosen.id })}>
+            <Group
+              title={t("byProject")}
+              action={
+                chosen && (
+                  <Button small kind="quiet" onClick={() => go({ name: "projects", id: chosen.id })}>
                     {t("showProject")}
-                  </button>
-                )}
-              </header>
+                  </Button>
+                )
+              }
+            >
               <Table
                 head={t("project")}
                 rows={byProject.map(({ id, path, name, talks, sum, price }) => ({
                   id,
-                  name,
-                  title: path === null ? undefined : shown(path),
+                  name: <span title={path === null ? undefined : shown(path)}>{name}</span>,
                   talks,
                   active: folder === id,
                   onChoose: () => setFolder(folder === id ? "" : id),
                   sum,
-                  price: price.value > 0 || !price.partly ? money(price.value) : "–",
+                  price: partly(price),
                 }))}
               />
-            </section>
+            </Group>
           )}
-          <div className="pair">
-            <section>
-              <h2>{t("byAccount")}</h2>
+          <div className="usage-pair">
+            <Group title={t("byAccount")}>
               <Table
                 head={t("account")}
                 rows={byAccount.map(({ id, sum, price }) => {
                   const one = accounts.find((a) => a.id === id);
                   return {
                     id,
-                    name: one ? <Who account={one} /> : t("accountGone"),
+                    name: one ? (
+                      <span className="page-name">
+                        <Letter name={one.name} hue={one.color} />
+                        <span>{one.name}</span>
+                      </span>
+                    ) : (
+                      t("accountGone")
+                    ),
                     active: account === id,
                     onChoose: one && (() => setAccount(account === id ? "" : id)),
                     sum,
-                    price: price.value > 0 || !price.partly ? money(price.value) : "–",
+                    price: partly(price),
                   };
                 })}
               />
-            </section>
-            <section>
-              <h2>{t("byModel")}</h2>
+            </Group>
+            <Group title={t("byModel")}>
               <Table
                 head={t("model")}
                 rows={byModel.map(({ id, sum, price }) => ({
@@ -261,30 +278,27 @@ export function Usage({ folder: inside }: { folder?: string }) {
                   price: price === null ? "–" : money(price),
                 }))}
               />
-            </section>
+            </Group>
           </div>
-          <section className="heat-part">
-            <h2>{t("heatTitle", { n: WEEKS })}</h2>
-            <HeatMap used={view.wanted} weeks={WEEKS} />
-          </section>
-          <p className="muted foot">
+          <Group title={t("heatTitle", { n: WEEKS })}>
+            <div className="usage-heat">
+              <HeatMap used={view.wanted} weeks={WEEKS} />
+            </div>
+          </Group>
+          <p className="page-note">
             {t("usageHint")} {t("costHint")} {spent.partly && `* ${t("costPart")}`}
           </p>
-        </>
+        </div>
       )}
     </Page>
   );
 }
 
-function Table({
-  head,
-  rows,
-}: {
+function Table({ head, rows }: {
   head: string;
   rows: {
     id: string;
-    name: React.ReactNode;
-    title?: string;
+    name: ReactNode;
     /** How many conversations it was. */
     talks?: number;
     /** Everything else on the page is about this one. */
@@ -298,38 +312,27 @@ function Table({
   const { short, exact, share } = formats(language);
   const talks = rows.some((row) => row.talks !== undefined);
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>{head}</th>
-          {talks && <th>{t("conversations")}</th>}
-          <th>token</th>
-          <th>{t("cacheHits")}</th>
-          <th>{t("cost")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ id, name, title, talks: count, active, onChoose, sum, price }) => {
-          const rate = hits(sum);
-          return (
-            <tr key={id} data-active={active || undefined}>
-              <th scope="row" title={title}>
-                {onChoose ? (
-                  <button aria-pressed={active} title={t(active ? "showAll" : "showOnly")} onClick={onChoose}>
-                    {name}
-                  </button>
-                ) : (
-                  name
-                )}
-              </th>
-              {talks && <td>{exact(count ?? 0)}</td>}
-              <td title={exact(all(sum))}>{short(all(sum))}</td>
-              <td>{rate === null ? "–" : share(rate)}</td>
-              <td>{price}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <Lines
+      label={head}
+      head={[head, ...(talks ? [t("conversations")] : []), "token", t("cacheHits"), t("cost")]}
+      rows={rows.map(({ id, name, talks: count, active, onChoose, sum, price }) => {
+        const rate = hits(sum);
+        return {
+          id,
+          chosen: active,
+          choose: onChoose,
+          hint: t(active ? "showAll" : "showOnly"),
+          cells: [
+            name,
+            ...(talks ? [exact(count ?? 0)] : []),
+            <span key="token" title={exact(all(sum))}>
+              {short(all(sum))}
+            </span>,
+            rate === null ? "–" : share(rate),
+            price,
+          ],
+        };
+      })}
+    />
   );
 }

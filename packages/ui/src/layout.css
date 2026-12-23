@@ -647,6 +647,7 @@
   font-weight: 400;
   text-align: end;
   white-space: nowrap;
+  border: 0;
   border-top: 1px solid var(--ui-line);
 }
 
@@ -665,8 +666,40 @@
   border: 0;
 }
 
-.ui-table tbody tr:hover {
+.ui-table tbody tr {
+  position: relative;
+}
+
+.ui-table tbody tr:has(button):hover {
   background: var(--ui-hover);
+}
+
+.ui-table button {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  background: none;
+  border: 0;
+}
+
+/* The whole line can be pressed. */
+.ui-table button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.ui-table button:focus-visible {
+  outline: 0;
+}
+
+.ui-table button:focus-visible::after {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: -2px;
 }
 
 .ui-table tbody tr[data-chosen] {
