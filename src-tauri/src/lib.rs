@@ -647,6 +647,20 @@ async fn install_agy(app: AppHandle) -> Result<()> {
     agy::install(&app).await
 }
 
+/// Writes a table to the place the user picked.
+#[tauri::command]
+async fn save_table(path: String, text: String) -> Result<()> {
+    let path = Path::new(&path);
+    if path
+        .extension()
+        .is_none_or(|e| !e.eq_ignore_ascii_case("csv"))
+    {
+        return Err(Problem::new("table_failed"));
+    }
+    // Without the mark at the start Excel doesn't read it as UTF-8.
+    std::fs::write(path, format!("\u{feff}{text}")).map_err(|e| Problem::with("table_failed", e))
+}
+
 #[tauri::command]
 async fn save_backup(app: AppHandle, path: String) -> Result<()> {
     backup::save(&app, Path::new(&path))
@@ -848,6 +862,7 @@ pub fn run() {
             open_help_link,
             open_data_folder,
             open_release_notes,
+            save_table,
             save_backup,
             restore_backup,
             dismiss_recovery,
