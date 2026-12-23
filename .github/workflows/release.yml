@@ -71,14 +71,14 @@ jobs:
           args: ${{ matrix.args }}
       - name: Package the VS Code extension
         if: runner.os == 'Linux'
-        working-directory: vscode
+        working-directory: apps/vscode
         run: npm run package
       # Goes into the same draft. Publishing it in a marketplace is done by hand.
       - name: Add the VS Code extension to the draft
         if: runner.os == 'Linux' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" vscode/*.vsix --clobber
+        run: gh release upload "$GITHUB_REF_NAME" apps/vscode/*.vsix --clobber
       - name: Keep the installers of a trial build
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
@@ -93,4 +93,4 @@ jobs:
             apps/desktop/src-tauri/target/**/bundle/**/*.AppImage
             apps/desktop/src-tauri/target/**/bundle/**/*.app.tar.gz
             apps/desktop/src-tauri/target/**/bundle/**/*.sig
-            vscode/*.vsix
+            apps/vscode/*.vsix

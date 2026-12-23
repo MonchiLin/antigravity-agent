@@ -1,5 +1,5 @@
 {
-  "name": "antigravity-agent",
+  "name": "antigravity-agent-workspace",
   "private": true,
   "type": "module",
   "workspaces": [
