@@ -332,6 +332,12 @@ async fn resume_project(app: AppHandle, id: String) -> Result<bool> {
     switch::resume(&app, &id).await
 }
 
+/// Starts agy's web page for the project.
+#[tauri::command]
+async fn open_in_browser(app: AppHandle, id: String) -> Result<bool> {
+    launch::open_project_at(&app, &id, launch::Start::Browser).await
+}
+
 /// Moves the project to the suggested account and opens it there.
 #[tauri::command]
 async fn switch_project(app: AppHandle, id: String) -> Result<()> {
@@ -713,6 +719,7 @@ pub fn run() {
             open_project,
             switch_project,
             resume_project,
+            open_in_browser,
             open_app,
             close_app,
             open_app_logs,
