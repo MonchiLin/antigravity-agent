@@ -1,4 +1,4 @@
-import { type Message, Note } from "@antigravity-agent/ui";
+import { Button, type Message, Note } from "@antigravity-agent/ui";
 import { ArrowDownWideNarrow, ArrowLeft, Ellipsis, ExternalLink, GripVertical, Search, X } from "lucide-react";
 import {
   createContext,
@@ -397,10 +397,9 @@ export function HelpLink({
     setOpening(false);
   };
   return (
-    <button type="button" className="button" disabled={opening} onClick={open}>
-      <ExternalLink />
+    <Button small busy={opening} icon={<ExternalLink />} onClick={open}>
       {opening ? t("openingLink") : t(problem.code === "verify" ? "verifyAccount" : "appeal")}
-    </button>
+    </Button>
   );
 }
 

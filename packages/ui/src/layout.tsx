@@ -207,11 +207,13 @@ const step = (event: KeyboardEvent<HTMLElement>) => {
 };
 
 /** Lines with the same columns. The arrow keys go from line to line. */
-export function List({ label, columns, tall, children }: {
+export function List({ label, columns, tall, raised, children }: {
   label: string;
   columns: Column[];
   /** For lines with two rows of text. */
   tall?: boolean;
+  /** In a wide list the names of the columns are next to the heading of its group. */
+  raised?: boolean;
   children: ReactNode;
 }) {
   const style: Record<string, string> = {};
@@ -222,7 +224,7 @@ export function List({ label, columns, tall, children }: {
       .join(" ");
   }
   return (
-    <div className="ui-list" data-tall={tall || undefined} style={style as CSSProperties} onKeyDown={step}>
+    <div className="ui-list" data-tall={tall || undefined} data-raised={raised || undefined} style={style as CSSProperties} onKeyDown={step}>
       {columns.some((column) => column.title) && (
         <div className="ui-list-head" aria-hidden="true">
           {columns.map((column) => (

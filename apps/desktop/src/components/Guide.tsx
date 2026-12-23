@@ -1,3 +1,4 @@
+import { Button } from "@antigravity-agent/ui";
 import { Check } from "lucide-react";
 import { useI18n } from "../i18n";
 
@@ -17,9 +18,9 @@ export function Guide({ steps, onHide }: { steps: Step[]; onHide: () => void }) 
     <section className="guide" aria-labelledby="guide-title">
       <header>
         <h2 id="guide-title">{t("guide")}</h2>
-        <button className="button small" onClick={onHide}>
+        <Button small kind="quiet" onClick={onHide}>
           {t("guideHide")}
-        </button>
+        </Button>
       </header>
       <ol>
         {steps.map(({ title, hint, done, action }, index) => (
@@ -31,9 +32,9 @@ export function Guide({ steps, onHide }: { steps: Step[]; onHide: () => void }) 
               <h3>{title}</h3>
               {!done && <p>{hint}</p>}
               {index === next && action && (
-                <button className="button primary" disabled={action.disabled} onClick={action.onClick}>
+                <Button kind="main" disabled={action.disabled} onClick={action.onClick}>
                   {action.label}
-                </button>
+                </Button>
               )}
             </div>
           </li>

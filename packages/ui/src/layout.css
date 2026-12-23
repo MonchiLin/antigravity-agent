@@ -19,7 +19,7 @@
   list-style: none;
 }
 
-:is(.ui-sidebar, .ui-page, .ui-details, .ui-group, .ui-list) svg {
+:where(.ui-sidebar, .ui-page, .ui-details, .ui-group, .ui-list) svg {
   width: 16px;
   height: 16px;
   flex: none;
@@ -378,6 +378,16 @@
   white-space: nowrap;
 }
 
+@container ui-list (min-width: 46.1538em) {
+  .ui-list[data-raised] > .ui-list-head {
+    position: relative;
+    z-index: 3;
+    margin-top: -30px;
+    margin-bottom: 2px;
+    pointer-events: none;
+  }
+}
+
 .ui-line {
   position: relative;
   height: 34px;
@@ -450,6 +460,10 @@
 .ui-cell[data-soft] {
   font-size: 12px;
   color: var(--ui-soft);
+}
+
+.ui-cell > small {
+  flex: none;
 }
 
 :is(.ui-cell, .ui-list-head > *)[data-end] {

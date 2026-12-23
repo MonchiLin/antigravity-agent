@@ -95,7 +95,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `tasks.rs` | 每 3 秒读取所有账号的对话状态，列出正在运行、等待确认和已结束的任务。对话没有被 agy 打开（`presence/<编号>.lock` 没有上锁）时，即使列表写着“正在运行”也不算。通知默认关闭 |
 | `focus.rs` | 转到任务所在的终端。Windows 按标签页标题查找，macOS 按 agy 所在的 tty 查找，Linux 没有通用办法 |
 | `health.rs` | 检查账号需要的东西是否齐全：登录文件、文件夹、代理、密钥。只看本机，不联系 Google，也不读取登录内容 |
-| `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计会不会在重置前用完 |
+| `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计最近的速度和会不会在重置前用完。界面上的预测曲线也用这个速度，见 `src/limits.ts` |
 | `cli.rs`、`bin/antigravity-agent-cli.rs` | 命令行程序：只读取保存的额度；打开项目时把编号交给主程序，由它检查和打开 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
 | `commits.rs` | 用用户自己的 git 读取项目最近的提交，只读，并关掉仓库配置里会启动其他程序的选项 |

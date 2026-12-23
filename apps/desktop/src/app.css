@@ -2,3 +2,4 @@
    redesigned yet can't change the new components. */
 @import "./styles.css" layer(old);
 @import "@antigravity-agent/ui/styles.css";
+@import "./home.css";

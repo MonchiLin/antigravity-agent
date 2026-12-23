@@ -241,6 +241,20 @@ select option {
   overflow: hidden;
 }
 
+/* A page that is redesigned brings its own card. */
+.stage:has(> .ui-page) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stage > .messages:not(:empty) + .ui-page {
+  margin-top: 8px;
+}
+
 /* What is left of an account in the sidebar */
 .sidebar-left {
   min-width: 20px;

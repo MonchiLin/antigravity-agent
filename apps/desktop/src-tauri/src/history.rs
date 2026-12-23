@@ -51,7 +51,8 @@ pub fn record(home: &Path, quota: &mut Quota) {
     let _ = save(home, &points, &point);
     points.push(point);
     for bucket in quota.groups.iter_mut().flat_map(|group| &mut group.buckets) {
-        bucket.runs_out = runs_out(&points, bucket);
+        (bucket.pace, bucket.runs_out) = forecast(&points, bucket).unzip();
+        bucket.runs_out = bucket.runs_out.filter(|at| *at > 0);
     }
 }
 
@@ -100,9 +101,9 @@ fn save(home: &Path, before: &[Point], point: &Point) -> io::Result<()> {
         .write_all(line(point)?.as_bytes())
 }
 
-/// When the limit is used up at the recent pace, if that is before its reset. Nothing
-/// while there is too little to go by.
-fn runs_out(points: &[Point], bucket: &QuotaBucket) -> Option<u64> {
+/// The recent pace, and when the limit is used up with it, or 0 if that isn't before its
+/// reset. Nothing while there is too little to go by.
+fn forecast(points: &[Point], bucket: &QuotaBucket) -> Option<(f64, u64)> {
     // How far back the pace is measured, and how much of that has to be known. A week
     // needs most of a day, or a busy afternoon would count as if nobody ever slept.
     let (back, least) = match bucket.window.as_str() {
@@ -132,8 +133,13 @@ fn runs_out(points: &[Point], bucket: &QuotaBucket) -> Option<u64> {
         start = (point.at, then.left);
     }
     let (time, used) = (last.at - start.0, start.1 - now.left);
-    if time < least || used < LEAST_USED || now.left <= 0.0 {
+    if time < least || now.left <= 0.0 {
         return None;
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let pace = used.max(0.0) / time as f64 * (24 * HOUR) as f64;
+    if used < LEAST_USED {
+        return Some((pace, 0));
     }
     #[allow(
         clippy::cast_precision_loss,
@@ -141,5 +147,5 @@ fn runs_out(points: &[Point], bucket: &QuotaBucket) -> Option<u64> {
         clippy::cast_sign_loss
     )]
     let at = last.at + (now.left / used * time as f64) as u64;
-    (at < resets).then_some(at)
+    Some((pace, if at < resets { at } else { 0 }))
 }
