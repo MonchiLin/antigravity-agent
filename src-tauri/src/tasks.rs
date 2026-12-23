@@ -22,7 +22,7 @@ const SHORT: Duration = Duration::from_secs(15);
 const ANSWER: Duration = Duration::from_secs(6);
 /// How agy saves the state of a step.
 const CANCELED: i64 = 6;
-const WAITING: i64 = 9;
+pub const WAITING: i64 = 9;
 
 /// A conversation in which agy is at work.
 struct Task {
@@ -83,7 +83,7 @@ fn look(
     if !seen.working {
         if let Some(task) = tasks.remove(&key) {
             // The cancellation can come right before the end.
-            let canceled = task.canceled || last_step(home, &seen.id) == Some(CANCELED);
+            let canceled = task.canceled || last_step(&home.join(DATA), &seen.id) == Some(CANCELED);
             if !canceled && !task.old && task.since.elapsed() >= SHORT {
                 tell(app, account, &seen, false);
             }
@@ -97,7 +97,7 @@ fn look(
         canceled: false,
         old: first,
     });
-    match last_step(home, &seen.id) {
+    match last_step(&home.join(DATA), &seen.id) {
         Some(WAITING) => {
             let waits = *task.waits.get_or_insert_with(Instant::now);
             if !task.told && !task.old && waits.elapsed() >= ANSWER {
@@ -143,8 +143,8 @@ fn list(home: &Path) -> rusqlite::Result<Vec<Seen>> {
 }
 
 /// The state of the last step, or that it waits if any of the latest does.
-fn last_step(home: &Path, id: &str) -> Option<i64> {
-    let db = open(&home.join(DATA).join(format!("conversations/{id}.db"))).ok()?;
+pub fn last_step(data: &Path, id: &str) -> Option<i64> {
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
     let mut query = db
         .prepare("select status from steps order by idx desc limit 8")
         .ok()?;
@@ -159,7 +159,7 @@ fn last_step(home: &Path, id: &str) -> Option<i64> {
     states.first().copied()
 }
 
-fn open(path: &Path) -> rusqlite::Result<Connection> {
+pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,

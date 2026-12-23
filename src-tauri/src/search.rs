@@ -12,8 +12,8 @@ use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Account;
+use crate::talks::Place;
 
-const FILES: &str = ".gemini/antigravity-cli";
 /// More than anybody reads through.
 const LIMIT: usize = 50;
 /// Letters shown before and after what was found.
@@ -24,6 +24,7 @@ const AROUND: usize = 40;
 pub struct Found {
     pub account_id: String,
     pub conversation_id: String,
+    pub place: Place,
     pub title: String,
     pub folder: Option<String>,
     /// As agy saves it, such as "2026-12-22 18:30:52+00:00".
@@ -41,15 +42,19 @@ pub fn search(accounts: &[(Account, PathBuf)], text: &str) -> Vec<Found> {
         .iter()
         // An account without conversations, or with a list this version doesn't
         // understand, doesn't keep the others from being searched.
-        .flat_map(|(account, home)| one(&account.id, home, &words).unwrap_or_default())
+        .flat_map(|(account, home)| {
+            Place::ALL
+                .into_iter()
+                .flat_map(|place| one(&account.id, home, place, &words).unwrap_or_default())
+        })
         .collect();
     found.sort_by(|a, b| b.changed.cmp(&a.changed));
     found.truncate(LIMIT);
     found
 }
 
-fn one(account: &str, home: &Path, words: &[String]) -> rusqlite::Result<Vec<Found>> {
-    let files = home.join(FILES);
+fn one(account: &str, home: &Path, place: Place, words: &[String]) -> rusqlite::Result<Vec<Found>> {
+    let files = home.join(place.data());
     let db = Connection::open_with_flags(
         files.join("conversation_summaries.db"),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -80,6 +85,7 @@ fn one(account: &str, home: &Path, words: &[String]) -> rusqlite::Result<Vec<Fou
         found.push(Found {
             account_id: account.to_owned(),
             conversation_id: id,
+            place,
             title,
             folder: folder(&folders),
             changed: row.get(3)?,
@@ -138,7 +144,7 @@ fn look(folder: &Path, title: &str, words: &[String]) -> Option<Option<[String; 
 }
 
 /// What the user wrote, without what agy adds to it.
-fn written(text: &str) -> &str {
+pub fn written(text: &str) -> &str {
     text.split_once("<USER_REQUEST>")
         .and_then(|(_, rest)| rest.split_once("</USER_REQUEST>"))
         .map_or(text, |(text, _)| text)

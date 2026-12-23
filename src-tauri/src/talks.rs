@@ -1,0 +1,438 @@
+//! The conversations of all accounts, in the terminal and in the desktop app, and what
+//! is in one of them. Only reads, and nothing leaves this computer.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+
+use crate::search::{folder, written};
+use crate::tasks::{last_step, open, WAITING};
+
+/// Longer messages are cut. Nobody reads more than that in a list.
+const LONGEST: usize = 20_000;
+/// Files agy writes for itself, not for the user.
+const OWN: &str = "/.gemini/";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Place {
+    Terminal,
+    App,
+}
+
+impl Place {
+    pub const ALL: [Self; 2] = [Self::Terminal, Self::App];
+
+    pub fn data(self) -> &'static str {
+        match self {
+            Self::Terminal => ".gemini/antigravity-cli",
+            Self::App => ".gemini/antigravity",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum State {
+    Idle,
+    Working,
+    /// It asked the user something.
+    Waiting,
+}
+
+/// How much of what the model can keep in mind is in use, in tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Context {
+    pub used: u64,
+    pub limit: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Talk {
+    pub account_id: String,
+    pub id: String,
+    pub place: Place,
+    pub title: String,
+    /// The desktop app doesn't always work in a folder.
+    pub folder: Option<String>,
+    /// As agy saves it, such as "2026-12-22 18:30:52+00:00".
+    pub changed: String,
+    pub state: State,
+    pub context: Option<Context>,
+}
+
+/// All conversations, the latest first. One that was copied to another account is
+/// only listed where it went on.
+pub fn list(accounts: &[(String, PathBuf)]) -> Vec<Talk> {
+    let mut latest: HashMap<String, Talk> = HashMap::new();
+    for (account, home) in accounts {
+        for place in Place::ALL {
+            // Without a list there are no conversations yet.
+            for talk in one(account, home, place).unwrap_or_default() {
+                match latest.get(&talk.id) {
+                    Some(old) if old.changed >= talk.changed => {}
+                    _ => {
+                        latest.insert(talk.id.clone(), talk);
+                    }
+                }
+            }
+        }
+    }
+    let mut all: Vec<Talk> = latest.into_values().collect();
+    all.sort_by(|a, b| b.changed.cmp(&a.changed));
+    all
+}
+
+fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> {
+    let data = home.join(place.data());
+    let db = open(&data.join("conversation_summaries.db"))?;
+    // Conversations agents have with each other can't be opened.
+    let mut query = db.prepare(
+        "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris,
+                last_modified_time, status
+         from conversation_summaries where nesting_depth = 0",
+    )?;
+    let rows = query.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+            row.get::<_, Option<String>>(2)?.unwrap_or_default(),
+            row.get::<_, String>(3)?,
+            row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+        ))
+    })?;
+    Ok(rows
+        .flatten()
+        .filter_map(|(id, title, folders, changed, status)| {
+            // The app also lists those of the terminal, and those that were deleted.
+            // The ID becomes part of a path.
+            if uuid::Uuid::parse_str(&id).is_err() {
+                return None;
+            }
+            let file = data.join(format!("conversations/{id}.db"));
+            if !file.is_file() {
+                return None;
+            }
+            let state = if status != "CASCADE_RUN_STATUS_RUNNING" {
+                State::Idle
+            } else if last_step(&data, &id) == Some(WAITING) {
+                State::Waiting
+            } else {
+                State::Working
+            };
+            Some(Talk {
+                account_id: account.to_owned(),
+                context: open(&file).ok().and_then(|db| context(&db)),
+                id,
+                place,
+                title,
+                folder: folder(&folders),
+                changed,
+                state,
+            })
+        })
+        .collect())
+}
+
+/// From the notes agy keeps about its last answer.
+fn context(db: &Connection) -> Option<Context> {
+    let data: Vec<u8> = db
+        .query_row(
+            "select data from gen_metadata order by idx desc limit 1",
+            [],
+            |row| row.get(0),
+        )
+        .ok()?;
+    let notes = part(part(part(&data, 1)?, 9)?, 10)?;
+    let (used, limit) = (number(notes, 1)?, number(notes, 4)?);
+    // Anything else means that agy now keeps something different there.
+    (limit >= 1000 && used <= limit * 2).then_some(Context { used, limit })
+}
+
+enum Value<'a> {
+    Number(u64),
+    Bytes(&'a [u8]),
+}
+
+/// Reads one field of a protobuf message, and gives back what comes after it.
+fn field(data: &[u8]) -> Option<(u64, Option<Value<'_>>, &[u8])> {
+    let (key, rest) = varint(data)?;
+    let (value, rest) = match key & 7 {
+        0 => {
+            let (value, rest) = varint(rest)?;
+            (Some(Value::Number(value)), rest)
+        }
+        1 => (None, rest.get(8..)?),
+        2 => {
+            let (length, rest) = varint(rest)?;
+            let (bytes, rest) = rest.split_at_checked(usize::try_from(length).ok()?)?;
+            (Some(Value::Bytes(bytes)), rest)
+        }
+        5 => (None, rest.get(4..)?),
+        _ => return None,
+    };
+    Some((key >> 3, value, rest))
+}
+
+fn varint(data: &[u8]) -> Option<(u64, &[u8])> {
+    let mut value = 0;
+    for (i, byte) in data.iter().take(10).enumerate() {
+        value |= u64::from(byte & 127) << (7 * i);
+        if byte & 128 == 0 {
+            return Some((value, &data[i + 1..]));
+        }
+    }
+    None
+}
+
+fn part(mut data: &[u8], wanted: u64) -> Option<&[u8]> {
+    while !data.is_empty() {
+        let (key, value, rest) = field(data)?;
+        if let (true, Some(Value::Bytes(bytes))) = (key == wanted, value) {
+            return Some(bytes);
+        }
+        data = rest;
+    }
+    None
+}
+
+fn number(mut data: &[u8], wanted: u64) -> Option<u64> {
+    while !data.is_empty() {
+        let (key, value, rest) = field(data)?;
+        if let (true, Some(Value::Number(number))) = (key == wanted, value) {
+            return Some(number);
+        }
+        data = rest;
+    }
+    None
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum Block {
+    User {
+        at: String,
+        text: String,
+    },
+    Agent {
+        at: String,
+        text: String,
+    },
+    /// Tools agy used one after the other.
+    Tools {
+        at: String,
+        tools: Vec<Tool>,
+    },
+    Error {
+        at: String,
+        text: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+pub struct Tool {
+    pub name: String,
+    /// The file, the command or the search it was used with.
+    pub about: String,
+}
+
+/// What one conversation used of one model.
+#[derive(Debug, Default, Serialize)]
+pub struct Tokens {
+    pub model: String,
+    pub input: u64,
+    pub cached: u64,
+    pub output: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Content {
+    pub blocks: Vec<Block>,
+    /// The files agy wrote, and how often.
+    pub files: Vec<(String, u32)>,
+    pub tokens: Vec<Tokens>,
+}
+
+#[derive(Deserialize)]
+struct Step {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    created_at: String,
+    content: Option<String>,
+    error: Option<String>,
+    #[serde(default)]
+    model: String,
+    input_tokens: Option<u64>,
+    #[serde(default)]
+    cache_read_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    #[serde(default)]
+    tool_calls: Vec<Call>,
+}
+
+#[derive(Deserialize)]
+struct Call {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    args: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Call {
+    fn text(&self, keys: &[&str]) -> Option<&str> {
+        keys.iter()
+            .find_map(|key| self.args.get(*key)?.as_str())
+            // Some versions of agy put quotes around the text.
+            .map(|text| text.trim().trim_matches('"'))
+            .filter(|text| !text.is_empty())
+    }
+
+    /// The file it wrote, unless that is one of agy's own.
+    fn wrote(&self) -> Option<&str> {
+        let writes = [
+            "write_to_file",
+            "write_file",
+            "edit_file",
+            "replace_file_content",
+            "multi_replace_file_content",
+        ];
+        writes
+            .contains(&self.name.as_str())
+            .then(|| self.text(&["TargetFile", "Path"]))?
+            .filter(|path| !path.replace('\\', "/").contains(OWN))
+    }
+
+    fn about(&self) -> String {
+        let text = self.text(&[
+            "CommandLine",
+            "TargetFile",
+            "AbsolutePath",
+            "Path",
+            "DirectoryPath",
+            "Query",
+            "query",
+            "Url",
+            "ToolName",
+            "toolSummary",
+        ]);
+        cut(text.unwrap_or_default().lines().next().unwrap_or(""), 300)
+    }
+}
+
+fn cut(text: &str, most: usize) -> String {
+    match text.char_indices().nth(most) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_owned(),
+    }
+}
+
+/// Reads a conversation from its transcript. None when there is none.
+pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
+    uuid::Uuid::parse_str(id).ok()?;
+    let logs = home
+        .join(place.data())
+        .join(format!("brain/{id}/.system_generated/logs"));
+    let file = File::open(logs.join("transcript_full.jsonl"))
+        .or_else(|_| File::open(logs.join("transcript.jsonl")))
+        .ok()?;
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut files: Vec<(String, u32)> = Vec::new();
+    let mut tokens: BTreeMap<String, Tokens> = BTreeMap::new();
+    for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
+        let Ok(step) = serde_json::from_slice::<Step>(&line) else {
+            continue;
+        };
+        let at = step.created_at;
+        let text = |text: Option<String>| {
+            text.map(|text| cut(text.trim(), LONGEST))
+                .filter(|text| !text.is_empty())
+        };
+        match step.kind.as_str() {
+            "USER_INPUT" => {
+                let text = step.content.as_deref().map(|text| written(text).to_owned());
+                if let Some(text) = text.map(|t| cut(&t, LONGEST)).filter(|t| !t.is_empty()) {
+                    blocks.push(Block::User { at, text });
+                }
+            }
+            "PLANNER_RESPONSE" => {
+                if let Some(input) = step.input_tokens {
+                    let sum = tokens.entry(step.model.clone()).or_insert_with(|| Tokens {
+                        model: step.model,
+                        ..Tokens::default()
+                    });
+                    sum.input += input;
+                    sum.cached += step.cache_read_tokens;
+                    sum.output += step.output_tokens;
+                }
+                if let Some(text) = text(step.content) {
+                    let at = at.clone();
+                    blocks.push(Block::Agent { at, text });
+                }
+                for call in &step.tool_calls {
+                    if let Some(path) = call.wrote() {
+                        match files.iter_mut().find(|(known, _)| known == path) {
+                            Some((_, times)) => *times += 1,
+                            None => files.push((path.to_owned(), 1)),
+                        }
+                    }
+                    let tool = Tool {
+                        name: call.name.clone(),
+                        about: call.about(),
+                    };
+                    match blocks.last_mut() {
+                        Some(Block::Tools { tools, .. }) => tools.push(tool),
+                        _ => blocks.push(Block::Tools {
+                            at: at.clone(),
+                            tools: vec![tool],
+                        }),
+                    }
+                }
+            }
+            "ERROR_MESSAGE" => {
+                if let Some(text) = text(step.error).or_else(|| text(step.content)) {
+                    // agy tries again by itself, and says the same each time.
+                    if !matches!(blocks.last(), Some(Block::Error { text: old, .. }) if *old == text)
+                    {
+                        blocks.push(Block::Error { at, text });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(Content {
+        blocks,
+        files,
+        tokens: tokens.into_values().collect(),
+    })
+}
+
+/// The conversation as Markdown, for other programs. The names are for the headings.
+pub fn markdown(title: &str, content: &Content, user: &str, agent: &str) -> String {
+    let mut text = format!("# {}\n", title.lines().next().unwrap_or_default());
+    for block in &content.blocks {
+        // Writing to a string can't fail.
+        let _ = match block {
+            Block::User { at, text: said } => write!(text, "\n## {user} · {at}\n\n{said}\n"),
+            Block::Agent { at, text: said } => write!(text, "\n## {agent} · {at}\n\n{said}\n"),
+            Block::Tools { tools, .. } => {
+                text.push('\n');
+                tools.iter().try_for_each(|tool| {
+                    writeln!(text, "- `{}` {}", tool.name, tool.about.replace('`', "'"))
+                })
+            }
+            Block::Error { text: said, .. } => {
+                write!(text, "\n> {}\n", said.replace('\n', "\n> "))
+            }
+        };
+    }
+    text
+}

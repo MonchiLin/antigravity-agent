@@ -136,9 +136,37 @@ export type Used = {
 };
 
 /** A conversation that contains what was searched for. */
+export type Place = "terminal" | "app";
+
+/** A conversation of one of the accounts. */
+export type Talk = {
+  accountId: string;
+  id: string;
+  place: Place;
+  title: string;
+  /** The desktop app doesn't always work in a folder. */
+  folder: string | null;
+  /** Such as "2026-12-22 18:30:52+00:00". */
+  changed: string;
+  state: "idle" | "working" | "waiting";
+  /** Tokens the model has in mind, out of what it can. */
+  context: { used: number; limit: number } | null;
+};
+export type Tool = { name: string; about: string };
+export type Block =
+  | { kind: "user" | "agent" | "error"; at: string; text: string }
+  | { kind: "tools"; at: string; tools: Tool[] };
+export type TalkContent = {
+  blocks: Block[];
+  /** The files agy wrote, and how often. */
+  files: [string, number][];
+  tokens: { model: string; input: number; cached: number; output: number }[];
+};
+
 export type Found = {
   accountId: string;
   conversationId: string;
+  place: Place;
   title: string;
   folder: string | null;
   changed: string;
@@ -248,12 +276,14 @@ export const backend = {
   saveTable: (path: string, text: string) => invoke<void>("save_table", { path, text }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
-  resumeFound: (found: Found) =>
-    invoke<boolean>("resume_found", {
-      accountId: found.accountId,
-      conversationId: found.conversationId,
-      folder: found.folder,
-    }),
+  listTalks: () => invoke<Talk[]>("list_talks"),
+  readTalk: ({ accountId, place, id }: Talk) =>
+    invoke<TalkContent>("read_talk", { accountId, place, id }),
+  exportTalk: ({ accountId, place, id, title }: Talk, path: string) =>
+    invoke<void>("export_talk", { accountId, place, id, title, path }),
+  /** Goes on with a conversation from the terminal, as the account that has it. */
+  resumeFound: (accountId: string, conversationId: string, folder: string) =>
+    invoke<boolean>("resume_found", { accountId, conversationId, folder }),
   setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "args">) =>
     invoke<void>("set_project_start", { id, ...start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),

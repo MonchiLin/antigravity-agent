@@ -5,6 +5,7 @@ import {
   Folder,
   LayoutDashboard,
   type LucideIcon,
+  MessageSquareText,
   Search,
   Settings,
   Users,
@@ -17,6 +18,7 @@ const PAGES: { page: Page; also?: Page["name"]; icon: LucideIcon; label: Key }[]
   { page: { name: "home" }, icon: LayoutDashboard, label: "home" },
   { page: { name: "accounts" }, also: "account", icon: Users, label: "accounts" },
   { page: { name: "projects" }, icon: Folder, label: "projects" },
+  { page: { name: "talks" }, icon: MessageSquareText, label: "conversations" },
   { page: { name: "usage" }, icon: ChartColumn, label: "usage" },
 ];
 

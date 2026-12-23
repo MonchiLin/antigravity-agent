@@ -7,6 +7,7 @@ import {
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
+import { useShell } from "../shell";
 import { Notify, ProblemNote } from "./ui";
 
 const AGES = [7, 30, 90];
@@ -25,6 +26,7 @@ function sizeText(bytes: number): string {
 export function Conversations({ account }: { account: Account }) {
   const { t } = useI18n();
   const notify = useContext(Notify);
+  const { go } = useShell();
   const [list, setList] = useState<Conversation[] | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
@@ -70,7 +72,12 @@ export function Conversations({ account }: { account: Account }) {
   return (
     <div className="part">
       {problem && <ProblemNote problem={problem} />}
-      <p className="muted">{t("conversationsHint")}</p>
+      <div className="part-head">
+        <p className="muted">{t("conversationsHint")}</p>
+        <button className="link" onClick={() => go({ name: "talks", account: account.id })}>
+          {t("readTalks")}
+        </button>
+      </div>
       {!list && !problem && <p className="muted">{t("loading")}</p>}
       {list?.length === 0 && <p>{t("noConversations")}</p>}
       {list && list.length > 0 && (

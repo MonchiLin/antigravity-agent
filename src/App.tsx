@@ -25,6 +25,7 @@ import { Accounts } from "./pages/Accounts";
 import { Home } from "./pages/Home";
 import { Projects, useProjects } from "./pages/Projects";
 import { Settings } from "./pages/Settings";
+import { Talks } from "./pages/Talks";
 import { Usage } from "./pages/Usage";
 import { Privacy } from "./privacy";
 import { type Page, type Shell, ShellContext, useShell } from "./shell";
@@ -345,6 +346,15 @@ export function App() {
                 </div>
                 {page.name === "home" && <Home steps={guided ? steps : null} />}
                 {page.name === "projects" && <Projects id={page.id} steps={guided ? steps : null} />}
+                {page.name === "talks" && (
+                  // Another list starts from the beginning, another conversation doesn't.
+                  <Talks
+                    key={`${page.account} ${page.folder}`}
+                    id={page.id}
+                    account={page.account}
+                    folder={page.folder}
+                  />
+                )}
                 {page.name === "usage" && <Usage />}
                 {page.name === "settings" && <Settings section={page.section} />}
                 {account && page.name === "account" && (

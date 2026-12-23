@@ -19,6 +19,8 @@ export type Page =
   /** `from` is the account whose page was just left. */
   | { name: "accounts"; from?: string }
   | { name: "account"; id: string; tab?: AccountTab }
+  /** `account` and `folder` only choose what is listed. */
+  | { name: "talks"; id?: string; account?: string; folder?: string }
   | { name: "projects"; id?: string }
   | { name: "settings"; section?: Section };
 

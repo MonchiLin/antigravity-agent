@@ -268,7 +268,7 @@ function useCommands(): Command[] {
         })),
     ];
 
-    const page = (key: Key, icon: LucideIcon, name: "home" | "accounts" | "projects" | "usage" | "settings"): Command => ({
+    const page = (key: Key, icon: LucideIcon, name: "home" | "accounts" | "projects" | "talks" | "usage" | "settings"): Command => ({
       id: `page ${name}`,
       group: "goTo",
       icon,
@@ -281,6 +281,7 @@ function useCommands(): Command[] {
       page("home", LayoutDashboard, "home"),
       page("accounts", Users, "accounts"),
       page("projects", Folder, "projects"),
+      page("conversations", MessageSquareText, "talks"),
       page("usage", ChartColumn, "usage"),
       page("settings", Settings, "settings"),
       ...SETTINGS.map(
@@ -304,7 +305,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
   const notify = useContext(Notify);
-  const { accounts, run } = useShell();
+  const { accounts, ready, run, go } = useShell();
   const commands = useCommands();
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -342,8 +343,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
     }
     const talks = found.flatMap((item): Command[] => {
       const account = accounts.find((a) => a.id === item.accountId);
-      // Without its folder, agy can't go on with it.
-      if (!account || account.paused || !item.folder) return [];
+      if (!account) return [];
+      const { folder } = item;
+      // The terminal can only go on with its own, and needs the folder.
+      const usable = ready && item.place === "terminal" && folder !== null && !account.paused;
       return [
         {
           id: `talk ${item.accountId} ${item.conversationId}`,
@@ -353,16 +356,18 @@ export function Palette({ onClose }: { onClose: () => void }) {
           hint: `${account.name} · ${new Date(item.changed.replace(" ", "T")).toLocaleDateString(language)}`,
           color: account.color,
           run: () =>
-            run(async () => {
-              await backend.resumeFound(item);
-              notify({ text: t("continued", { name: account.name }) });
-            }),
+            usable
+              ? run(async () => {
+                  await backend.resumeFound(item.accountId, item.conversationId, folder);
+                  notify({ text: t("continued", { name: account.name }) });
+                })
+              : go({ name: "talks", id: item.conversationId }),
         },
       ];
     });
     if (wanted && talks.length > 0) groups.set("conversations", talks);
     return [...groups];
-  }, [commands, wanted, found, accounts, shown, t, language, run, notify]);
+  }, [commands, wanted, found, accounts, ready, shown, t, language, run, go, notify]);
 
   const flat = groups.flatMap(([, list]) => list);
   const current = Math.min(chosen, flat.length - 1);
