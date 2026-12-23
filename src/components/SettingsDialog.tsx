@@ -190,6 +190,12 @@ export function SettingsDialog({
         checked={settings.quotaAlerts}
         onChange={(quotaAlerts) => change({ quotaAlerts })}
       />
+      <Check
+        label={t("taskAlerts")}
+        hint={t("taskAlertsHint")}
+        checked={settings.taskAlerts}
+        onChange={(taskAlerts) => change({ taskAlerts })}
+      />
       <label className="row">
         {t("switchMode")}
         <select

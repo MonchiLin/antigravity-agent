@@ -304,6 +304,8 @@ pub struct Settings {
     pub hide_private: bool,
     /// Notify when quota runs low and when it is back.
     pub quota_alerts: bool,
+    /// Notify when agy finishes a task or waits for an answer.
+    pub task_alerts: bool,
     pub refresh_minutes: u64,
 }
 
@@ -318,6 +320,7 @@ impl Default for Settings {
             mini_window: false,
             refresh_minutes: 15,
             quota_alerts: true,
+            task_alerts: false,
             hide_private: false,
             guide_done: false,
             hotkey: None,
