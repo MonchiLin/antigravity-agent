@@ -132,7 +132,7 @@ export function App() {
     seen.current = page;
     if (before === page || before.name === page.name) return;
     const back = document.querySelector<HTMLElement>("main [data-autofocus]");
-    (back ?? document.getElementById("page-title"))?.focus({ focusVisible: false } as FocusOptions);
+    (back ?? document.querySelector<HTMLElement>("main h1"))?.focus({ focusVisible: false } as FocusOptions);
   }, [page]);
 
   if (!state) return problem && <ProblemNote problem={problem} />;

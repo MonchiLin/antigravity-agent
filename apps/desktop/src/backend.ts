@@ -10,6 +10,8 @@ export type Bucket = {
   resetsAt: string | null;
   /** When it is used up at the recent pace, if that is before the reset. In seconds. */
   runsOut: number | null;
+  /** Which part of the whole is used in a day at the recent pace, if that is known. */
+  pace: number | null;
 };
 
 export type Quota = {

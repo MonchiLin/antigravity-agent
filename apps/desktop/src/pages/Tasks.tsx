@@ -1,3 +1,4 @@
+import { Button } from "@antigravity-agent/ui";
 import { AppWindow, MessageSquareText, SquareTerminal } from "lucide-react";
 import { useState } from "react";
 import { backend, type Task } from "../backend";
@@ -60,7 +61,7 @@ export function Doing({ task }: { task: Task }) {
   const key = toolName(name);
   return (
     <>
-      {key ? t(key) : name}
+      {key ? t(key) : name}{" "}
       {about && <code title={shown(about)}>{shown(about)}</code>}
     </>
   );
@@ -80,10 +81,9 @@ export function ShowTask({ task }: { task: Task }) {
     setBusy(false);
   };
   return (
-    <button className="button" disabled={busy} onClick={show}>
-      {app ? <AppWindow /> : <SquareTerminal />}
+    <Button small busy={busy} icon={app ? <AppWindow /> : <SquareTerminal />} onClick={show}>
       {t(app ? "openAppShort" : "showTerminal")}
-    </button>
+    </Button>
   );
 }
 

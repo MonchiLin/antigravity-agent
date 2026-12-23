@@ -50,7 +50,7 @@ export function Ring({ name, part, level }: { name: string; part: number; level:
 export function Spark({ name, values }: { name: string; values: number[] }) {
   const top = Math.max(...values, 1);
   return (
-    <svg className="ui-spark" viewBox={`0 0 ${values.length * 5 - 2} 16`} width={values.length * 5 - 2} height="16" role="img" aria-label={name}>
+    <svg className="ui-spark" viewBox={`0 0 ${values.length * 5 - 2} 16`} style={{ width: values.length * 5 - 2, height: 16 }} role="img" aria-label={name}>
       {values.map((value, i) => {
         const high = value > 0 ? Math.max(1.5, (value / top) * 16) : 1;
         return <rect key={i} x={i * 5} y={16 - high} width="3" height={high} rx="1" data-last={i === values.length - 1 || undefined} />;

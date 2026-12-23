@@ -1,3 +1,4 @@
+import { Button, Note } from "@antigravity-agent/ui";
 import {
   AppWindow,
   Copy,
@@ -11,11 +12,11 @@ import {
 } from "lucide-react";
 import { useContext, useState } from "react";
 import { type Account, backend, type Bucket } from "../backend";
-import { ago, useI18n } from "../i18n";
+import { ago, describe, detailOf, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { isStale } from "../quota";
 import { useShell } from "../shell";
-import { HelpLink, Limit, type MenuItem, Notify, ProblemNote } from "./ui";
+import { HelpLink, Limit, type MenuItem, Notify } from "./ui";
 
 /** The account's colour and name. */
 export function Who({ account }: { account: Account }) {
@@ -91,44 +92,45 @@ export function AccountProblem({ account, inLine }: { account: Account; inLine?:
   const { problem } = account;
   const app = state.appAccounts[account.id];
   const signedOut = problem?.code === "signed_out";
+  const detail = problem && detailOf(problem);
+  // A line of the list has its own place for being signed out.
+  const wrong = problem && !account.paused && !(inLine && signedOut);
+  if (!wrong && app?.kind !== "different" && app?.kind !== "stopped") return null;
   return (
-    <>
-      {/* A line of the list has its own place for that. */}
-      {problem && !account.paused && !(inLine && signedOut) && (
-        <div className="trouble">
-          <ProblemNote problem={problem} />
-          {signedOut && (
-            <button className="button" onClick={() => signIn(account)}>
-              {t("signInAgain")}
-            </button>
-          )}
-          <HelpLink
-            problem={problem}
-            accountId={account.id}
-            onProblem={(problem) => run(() => Promise.reject(problem))}
-          />
-        </div>
+    <div className="account-problems">
+      {wrong && (
+        <Note
+          more={detail ? { label: t("details"), text: shown(detail) } : undefined}
+          action={
+            signedOut ? (
+              <Button small kind="main" onClick={() => signIn(account)}>
+                {t("signInAgain")}
+              </Button>
+            ) : (
+              <HelpLink
+                problem={problem}
+                accountId={account.id}
+                onProblem={(problem) => run(() => Promise.reject(problem))}
+              />
+            )
+          }
+        >
+          {shown(describe(t, problem))}
+        </Note>
       )}
-      {app?.kind === "different" && (
-        <p className="problem" role="alert">
-          {t("appDifferent", { email: shown(app.email) })}
-        </p>
-      )}
+      {app?.kind === "different" && <Note>{t("appDifferent", { email: shown(app.email) })}</Note>}
       {app?.kind === "stopped" && (
-        <div className="trouble">
-          <p className="problem" role="alert">
-            {t("appStopped")}
-          </p>
-          <button
-            className="button"
-            title={t("appLogsHint")}
-            onClick={() => run(() => backend.openAppLogs(account.id))}
-          >
-            {t("appLogs")}
-          </button>
-        </div>
+        <Note
+          action={
+            <Button small title={t("appLogsHint")} onClick={() => run(() => backend.openAppLogs(account.id))}>
+              {t("appLogs")}
+            </Button>
+          }
+        >
+          {t("appStopped")}
+        </Note>
       )}
-    </>
+    </div>
   );
 }
 
@@ -159,6 +161,42 @@ export function AppButton({ account, small }: { account: Account; small?: boolea
       <AppWindow />
       {t(running ? "closeApp" : "openAppShort")}
     </button>
+  );
+}
+
+/** The same with the new components. What is open says so, and can be closed. */
+export function OpenApp({ account, kind, small }: {
+  account: Account;
+  kind?: "main" | "quiet";
+  small?: boolean;
+}) {
+  const { t } = useI18n();
+  const notify = useContext(Notify);
+  const { state, run } = useShell();
+  const [busy, setBusy] = useState(false);
+  if (!state.app || account.paused || account.problem?.code === "signed_out") return null;
+  const running = state.running.includes(account.id);
+  const act = async () => {
+    setBusy(true);
+    await run(async () => {
+      if (running) return backend.closeApp(account.id);
+      await backend.openApp(account.id);
+      notify({ text: t("appOpening", { name: account.name }) });
+    });
+    setBusy(false);
+  };
+  return (
+    <Button
+      kind={running ? "normal" : kind}
+      small={small}
+      busy={busy}
+      icon={running ? <i className="open-dot" /> : undefined}
+      aria-label={t(running ? "closeAppFor" : "openAppFor", { name: account.name })}
+      title={running ? t("appRunning") : undefined}
+      onClick={act}
+    >
+      {t(running ? "closeApp" : "openAppShort")}
+    </Button>
   );
 }
 

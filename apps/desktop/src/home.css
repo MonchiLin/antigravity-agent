@@ -1,0 +1,194 @@
+/* What the overview and the details of an account need besides packages/ui. */
+.need-icon,
+.line-icon,
+.work-icon {
+  color: var(--ui-soft);
+}
+
+.need-icon,
+.soon {
+  color: var(--ui-gold);
+}
+
+.need-icon[data-bad],
+.bad {
+  color: var(--ui-red);
+}
+
+.at-work,
+.work-icon {
+  color: var(--ui-teal);
+}
+
+.work-icon {
+  animation: ui-turn 1.6s linear infinite;
+}
+
+/* What agy wants to run */
+.ui-line code {
+  font: 12px/18px var(--ui-mono);
+  color: var(--ui-mid);
+}
+
+/* The account with the most left */
+.best {
+  flex: none;
+  padding: 0 6px;
+  font: 500 11px/18px var(--ui-font);
+  color: var(--ui-teal);
+  background: color-mix(in srgb, var(--ui-teal) 11%, transparent);
+  border-radius: 5px;
+}
+
+/* A meter with its number and reset. The reset gives way first. */
+.left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.left .value {
+  width: 24px;
+  flex: none;
+}
+
+.left small {
+  display: none;
+  flex: none;
+  width: 78px;
+}
+
+.left:has(> [data-faded]) small {
+  width: 50px;
+}
+
+/* 640px of the list, see layout.css in packages/ui */
+@container ui-list (min-width: 49.2308em) {
+  .left small {
+    display: block;
+  }
+}
+
+.value {
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.value[data-faded] {
+  font-weight: 400;
+  color: var(--ui-mid);
+}
+
+.value:is([data-level="low"], [data-level="least"]) {
+  font-weight: 500;
+  color: var(--level);
+}
+
+.open-dot {
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  background: var(--ui-teal);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-teal) 18%, transparent);
+}
+
+/* Details of an account */
+.details-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.details-actions > .ui-button:first-child {
+  flex: 1;
+}
+
+.account-problems {
+  display: grid;
+  gap: 8px;
+}
+
+.ui-details .account-problems {
+  margin-top: 12px;
+}
+
+.ui-details .details-note {
+  padding: 8px 0;
+  color: var(--ui-soft);
+}
+
+.week {
+  padding-top: 20px;
+}
+
+.week-now {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.week-now strong {
+  font: var(--ui-text-figure);
+  letter-spacing: -0.035em;
+}
+
+.week-now i {
+  margin-left: 2px;
+  font: 500 18px/1 var(--ui-font);
+  letter-spacing: 0;
+  color: var(--ui-soft);
+}
+
+.week-now p {
+  display: grid;
+  min-width: 0;
+  line-height: 17px;
+}
+
+.week-now small {
+  font-size: 12px;
+  color: var(--ui-soft);
+}
+
+.week .week-checked {
+  margin-top: 2px;
+  font: var(--ui-text-tiny);
+  color: var(--ui-soft);
+}
+
+.ui-details .details-limits {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.details-limits li {
+  display: grid;
+  grid-template-columns: minmax(0, 96px) minmax(24px, 1fr) 26px 72px;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+}
+
+.details-limits :is(span, small) {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ui-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details-limits .ui-meter {
+  overflow: hidden;
+}
+
+.details-limits b {
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

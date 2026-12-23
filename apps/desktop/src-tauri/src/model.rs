@@ -193,6 +193,10 @@ pub struct QuotaBucket {
     /// since 1970.
     #[serde(default)]
     pub runs_out: Option<u64>,
+    /// The recent pace: which part of the whole is used in a day. Unknown while there is
+    /// too little to go by.
+    #[serde(default)]
+    pub pace: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
