@@ -184,6 +184,10 @@ pub struct QuotaBucket {
     pub window: String,
     pub remaining: f64,
     pub resets_at: Option<String>,
+    /// When it is used up at the recent pace, if that is before the reset. In seconds
+    /// since 1970.
+    #[serde(default)]
+    pub runs_out: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

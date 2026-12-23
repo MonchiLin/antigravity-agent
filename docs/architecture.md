@@ -80,6 +80,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `share.rs` | 共享 Skills、插件和 MCP 服务，沿用外观设置 |
 | `switch.rs` | 额度不足时，把项目和最近的对话换到另一个账号 |
 | `search.rs` | 搜索所有账号在终端里的对话，只读 agy 的对话列表和对话记录 |
+| `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计会不会在重置前用完 |
 | `usage.rs` | 按账号和模型统计对话记录里的 token；换账号时复制的对话只算一次 |
 | `git.rs` | 账号自己的 Git 身份和 SSH 密钥 |
 | `signin.rs`、`local.rs` | 两种登录方式 |

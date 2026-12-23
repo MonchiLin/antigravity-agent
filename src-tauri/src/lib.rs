@@ -5,6 +5,7 @@ mod backup;
 mod desktop;
 mod editors;
 mod git;
+mod history;
 mod hotkey;
 mod hub;
 mod lang;
@@ -366,6 +367,14 @@ async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
     tauri::async_runtime::spawn_blocking(move || usage::usage(&accounts))
         .await
         .map_err(|e| Problem::with("unknown", e))
+}
+
+/// What the quota checks of the last 30 days said.
+#[tauri::command]
+fn quota_history(app: AppHandle, account_id: String) -> Result<Vec<history::Point>> {
+    let id = accounts::find(&app, &account_id)?.id;
+    let home = store(&app).account_home(&id);
+    Ok(history::read(&home))
 }
 
 /// Goes on with a conversation that was found. Its folder becomes a project, if it
@@ -786,6 +795,7 @@ pub fn run() {
             open_in_browser,
             search_conversations,
             token_usage,
+            quota_history,
             resume_found,
             open_app,
             close_app,

@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::model::{Problem, Result};
 use crate::store::{store, update};
-use crate::{accounts, agy, desktop};
+use crate::{accounts, agy, desktop, history};
 
 pub struct Session {
     id: String,
@@ -226,6 +226,10 @@ async fn complete(app: &AppHandle, session: &mut Session, code: &str) -> Result<
             update(app, |data| {
                 accounts::check_email(data, &id, &email)?;
                 let account = accounts::find_mut(data, &id)?;
+                // The numbers so far belong to the other Google account.
+                if account.email.as_deref() != Some(email.as_str()) {
+                    history::forget(&home);
+                }
                 account.email = Some(email);
                 account.problem = None;
                 account.quota = None;

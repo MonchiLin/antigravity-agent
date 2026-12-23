@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use crate::model::{now, Account, AccountEdit, Data, Problem, Quota, Result};
 use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
-use crate::{agy, alerts, desktop, git, proxy, switch};
+use crate::{agy, alerts, desktop, git, history, proxy, switch};
 
 /// Matches the account colours in styles.css.
 pub const COLORS: u8 = 6;
@@ -337,6 +337,10 @@ pub async fn refresh(app: &AppHandle, id: &str) -> Result<()> {
     } else {
         None
     };
+    let result = result.map(|mut quota| {
+        history::record(&home, &mut quota);
+        quota
+    });
     store(app).refreshing.lock().unwrap().remove(id);
     let mut news = Vec::new();
     let account = update(app, |data| {

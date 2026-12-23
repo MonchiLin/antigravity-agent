@@ -514,6 +514,7 @@ fn parse_quota(json: &[u8]) -> Option<Quota> {
                         name: b.name,
                         window: b.window,
                         resets_at: b.reset_time,
+                        runs_out: None,
                     })
                 })
                 .collect(),
