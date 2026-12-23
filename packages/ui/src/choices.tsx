@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 
 type Choice = {
   label: ReactNode;
@@ -90,5 +90,32 @@ export function Radios<T extends string>({ label, value, options, disabled, onCh
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/** One of the colours that tell things apart, by its number. */
+export function Hues({ label, value, names, onChange }: {
+  label: string;
+  value: number;
+  /** In the order of the colours. */
+  names: string[];
+  onChange: (hue: number) => void;
+}) {
+  const group = useId();
+  return (
+    <div className="ui-hues" role="radiogroup" aria-label={label}>
+      {names.map((name, hue) => (
+        <input
+          key={name}
+          type="radio"
+          name={group}
+          title={name}
+          aria-label={name}
+          style={{ "--hue": `var(--ui-hue-${hue})` } as CSSProperties}
+          checked={hue === value}
+          onChange={() => onChange(hue)}
+        />
+      ))}
+    </div>
   );
 }

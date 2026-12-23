@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, useEffect, useId, useRef } from "react";
 import { IconButton } from "./Button";
 
 /** The window: the way to the pages, and the page. */
@@ -182,6 +182,35 @@ export function Group({ title, count, action, need, children }: {
   );
 }
 
+/** Settings that belong together. In a wide page their heading is next to them. */
+export function Options({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="ui-options" aria-labelledby={id}>
+      <div>
+        <header>
+          <h2 id={id}>{title}</h2>
+          {hint && <p>{hint}</p>}
+        </header>
+        <div>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+/** One setting with its control at the end. A Switch has its own label and needs none. */
+export function Option({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="ui-option">
+      <div>
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      {children && <div>{children}</div>}
+    </div>
+  );
+}
+
 export type Column = {
   id: string;
   /** Above the column. */
@@ -240,16 +269,27 @@ export function List({ label, columns, tall, raised, children }: {
 }
 
 /** A line that opens as a whole. Buttons in it still work on their own. */
-export function Line({ name, open, chosen, faded, children }: {
+export function Line({ name, open, chosen, faded, item, ref, children }: {
   /** What is read aloud for the line. */
   name: string;
   open?: () => void;
   chosen?: boolean;
   faded?: boolean;
+  /** For moving it: what it is, and which one. */
+  item?: { kind: string; id: string };
+  ref?: Ref<HTMLLIElement>;
   children: ReactNode;
 }) {
   return (
-    <li className="ui-line" data-line="" data-chosen={chosen || undefined} data-faded={faded || undefined}>
+    <li
+      ref={ref}
+      className="ui-line"
+      data-line=""
+      data-item={item?.kind}
+      data-id={item?.id}
+      data-chosen={chosen || undefined}
+      data-faded={faded || undefined}
+    >
       {open && (
         <button
           type="button"

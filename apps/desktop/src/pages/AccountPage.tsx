@@ -1,73 +1,78 @@
-import { RefreshCw } from "lucide-react";
+import { Button, IconButton, Letter, Menu, Page, Tabs } from "@antigravity-agent/ui";
+import { ArrowLeft, RefreshCw } from "lucide-react";
 import { useRef } from "react";
 import { type Account, backend } from "../backend";
 import { AccountOptions } from "../components/AccountOptions";
-import { AccountProblem, AppButton, AppState, Checked, Limits, Plan, useAccountMenu, Who } from "../components/account";
+import { AccountQuota } from "../components/AccountQuota";
+import { AccountProblem, OpenApp, useAccountMenu } from "../components/account";
 import { Conversations } from "../components/Conversations";
 import { Extras } from "../components/Extras";
 import { HealthCheck } from "../components/HealthCheck";
-import { History } from "../components/History";
-import { Menu, Page, Tabs } from "../components/ui";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { type AccountTab, useShell } from "../shell";
 
 /** One account with everything that belongs to it. */
 export function AccountPage({ account, tab = "quota" }: { account: Account; tab?: AccountTab }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const shown = usePrivate();
   const { go, run, state } = useShell();
   const page = useRef<HTMLDivElement>(null);
   const menu = useAccountMenu(account);
-  const signedOut = account.problem?.code === "signed_out";
-  const refreshing = state.refreshing.includes(account.id);
+  // agy calls the free plan by the name of its quota.
+  const plan = account.plan && (account.plan.id === "free-tier" ? t("freePlan") : account.plan.name);
+  const using = state.appAccounts[account.id]?.kind;
 
   return (
     <Page
-      title={<Who account={account} />}
-      lead={
-        <>
-          <Plan account={account} />
-          {account.tags.map((tag) => (
-            <span key={tag} className="tag">
-              {tag}
-            </span>
-          ))}
-          {account.email && <span>{shown(account.email)}</span>}
-          <AppState account={account} />
-        </>
+      title={
+        <span className="page-name">
+          <Letter name={account.name} hue={account.color} />
+          <span title={account.name}>{account.name}</span>
+        </span>
       }
-      onBack={{ label: t("back"), go: () => go({ name: "accounts", from: account.id }) }}
+      back={
+        <IconButton name={t("back")} onClick={() => go({ name: "accounts", from: account.id })}>
+          <ArrowLeft />
+        </IconButton>
+      }
       actions={
         <>
           {account.paused ? (
-            <button
-              className="button"
-              onClick={() => run(() => backend.pauseAccount(account.id, false))}
-            >
-              {t("unpause")}
-            </button>
+            <Button onClick={() => run(() => backend.pauseAccount(account.id, false))}>{t("unpause")}</Button>
           ) : (
             <>
-              <button
-                className="icon-button"
-                title={t("refreshAll")}
-                aria-label={t("refreshAll")}
-                disabled={refreshing}
+              <IconButton
+                name={t("refreshAll")}
+                busy={state.refreshing.includes(account.id)}
                 onClick={() => backend.refreshAccount(account.id).catch(() => {})}
               >
-                <RefreshCw className={refreshing ? "spin" : undefined} />
-              </button>
-              <AppButton account={account} />
+                <RefreshCw />
+              </IconButton>
+              <OpenApp account={account} kind="main" />
             </>
           )}
           <Menu label={t("accountActions", { name: account.name })} area={page} items={menu} />
         </>
       }
     >
-      <div ref={page} className="account-page" data-color={account.color}>
+      <div ref={page} className="account-page">
+        <div className="account-about">
+          {plan && <span>{plan}</span>}
+          {account.email && <span>{shown(account.email)}</span>}
+          {account.tags.map((tag) => (
+            <small key={tag} className="tag-small">
+              {tag}
+            </small>
+          ))}
+          {(using === "checking" || using === "unknown") && (
+            <span role="status" title={t(using === "checking" ? "appChecking" : "appUnknown")}>
+              {t(using === "checking" ? "appCheckingShort" : "appUnknownShort")}
+            </span>
+          )}
+        </div>
+        {account.note && <p className="account-note">{shown(account.note)}</p>}
         <AccountProblem account={account} />
-        {account.note && <p className="note">{shown(account.note)}</p>}
         <Tabs
           label={account.name}
           value={tab}
@@ -79,26 +84,15 @@ export function AccountPage({ account, tab = "quota" }: { account: Account; tab?
             { id: "options", label: t("tabOptions") },
           ]}
           onChange={(tab) => go({ name: "account", id: account.id, tab })}
-        />
-        <div key={account.id} id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          {tab === "quota" && (
-            <>
-              {account.paused && <p className="muted">{t("pausedHint")}</p>}
-              {!signedOut && account.quota && <Limits account={account} />}
-              {account.credits !== null && account.credits > 0 && !signedOut && (
-                <p>
-                  {t("credits")} <strong>{account.credits.toLocaleString(language)}</strong>
-                </p>
-              )}
-              {!signedOut && <Checked account={account} />}
-              <History account={account} />
-            </>
-          )}
-          {tab === "health" && <HealthCheck account={account} />}
-          {tab === "conversations" && <Conversations account={account} />}
-          {tab === "extras" && <Extras account={account} />}
-          {tab === "options" && <AccountOptions account={account} />}
-        </div>
+        >
+          <div key={account.id}>
+            {tab === "quota" && <AccountQuota account={account} />}
+            {tab === "health" && <HealthCheck account={account} />}
+            {tab === "conversations" && <Conversations account={account} />}
+            {tab === "extras" && <Extras account={account} />}
+            {tab === "options" && <AccountOptions account={account} />}
+          </div>
+        </Tabs>
       </div>
     </Page>
   );

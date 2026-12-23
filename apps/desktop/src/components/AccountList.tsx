@@ -1,0 +1,229 @@
+import { Button, Cell, Checkbox, type Column, Letter, levelOf, Line, List, Menu, Meter } from "@antigravity-agent/ui";
+import { type RefObject, useRef } from "react";
+import { type Account, type Bucket } from "../backend";
+import { describe, duration, moment, useI18n } from "../i18n";
+import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
+import { usePrivate } from "../privacy";
+import { left, needsUser, percent, wasReset } from "../quota";
+import { useShell } from "../shell";
+import { OpenApp, useAccountMenu } from "./account";
+import { Grip } from "./ui";
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** Only the largest unit: it is a guess anyway. */
+const roughly = (time: number) =>
+  time < HOUR ? time : time < 2 * DAY ? Math.round(time / HOUR) * HOUR : Math.round(time / DAY) * DAY;
+
+/** Accounts with their limits, one line each. */
+export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, reorder }: {
+  accounts: Account[];
+  chosen: string | null;
+  onChoose: (id: string) => void;
+  /** Two rows of text and a menu, for the page about accounts. */
+  full?: boolean;
+  /** While several are being chosen. */
+  picked?: ReadonlySet<string>;
+  onPick?: (id: string) => void;
+  /** Missing while the order isn't the user's own. */
+  reorder?: (account: Account, index: number) => { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void };
+}) {
+  const { t } = useI18n();
+  const { state, now, accounts: all } = useShell();
+  const other = accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
+  const compared = all.filter((a) => left(a) >= 0);
+  const best = compared.length > 1 ? compared.reduce((a, b) => (left(b) > left(a) ? b : a)) : undefined;
+  // Without a pace yet, the column would only take the room of the meters.
+  const paced = accounts.some((a) => endOf(a, now) || typeof mainLimits(a).week?.pace === "number");
+  const columns: Column[] = [
+    ...(picked ? [{ id: "pick", width: "16px" }] : reorder ? [{ id: "grip", width: "16px" }] : []),
+    { id: "name", width: full ? "minmax(120px, 1.5fr)" : "minmax(130px, 1fr)" },
+    { id: "short", width: "minmax(64px, 1.25fr)", title: t("shortLeft"), from: full ? 600 : 440 },
+    { id: "week", width: "minmax(84px, 1.4fr)", title: t("weekLeft") },
+    ...(other ? [{ id: "other", width: "48px", title: other, end: true, from: full ? 760 : 600 } as const] : []),
+    ...(paced ? [{ id: "lasts", width: "72px", title: t("lasts"), from: full ? 760 : 600 } as const] : []),
+    ...(state.app ? [{ id: "app", width: "88px", from: full ? 440 : 600 } as const] : []),
+    ...(full ? [{ id: "menu", width: "26px" }] : []),
+  ];
+  return (
+    <List label={t("accounts")} columns={columns} raised={!full} tall={full}>
+      {accounts.map((account, index) => (
+        <AccountLine
+          key={account.id}
+          account={account}
+          best={account.id === best?.id}
+          other={!!other}
+          paced={paced}
+          chosen={chosen === account.id}
+          full={full}
+          picked={picked?.has(account.id)}
+          onOpen={() => (picked ? onPick?.(account.id) : onChoose(account.id))}
+          reorder={reorder?.(account, index)}
+        />
+      ))}
+    </List>
+  );
+}
+
+function AccountLine({ account, best, other, paced, chosen, full, picked, onOpen, reorder }: {
+  account: Account;
+  best: boolean;
+  other: boolean;
+  paced: boolean;
+  chosen: boolean;
+  full: boolean | undefined;
+  picked: boolean | undefined;
+  onOpen: () => void;
+  reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
+}) {
+  const { t, language } = useI18n();
+  const shown = usePrivate();
+  const { now, state, signIn } = useShell();
+  const line = useRef<HTMLLIElement>(null);
+  const { week, short } = mainLimits(account);
+  const rest = otherWeek(account);
+  const end = endOf(account, now);
+  const stopped = needsUser(account) || account.paused;
+  const plan = account.plan && (account.plan.id === "free-tier" ? t("freePlan") : account.plan.name.replace(/^Google AI /, ""));
+  const why = account.paused ? t("paused") : describe(t, account.problem ?? { code: "unknown", detail: null });
+  const about = shown(account.note || (account.email ?? ""));
+  const picking = picked !== undefined;
+  const wide = full ? 760 : 600;
+  return (
+    <Line
+      ref={line}
+      item={reorder && { kind: "account", id: account.id }}
+      name={t(picking ? "chooseNamed" : "detailsOf", { name: account.name })}
+      chosen={picking ? picked : chosen}
+      faded={account.paused}
+      open={onOpen}
+    >
+      {picking ? (
+        <Cell>
+          <Checkbox hideLabel label={t("chooseNamed", { name: account.name })} checked={picked} onChange={onOpen} />
+        </Cell>
+      ) : (
+        reorder && (
+          <Cell>
+            <Grip name={account.name} {...reorder} />
+          </Cell>
+        )
+      )}
+      <Cell>
+        <Letter name={account.name} hue={account.color} />
+        {full ? (
+          <span className="two-rows">
+            <span>
+              <strong title={account.name}>{account.name}</strong>
+              {best && <Best />}
+              {plan && <small>{plan}</small>}
+            </span>
+            <span>
+              {account.tags.slice(0, 2).map((tag) => (
+                <small key={tag} className="tag-small">
+                  {tag}
+                </small>
+              ))}
+              {account.tags.length > 2 && (
+                <small className="tag-small" title={account.tags.slice(2).join(", ")}>
+                  +{account.tags.length - 2}
+                </small>
+              )}
+              <small title={about}>{about}</small>
+            </span>
+          </span>
+        ) : (
+          <>
+            <strong title={account.name}>{account.name}</strong>
+            {best ? <Best /> : plan && <small>{plan}</small>}
+          </>
+        )}
+      </Cell>
+      <Cell from={full ? 600 : 440}>{!stopped && <Left name={t("fiveHour")} bucket={short} faded />}</Cell>
+      <Cell>
+        {stopped ? (
+          <span className={account.paused ? "stopped" : "bad"} title={account.paused ? t("pausedHint") : why}>
+            {why}
+          </span>
+        ) : (
+          <Left name={t("weekly")} bucket={week} />
+        )}
+      </Cell>
+      {other && (
+        <Cell end from={wide}>
+          {!stopped && rest && !wasReset(rest) && (
+            <span className="value" data-level={levelOf(rest.remaining)}>
+              {percent(rest.remaining)}
+            </span>
+          )}
+        </Cell>
+      )}
+      {paced && (
+        <Cell soft from={wide}>
+          {!stopped &&
+            (end ? (
+              <span className="soon" title={t("runsOut", { time: duration(language, end - now), at: moment(language, end, now) })}>
+                {duration(language, roughly(end - now))}
+              </span>
+            ) : (
+              typeof week?.pace === "number" && t("enough")
+            ))}
+        </Cell>
+      )}
+      {state.app && (
+        <Cell end from={full ? 440 : 600}>
+          {account.paused ? null : account.problem?.code === "signed_out" ? (
+            <Button small onClick={() => signIn(account)}>
+              {t("signInAgain")}
+            </Button>
+          ) : (
+            <OpenApp account={account} kind="quiet" small />
+          )}
+        </Cell>
+      )}
+      {full && (
+        <Cell>
+          <AccountMenu account={account} area={line} />
+        </Cell>
+      )}
+    </Line>
+  );
+}
+
+function AccountMenu({ account, area }: { account: Account; area: RefObject<HTMLElement | null> }) {
+  const { t } = useI18n();
+  return <Menu small label={t("accountActions", { name: account.name })} area={area} items={useAccountMenu(account)} />;
+}
+
+function Best() {
+  const { t } = useI18n();
+  return (
+    <span className="best" title={t("bestHint")}>
+      {t("best")}
+    </span>
+  );
+}
+
+/** A limit in the space of a cell. The reset only shows while there is room. */
+function Left({ name, bucket, faded }: { name: string; bucket: Bucket | undefined; faded?: boolean }) {
+  const { t, language } = useI18n();
+  const { now } = useShell();
+  if (!bucket)
+    return (
+      <span className="value" title={t("noLimit")}>
+        –
+      </span>
+    );
+  if (wasReset(bucket)) return <small>{t("resetNow")}</small>;
+  const reset = resetTime(bucket);
+  return (
+    <span className="left" title={reset ? t("resetsAt", { at: moment(language, reset, now) }) : undefined}>
+      <Meter name={name} left={bucket.remaining} faded={faded} />
+      <b className="value" data-level={levelOf(bucket.remaining)} data-faded={faded || undefined}>
+        {percent(bucket.remaining)}
+      </b>
+      {reset && <small>{moment(language, reset, now)}</small>}
+    </span>
+  );
+}

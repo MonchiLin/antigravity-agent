@@ -1,4 +1,4 @@
-/* What the overview and the details of an account need besides packages/ui. */
+/* What the overview and the accounts need besides packages/ui. */
 .need-icon,
 .line-icon,
 .work-icon {
@@ -191,4 +191,417 @@
   font-weight: 500;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Lists with two rows of text */
+.two-rows {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 18px;
+}
+
+.two-rows > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.two-rows > span + span {
+  gap: 5px;
+}
+
+.two-rows strong,
+.two-rows > span > small:not([class]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.two-rows > span:first-child > small,
+.two-rows .tag-small {
+  flex: none;
+}
+
+.tag-small {
+  max-width: 9em;
+  padding: 0 6px;
+  overflow: hidden;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--ui-edge);
+}
+
+.stopped {
+  color: var(--ui-soft);
+}
+
+/* Above a list: what it shows. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 8px;
+}
+
+.filters .ui-search {
+  flex: 0 1 220px;
+}
+
+.filters .ui-field {
+  flex: 0 1 150px;
+}
+
+/* What can be done with the chosen lines, always in sight */
+.several {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  background: light-dark(#ffffff, #20282a);
+  border-radius: var(--ui-round-box);
+  box-shadow: var(--ui-shadow-float);
+}
+
+.several > p {
+  flex: 1 0 auto;
+}
+
+.several-tag {
+  display: flex;
+  gap: 6px;
+}
+
+.several-tag .ui-input {
+  width: 130px;
+  height: 26px;
+  font-size: 12px;
+}
+
+/* Moving a line. The grip is as wide as its column. */
+.ui-line .grip {
+  width: 20px;
+  height: 26px;
+  margin: 0 -2px;
+  color: var(--ui-soft);
+  background: none;
+  border-radius: 6px;
+  opacity: 0.55;
+}
+
+.ui-line:hover .grip,
+.ui-line .grip:focus-visible {
+  opacity: 1;
+}
+
+.ui-line .grip:hover {
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-ink) 6%, transparent);
+}
+
+.ui-line .grip:focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
+.ui-line[data-dragged] {
+  z-index: 3;
+  background: light-dark(#ffffff, #20282a);
+  opacity: 1;
+  /* Smaller, so the line under it can be seen. */
+  scale: 0.97;
+  box-shadow: var(--ui-shadow-float);
+}
+
+.ui-line[data-drop] {
+  outline: 2px solid var(--ui-teal);
+}
+
+/* Page of an account */
+.page-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-page > * {
+  margin-bottom: 0;
+}
+
+.account-page {
+  max-width: 920px;
+  padding: 0 12px;
+}
+
+.account-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--ui-soft);
+}
+
+.account-about .tag-small {
+  font-size: 12px;
+}
+
+.account-about .tag-small + .tag-small {
+  margin-left: -4px;
+}
+
+.account-page > .account-note {
+  max-width: 80ch;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.account-page > .account-problems {
+  margin-top: 12px;
+}
+
+.account-page > .ui-tabs {
+  margin: 8px 0 12px;
+}
+
+.account-page .details-note {
+  padding: 8px 0;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.quota {
+  container: quota / inline-size;
+  position: relative;
+}
+
+.quota-days {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.quota .week {
+  padding-top: 8px;
+}
+
+.quota .week .ui-curve > [role="slider"] {
+  height: 140px;
+}
+
+/* 600px: next to the number then */
+@container quota (min-width: 46.1538em) {
+  .quota-days {
+    position: absolute;
+    right: 0;
+    z-index: 1;
+  }
+}
+
+.limits-small {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 20px 28px;
+  margin-top: 16px;
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.limits-small[data-only] {
+  border-top: 0;
+}
+
+.limit-small header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.limit-small h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: 500 13px/20px var(--ui-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.limit-small > small {
+  display: block;
+  min-height: 20px;
+  overflow: hidden;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.limit-small .ui-curve {
+  margin-top: 4px;
+}
+
+.limit-small .ui-curve > [role="slider"] {
+  height: 56px;
+}
+
+.quota-credits b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Above what a tab shows */
+.tab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  color: var(--ui-soft);
+}
+
+.tab-head > p {
+  flex: 1 1 260px;
+}
+
+.tab-list {
+  margin: 4px -12px 0;
+}
+
+.ui-page h2 {
+  margin: 0;
+}
+
+.ui-page .checks {
+  margin-top: 8px;
+}
+
+.checks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 7px 0;
+}
+
+.checks li + li {
+  border-top: 1px solid var(--ui-line);
+}
+
+.checks li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checks small {
+  display: block;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.checks svg {
+  color: var(--ui-teal);
+}
+
+.checks [data-state="notice"] > svg {
+  color: var(--ui-gold);
+}
+
+.checks [data-state="bad"] > svg {
+  color: var(--ui-red);
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.ui-page .skills {
+  padding: 8px 0;
+}
+
+.skills li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.skills small {
+  display: inline;
+  font-size: 12px;
+  color: var(--ui-soft);
+}
+
+.tags-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 260px;
+  height: auto;
+  min-height: 30px;
+  padding: 3px 6px;
+}
+
+.tags-field:focus-within {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: -1px;
+}
+
+.tags-field .tag-small {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 1px;
+  font: 12px/20px var(--ui-font);
+}
+
+.tags-field button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--ui-soft);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+.tags-field button:hover {
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-ink) 8%, transparent);
+}
+
+.tags-field button:focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
+.tags-field svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tags-field input {
+  flex: 1;
+  width: 70px;
+  min-width: 70px;
+  height: 22px;
+  min-height: 0;
+  padding: 0 4px;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+  background: none;
+  border: 0;
+  outline: 0;
 }

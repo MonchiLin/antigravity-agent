@@ -452,6 +452,10 @@
   text-overflow: ellipsis;
 }
 
+.ui-cell .ui-check {
+  margin: 0;
+}
+
 .ui-cell strong {
   font-weight: 500;
 }
@@ -523,6 +527,89 @@
   }
   .ui-list [data-from="900"] {
     display: flex;
+  }
+}
+
+/* Settings */
+.ui-options {
+  container: ui-options / inline-size;
+  font: var(--ui-text);
+}
+
+.ui-options > div {
+  display: grid;
+  gap: 4px 24px;
+  padding: 12px 0;
+}
+
+.ui-options + .ui-options > div {
+  border-top: 1px solid var(--ui-line);
+}
+
+.ui-options header {
+  padding: 8px 0 4px;
+}
+
+.ui-options h2 {
+  font-weight: 500;
+}
+
+.ui-options :is(header p, small) {
+  display: block;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  overflow-wrap: anywhere;
+}
+
+.ui-options > div > div {
+  min-width: 0;
+}
+
+:is(.ui-option, .ui-options .ui-choice[data-end]) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  min-height: 42px;
+  padding: 6px 0;
+}
+
+.ui-option > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-option > div + div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ui-option > div:has(> .ui-field) {
+  flex: 0 1 260px;
+}
+
+.ui-option .ui-field {
+  flex: 1;
+}
+
+@container ui-options (max-width: 33.8462em) {
+  .ui-option:has(.ui-field) {
+    display: grid;
+  }
+}
+
+/* 640px */
+@container ui-options (min-width: 49.2308em) {
+  .ui-options > div {
+    grid-template-columns: 176px minmax(0, 1fr);
+  }
+
+  .ui-options header {
+    padding-top: 11px;
   }
 }
 

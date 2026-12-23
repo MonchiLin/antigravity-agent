@@ -1,3 +1,4 @@
+import { Button } from "@antigravity-agent/ui";
 import { Check, CircleAlert, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { type Account, backend, type Finding, type Problem, toProblem } from "../backend";
@@ -73,17 +74,17 @@ export function HealthCheck({ account }: { account: Account }) {
     );
   };
   return (
-    <section className="part" aria-labelledby="health-title">
-      <header className="part-head">
-        <h2 id="health-title">{t("health")}</h2>
-        <button className="button small" disabled={busy} onClick={look}>
+    <section aria-label={t("health")}>
+      <div className="tab-head">
+        <p>{t("healthHint")}</p>
+        <Button small busy={busy} onClick={look}>
           {t("checkAgain")}
-        </button>
-      </header>
+        </Button>
+      </div>
       {problem && <ProblemNote problem={problem} />}
-      {!findings && !problem && <p className="muted">{t("loading")}</p>}
+      {!findings && !problem && <p className="details-note">{t("loading")}</p>}
       {findings && (
-        <ul className="health" aria-busy={busy}>
+        <ul className="checks" aria-busy={busy}>
           {/* What Google said when the quota was asked for. */}
           {account.problem?.code !== "signed_out" && (account.quota || account.problem)
             ? line(
@@ -108,15 +109,14 @@ export function HealthCheck({ account }: { account: Account }) {
               NAMES[id] ? t(NAMES[id][state === "good" ? 0 : 1]) : id,
               detail,
               label && fix && (
-                <button className="button small" onClick={fix}>
+                <Button small onClick={fix}>
                   {t(label)}
-                </button>
+                </Button>
               ),
             );
           })}
         </ul>
       )}
-      <p className="muted">{t("healthHint")}</p>
     </section>
   );
 }

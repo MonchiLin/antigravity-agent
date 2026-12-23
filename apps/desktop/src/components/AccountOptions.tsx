@@ -1,3 +1,4 @@
+import { Button, Dialog, Hues, IconButton, Option, Options, Select, Switch } from "@antigravity-agent/ui";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, X } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
@@ -12,10 +13,11 @@ import {
 import { useI18n } from "../i18n";
 import { Privacy, usePrivate } from "../privacy";
 import { useShell } from "../shell";
+import { SavedField } from "./SavedField";
 import { allTags, TagField } from "./Tags";
-import { Dialog, Notify, ProblemNote, SavedText, Setting, Toggle } from "./ui";
+import { Notify, ProblemNote } from "./ui";
 
-/** In the order of the colours in styles.css. */
+/** In the order of the colours in packages/ui. */
 const COLORS = ["color0", "color1", "color2", "color3", "color4", "color5"] as const;
 
 /** What `editAccount` takes, as it is now. */
@@ -89,60 +91,45 @@ export function AccountOptions({ account }: { account: Account }) {
   };
 
   return (
-    <div className="part">
+    <div className="options">
       {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
-      <section className="card">
-        <h2>{t("optionsLook")}</h2>
-        <Setting label={t("name")}>
-          <SavedText
-            aria-label={t("name")}
+      <Options title={t("optionsLook")}>
+        <Option label={t("name")}>
+          <SavedField
+            label={t("name")}
             required
             maxLength={40}
             value={account.name}
             onSave={(name) => change({ name }, saved)}
           />
-        </Setting>
-        <div className="setting">
-          <span id="color-label">{t("color")}</span>
-          <div className="colors" role="radiogroup" aria-labelledby="color-label">
-            {COLORS.map((label, color) => (
-              <input
-                key={label}
-                type="radio"
-                name="color"
-                data-color={color}
-                title={t(label)}
-                aria-label={t(label)}
-                checked={account.color === color}
-                onChange={() => change({ color })}
-              />
-            ))}
-          </div>
-        </div>
-        <Setting label={t("tags")} hint={t("tagsHint")}>
+        </Option>
+        <Option label={t("color")}>
+          <Hues label={t("color")} value={account.color} names={COLORS.map((name) => t(name))} onChange={(color) => change({ color })} />
+        </Option>
+        <Option label={t("tags")} hint={t("tagsHint")}>
           <TagField
             value={account.tags}
             known={allTags(accounts)}
             onChange={(tags) => change({ tags })}
           />
-        </Setting>
-        <Setting label={t("note")} hint={t("notePlaceholder")}>
-          <SavedText
-            aria-label={t("note")}
+        </Option>
+        <Option label={t("note")} hint={t("notePlaceholder")}>
+          <SavedField
+            label={t("note")}
             lines={2}
             maxLength={200}
             value={account.note}
             onSave={(note) => change({ note }, saved)}
           />
-        </Setting>
-      </section>
+        </Option>
+      </Options>
 
-      <section className="card">
-        <h2>{t("optionsShare")}</h2>
+      <Options title={t("optionsShare")}>
         {others.length > 0 && (
-          <Setting label={t("copyFrom")} hint={t("copyFromHint")}>
-            <select
-              aria-label={t("copyFrom")}
+          <Option label={t("copyFrom")} hint={t("copyFromHint")}>
+            <Select
+              hideLabel
+              label={t("copyFrom")}
               value=""
               onChange={(event) => copyFrom(event.target.value)}
             >
@@ -154,41 +141,39 @@ export function AccountOptions({ account }: { account: Account }) {
                   {name}
                 </option>
               ))}
-            </select>
-          </Setting>
+            </Select>
+          </Option>
         )}
-        <Toggle
+        <Switch
           label={t("shareSkills")}
           hint={t("shareSkillsHint")}
           checked={account.shareSkills}
           onChange={(shareSkills) => change({ shareSkills })}
         />
-        <Toggle
+        <Switch
           label={t("sharePlugins")}
           hint={t("sharePluginsHint")}
           checked={account.sharePlugins}
           onChange={(sharePlugins) => change({ sharePlugins })}
         />
-        <Toggle
+        <Switch
           label={t("shareDev")}
           hint={t("shareDevHint")}
           checked={account.shareDevConfig}
           onChange={(shareDevConfig) => change({ shareDevConfig })}
         />
-        <Toggle
+        <Switch
           label={t("shareSsh")}
           hint={t("shareSshHint")}
           checked={account.shareSsh}
           onChange={(shareSsh) => change({ shareSsh })}
         />
-      </section>
+      </Options>
 
       {servers.length > 0 && (
-        <section className="card">
-          <h2>{t("shareMcp")}</h2>
-          <p className="muted">{t("shareMcpHint")}</p>
+        <Options title={t("shareMcp")} hint={t("shareMcpHint")}>
           {servers.map(({ name, remote, mayHaveSecrets, taken }) => (
-            <Toggle
+            <Switch
               key={name}
               label={name}
               hint={[
@@ -209,52 +194,49 @@ export function AccountOptions({ account }: { account: Account }) {
               }
             />
           ))}
-        </section>
+        </Options>
       )}
 
-      <section className="card">
-        <h2>{t("gitIdentity")}</h2>
-        <p className="muted">{t("gitIdentityHint")}</p>
-        <Setting label={t("gitName")}>
-          <SavedText
-            aria-label={t("gitName")}
+      <Options title={t("gitIdentity")} hint={t("gitIdentityHint")}>
+        <Option label={t("gitName")}>
+          <SavedField
+            label={t("gitName")}
             maxLength={100}
             value={account.gitName}
             onSave={(gitName) => change({ gitName }, saved)}
           />
-        </Setting>
-        <Setting label={t("gitEmail")}>
-          <SavedText
-            aria-label={t("gitEmail")}
+        </Option>
+        <Option label={t("gitEmail")}>
+          <SavedField
+            label={t("gitEmail")}
             // Typed text can't be replaced, so it is shown as dots instead.
             type={hidden ? "password" : "text"}
             maxLength={200}
             value={account.gitEmail}
             onSave={(gitEmail) => change({ gitEmail }, saved)}
           />
-        </Setting>
-        <Setting
+        </Option>
+        <Option
           label={t("sshKey")}
           hint={account.sshKey ? shown(account.sshKey) : t("sshKeyOwn")}
         >
-          <span className="actions">
+          <>
             {account.sshKey && (
-              <button className="button" onClick={() => change({ sshKey: null })}>
+              <Button onClick={() => change({ sshKey: null })}>
                 {t("clear")}
-              </button>
+              </Button>
             )}
-            <button className="button" onClick={chooseKey}>
+            <Button onClick={chooseKey}>
               {t("choose")}
-            </button>
-          </span>
-        </Setting>
-      </section>
+            </Button>
+          </>
+        </Option>
+      </Options>
 
-      <section className="card">
-        <h2>{t("optionsPlaces")}</h2>
-        <Setting label={t("proxy")} hint={t("proxyHint")}>
-          <SavedText
-            aria-label={t("proxy")}
+      <Options title={t("optionsPlaces")}>
+        <Option label={t("proxy")} hint={t("proxyHint")}>
+          <SavedField
+            label={t("proxy")}
             // Addresses can hold a password.
             type={hidden ? "password" : "text"}
             maxLength={500}
@@ -262,41 +244,37 @@ export function AccountOptions({ account }: { account: Account }) {
             value={account.proxy}
             onSave={(proxy) => change({ proxy }, saved)}
           />
-        </Setting>
-        <Setting label={t("accountFolders")} hint={t("accountFoldersHint")}>
-          <button className="button" onClick={addFolder}>
-            <FolderPlus />
+        </Option>
+        <Option label={t("accountFolders")} hint={t("accountFoldersHint")}>
+          <Button icon={<FolderPlus />} onClick={addFolder}>
             {t("addProject")}
-          </button>
-        </Setting>
+          </Button>
+        </Option>
         {account.folders.map((folder) => (
-          <div className="setting folder" key={folder}>
-            <span title={shown(folder)}>{shown(folder)}</span>
-            <button
-              className="icon-button"
-              title={t("remove")}
-              aria-label={t("removeFolder", { name: shown(folder) })}
+          <Option key={folder} label={shown(folder)}>
+            <IconButton
+              small
+              name={t("removeFolder", { name: shown(folder) })}
               onClick={() => change({ folders: account.folders.filter((f) => f !== folder) })}
             >
               <X />
-            </button>
-          </div>
+            </IconButton>
+          </Option>
         ))}
-      </section>
+      </Options>
 
-      <section className="card">
-        <h2>{t("optionsSignIn")}</h2>
-        <Setting label={t("signInAgain")} hint={t("signInAgainHint")}>
-          <button className="button" onClick={() => signIn(account)}>
+      <Options title={t("optionsSignIn")}>
+        <Option label={t("signInAgain")} hint={t("signInAgainHint")}>
+          <Button onClick={() => signIn(account)}>
             {t("signInAgain")}
-          </button>
-        </Setting>
-        <Setting label={t("removeAccount")} hint={t("removeAccountHint")}>
-          <button className="button danger" onClick={() => setRemoving(true)}>
+          </Button>
+        </Option>
+        <Option label={t("removeAccount")} hint={t("removeAccountHint")}>
+          <Button kind="danger" onClick={() => setRemoving(true)}>
             {t("removeAccount")}
-          </button>
-        </Setting>
-      </section>
+          </Button>
+        </Option>
+      </Options>
       {removing && (
         <RemoveDialog
           account={account}
@@ -335,17 +313,24 @@ function RemoveDialog({
     }
   };
   return (
-    <Dialog title={t("removeAccountAsk", { name: account.name })} busy={busy} onClose={onClose}>
+    <Dialog
+      title={t("removeAccountAsk", { name: account.name })}
+      close={t("close")}
+      busy={busy}
+      onClose={onClose}
+      actions={
+        <>
+          <Button disabled={busy} data-autofocus="" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button kind="danger" busy={busy} onClick={remove}>
+            {t("removeAccount")}
+          </Button>
+        </>
+      }
+    >
       {problem && <ProblemNote problem={problem} />}
       <p>{t("removeAccountHint")}</p>
-      <footer>
-        <button className="button" disabled={busy} data-autofocus onClick={onClose}>
-          {t("cancel")}
-        </button>
-        <button className="button danger" disabled={busy} onClick={remove}>
-          {t("removeAccount")}
-        </button>
-      </footer>
     </Dialog>
   );
 }

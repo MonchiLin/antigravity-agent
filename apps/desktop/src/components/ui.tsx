@@ -2,7 +2,6 @@ import { Button, type Message, Note } from "@antigravity-agent/ui";
 import { ArrowDownWideNarrow, ArrowLeft, Ellipsis, ExternalLink, GripVertical, Search, X } from "lucide-react";
 import {
   createContext,
-  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -79,46 +78,6 @@ export function Segments<T extends string | number>({
     <div className="segments" role="group" aria-label={label}>
       {options.map(({ id, label }) => (
         <button key={id} aria-pressed={id === value} onClick={() => onChange(id)}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export type Tab<T extends string> = { id: T; label: string };
-
-/** Parts of one page. The arrow keys go from one to the next. */
-export function Tabs<T extends string>({
-  label,
-  value,
-  tabs,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  tabs: Tab<T>[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="tabs" role="tablist" aria-label={label}>
-      {tabs.map(({ id, label }, index) => (
-        <button
-          key={id}
-          role="tab"
-          id={`tab-${id}`}
-          aria-selected={id === value}
-          aria-controls="tab-panel"
-          tabIndex={id === value ? 0 : -1}
-          onClick={() => onChange(id)}
-          onKeyDown={(event) => {
-            const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-            if (!step) return;
-            const next = (index + step + tabs.length) % tabs.length;
-            onChange(tabs[next].id);
-            (event.currentTarget.parentElement?.children[next] as HTMLElement).focus();
-          }}
-        >
           {label}
         </button>
       ))}
@@ -274,47 +233,6 @@ export function Toggle({
       />
     </label>
   );
-}
-
-/** Text that is saved when the user leaves the field or presses Enter. Escape goes back
- * to what was saved. */
-export function SavedText({
-  value,
-  required,
-  lines,
-  onSave,
-  ...rest
-}: {
-  value: string;
-  required?: boolean;
-  /** More than one line. */
-  lines?: number;
-  onSave: (value: string) => void;
-  type?: string;
-  placeholder?: string;
-  maxLength?: number;
-  "aria-label"?: string;
-}) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const done = () => {
-    const next = text.trim();
-    if (required && !next) setText(value);
-    else if (next !== value) onSave(next);
-  };
-  const props = {
-    ...rest,
-    value: text,
-    autoComplete: "off",
-    spellCheck: false,
-    onChange: (event: { target: { value: string } }) => setText(event.target.value),
-    onBlur: done,
-    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-      if (event.key === "Escape") setText(value);
-      if (event.key === "Enter" && !lines && !event.nativeEvent.isComposing) event.currentTarget.blur();
-    },
-  };
-  return lines ? <textarea rows={lines} {...props} /> : <input {...props} />;
 }
 
 export function Dialog({
@@ -554,10 +472,12 @@ export function Grip({
       if (at.y < top + 30) list.scrollTop -= 8;
       if (at.y > bottom - 30) list.scrollTop += 8;
       item.style.translate = `0 ${at.y - from.y + list.scrollTop - from.scroll}px`;
+      // The item itself is always under the pointer.
       const below = document
-        .elementFromPoint(at.x, at.y)
-        ?.closest<HTMLElement>(`[data-item="${item.dataset.item}"]`);
-      aim(below && below !== item ? below : null);
+        .elementsFromPoint(at.x, at.y)
+        .map((element) => element.closest<HTMLElement>(`[data-item="${item.dataset.item}"]`))
+        .find((other) => other && other !== item);
+      aim(below ?? null);
       frame = requestAnimationFrame(follow);
     };
     const move = (event: globalThis.PointerEvent) => {

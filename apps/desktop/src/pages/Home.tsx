@@ -1,4 +1,4 @@
-import { Button, Cell, type Column, Empty, Group, IconButton, Letter, levelOf, Line, List, Meter, Page, Spark } from "@antigravity-agent/ui";
+import { Button, Cell, Empty, Group, IconButton, Letter, Line, List, Page, Spark } from "@antigravity-agent/ui";
 import {
   ArrowRightLeft,
   Folder,
@@ -14,16 +14,15 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
-import { type Account, backend, type Bucket, type Project, type Used } from "../backend";
+import { backend, type Project, type Used } from "../backend";
 import { AccountDetails } from "../components/AccountDetails";
-import { OpenApp } from "../components/account";
+import { AccountList } from "../components/AccountList";
 import { Guide, type Step } from "../components/Guide";
 import { HelpLink, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ago, describe, duration, moment, useI18n } from "../i18n";
-import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { left, needsUser, percent, tightest, wasReset } from "../quota";
+import { left, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 import { plainPath } from "../talks";
@@ -179,8 +178,6 @@ export function Home({ steps }: { steps: Step[] | null }) {
   const cut = !whole && todo.length > FIRST + 1;
   const active = accounts.filter((a) => !a.paused);
   const usable = active.filter((a) => !needsUser(a) && (tightest(a.quota)?.bucket.remaining ?? 0) >= 0.25);
-  const compared = active.filter((a) => left(a) >= 0);
-  const best = compared.length > 1 ? compared.reduce((a, b) => (left(b) > left(a) ? b : a)) : undefined;
   const recent = [...state.projects].sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0)).slice(0, RECENT);
   const account = active.find((a) => a.id === chosen);
   const today = none();
@@ -259,7 +256,7 @@ export function Home({ steps }: { steps: Step[] | null }) {
             </Button>
           }
         >
-          <AccountList accounts={active} best={best} chosen={chosen} onChoose={(id) => setChosen(id === chosen ? null : id)} />
+          <AccountList accounts={active} chosen={chosen} onChoose={(id) => setChosen(id === chosen ? null : id)} />
         </Group>
       )}
       {recent.length > 0 && (
@@ -279,127 +276,6 @@ export function Home({ steps }: { steps: Step[] | null }) {
         <Empty title={t("noAccounts")} action={<Button kind="main" disabled={!ready} onClick={() => signIn(null)}>{t("addAccount")}</Button>} />
       )}
     </Page>
-  );
-}
-
-function AccountList({ accounts, best, chosen, onChoose }: {
-  accounts: Account[];
-  best: Account | undefined;
-  chosen: string | null;
-  onChoose: (id: string) => void;
-}) {
-  const { t, language } = useI18n();
-  const { now, signIn, state } = useShell();
-  const other = accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
-  const columns: Column[] = [
-    { id: "name", width: "minmax(130px, 1fr)" },
-    { id: "short", width: "minmax(64px, 1.25fr)", title: t("shortLeft"), from: 440 },
-    { id: "week", width: "minmax(84px, 1.4fr)", title: t("weekLeft") },
-    ...(other ? [{ id: "other", width: "48px", title: other, end: true, from: 600 } as const] : []),
-    { id: "lasts", width: "72px", title: t("lasts"), from: 600 },
-    ...(state.app ? [{ id: "app", width: "88px", from: 600 } as const] : []),
-  ];
-  return (
-    <List label={t("accounts")} columns={columns} raised>
-      {accounts.map((account) => {
-        const { week, short } = mainLimits(account);
-        const rest = otherWeek(account);
-        const end = endOf(account, now);
-        const stopped = needsUser(account);
-        return (
-          <Line
-            key={account.id}
-            name={t("detailsOf", { name: account.name })}
-            chosen={chosen === account.id}
-            open={() => onChoose(account.id)}
-          >
-            <Cell>
-              <Letter name={account.name} hue={account.color} />
-              <strong title={account.name}>{account.name}</strong>
-              {account === best ? (
-                <span className="best" title={t("bestHint")}>
-                  {t("best")}
-                </span>
-              ) : (
-                <small>{account.plan?.name.replace(/^Google AI /, "")}</small>
-              )}
-            </Cell>
-            {stopped ? (
-              <>
-                <Cell from={440} />
-                <Cell>
-                  <span className="bad" title={describe(t, account.problem ?? { code: "unknown", detail: null })}>
-                    {describe(t, account.problem ?? { code: "unknown", detail: null })}
-                  </span>
-                </Cell>
-              </>
-            ) : (
-              <>
-                <Cell from={440}>
-                  <Left name={t("fiveHour")} bucket={short} faded />
-                </Cell>
-                <Cell>
-                  <Left name={t("weekly")} bucket={week} />
-                </Cell>
-              </>
-            )}
-            {other && (
-              <Cell end from={600}>
-                {!stopped && rest && !wasReset(rest) && (
-                  <span className="value" data-level={levelOf(rest.remaining)}>
-                    {percent(rest.remaining)}
-                  </span>
-                )}
-              </Cell>
-            )}
-            <Cell soft from={600}>
-              {!stopped &&
-                (end ? (
-                  <span className="soon" title={t("runsOut", { time: duration(language, end - now), at: moment(language, end, now) })}>
-                    {duration(language, end - now < 48 * HOUR ? Math.round((end - now) / HOUR) * HOUR || 60_000 : Math.round((end - now) / (24 * HOUR)) * 24 * HOUR)}
-                  </span>
-                ) : (
-                  typeof week?.pace === "number" && t("enough")
-                ))}
-            </Cell>
-            {state.app && (
-              <Cell end from={600}>
-                {account.problem?.code === "signed_out" ? (
-                  <Button small onClick={() => signIn(account)}>
-                    {t("signInAgain")}
-                  </Button>
-                ) : (
-                  <OpenApp account={account} kind="quiet" small />
-                )}
-              </Cell>
-            )}
-          </Line>
-        );
-      })}
-    </List>
-  );
-}
-
-/** A limit in the space of a cell. The reset only shows while there is room. */
-function Left({ name, bucket, faded }: { name: string; bucket: Bucket | undefined; faded?: boolean }) {
-  const { t, language } = useI18n();
-  const { now } = useShell();
-  if (!bucket)
-    return (
-      <span className="value" title={t("noLimit")}>
-        –
-      </span>
-    );
-  if (wasReset(bucket)) return <small>{t("resetNow")}</small>;
-  const reset = resetTime(bucket);
-  return (
-    <span className="left" title={reset ? t("resetsAt", { at: moment(language, reset, now) }) : undefined}>
-      <Meter name={name} left={bucket.remaining} faded={faded} />
-      <b className="value" data-level={levelOf(bucket.remaining)} data-faded={faded || undefined}>
-        {percent(bucket.remaining)}
-      </b>
-      {reset && <small>{moment(language, reset, now)}</small>}
-    </span>
   );
 }
 
