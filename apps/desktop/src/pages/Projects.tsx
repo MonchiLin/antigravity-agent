@@ -1,14 +1,14 @@
-import { FolderPlus, Pin, Play, Server, SquareTerminal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { backend, isRemote, onSsh, type Project } from "../backend";
+import { Button, Empty, IconButton, IconSelect, Page, SearchField } from "@antigravity-agent/ui";
+import { ArrowDownWideNarrow, FolderPlus, Server } from "lucide-react";
+import { useEffect, useState } from "react";
+import { backend, type Project } from "../backend";
 import { Guide, type Step } from "../components/Guide";
-import { AccountPicker, ProjectNotes, useProjectMenu } from "../components/project";
-import { ProjectDetail } from "../components/ProjectDetail";
-import { Grip, Menu, OrderMenu, Page, SearchField } from "../components/ui";
-import { ago, useI18n } from "../i18n";
-import { usePrivate } from "../privacy";
+import { ProjectDetails } from "../components/ProjectDetails";
+import { ProjectList } from "../components/ProjectList";
+import { useI18n } from "../i18n";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
+import { useUsed } from "../used";
 import { matches } from "./Accounts";
 
 /** With fewer projects than this, everything is visible anyway. */
@@ -29,198 +29,102 @@ export function useProjects() {
 
 export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
   const { t } = useI18n();
-  const shell = useShell();
-  const { accounts, state, run, save, go, addProject, addSshProject } = shell;
+  const { accounts, state, run, save, go, addProject, addSshProject } = useShell();
+  const used = useUsed();
   const [search, setSearch] = useState("");
   const all = useProjects();
   const order = state.settings.projectOrder;
   const many = all.length >= MANY;
   const wanted = many ? search.trim() : "";
-  const shown = all.filter((p) =>
-    matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name),
-  );
-  const chosen = all.find((p) => p.id === id) ?? shown[0];
+  const shown = all.filter((p) => matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name));
+  const chosen = all.find((p) => p.id === id);
+  // It may have been opened from another page.
+  useEffect(() => {
+    document.querySelector("main .ui-line[data-chosen]")?.scrollIntoView({ block: "nearest" });
+  }, [id]);
+  const reorder = (project: Project, index: number) => ({
+    onMove: (step: -1 | 1) => {
+      const other = shown[index + step];
+      // Pinned projects stay above the others.
+      if (other && other.pinned === project.pinned) run(() => backend.moveProject(project.id, other.id));
+    },
+    onDrop: (target: string) => run(() => backend.moveProject(project.id, target)),
+  });
 
   return (
     <Page
       title={t("projects")}
-      whole
       actions={
         <>
-          {many && <SearchField label={t("searchProjects")} value={search} onChange={setSearch} />}
           {all.length > 1 && (
-            <OrderMenu
+            <IconSelect
+              label={t("order")}
+              icon={<ArrowDownWideNarrow />}
               value={order}
               options={[
-                ["manual", t("orderManual")],
-                ["recent", t("orderRecent")],
-                ["name", t("orderName")],
+                { id: "manual", label: t("orderManual") },
+                { id: "recent", label: t("orderRecent") },
+                { id: "name", label: t("orderName") },
               ]}
               onChange={(projectOrder) => save({ projectOrder })}
             />
           )}
-          <button
-            className="icon-button"
-            title={t("addSsh")}
-            aria-label={t("addSsh")}
-            onClick={addSshProject}
-          >
+          <IconButton name={t("addSsh")} onClick={addSshProject}>
             <Server />
-          </button>
-          <button className="button primary" title={shortcut("Mod+O")} onClick={addProject}>
-            <FolderPlus />
+          </IconButton>
+          <Button kind="main" icon={<FolderPlus />} title={shortcut("Mod+O")} onClick={addProject}>
             {t("addProject")}
-          </button>
+          </Button>
         </>
       }
+      details={
+        chosen && (
+          <ProjectDetails key={chosen.id} project={chosen} used={used} onClose={() => go({ name: "projects" })} />
+        )
+      }
     >
-      {!chosen ? (
-        <div className="page-body">
-          {steps ? (
-            <Guide steps={steps} onHide={() => save({ guideDone: true })} />
-          ) : (
-            <div className="empty">
-              <h2>{t("noProjects")}</h2>
-              <p>{t("noProjectsHint")}</p>
+      {all.length === 0 ? (
+        steps ? (
+          <Guide steps={steps} onHide={() => save({ guideDone: true })} />
+        ) : (
+          <Empty
+            title={t("noProjects")}
+            action={
+              <Button kind="main" onClick={addProject}>
+                {t("addProject")}
+              </Button>
+            }
+          >
+            {t("noProjectsHint")}
+          </Empty>
+        )
+      ) : (
+        <>
+          {many && (
+            <div className="filters">
+              <SearchField
+                label={t("searchProjects")}
+                title={`${t("searchProjects")} (${shortcut("Mod+F")})`}
+                clear={t("clearSearch")}
+                value={search}
+                onChange={setSearch}
+              />
             </div>
           )}
-        </div>
-      ) : (
-        <div className="split">
-          <ul className="index" data-scroll="" aria-label={t("projects")}>
-            {shown.length === 0 && (
-              <li className="empty">
-                <p>{t("noResults", { text: wanted })}</p>
-              </li>
-            )}
-            {shown.map((project, index) => (
-              <Entry
-                key={project.id}
-                project={project}
-                chosen={project.id === chosen.id}
-                onChoose={() => go({ name: "projects", id: project.id })}
-                reorder={
-                  all.length > 1 && !wanted && order === "manual"
-                    ? {
-                        onMove: (step) => {
-                          const other = shown[index + step];
-                          // Pinned projects stay above the others.
-                          if (other && other.pinned === project.pinned)
-                            run(() => backend.moveProject(project.id, other.id));
-                        },
-                        onDrop: (target) => run(() => backend.moveProject(project.id, target)),
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </ul>
-          <Detail key={chosen.id} project={chosen} />
-        </div>
+          {shown.length === 0 ? (
+            <Empty title={t("noResults", { text: wanted })} />
+          ) : (
+            <ProjectList
+              full
+              projects={shown}
+              used={used}
+              chosen={chosen?.id}
+              onChoose={(next) => go({ name: "projects", id: next === id ? undefined : next })}
+              reorder={all.length > 1 && !wanted && order === "manual" ? reorder : undefined}
+            />
+          )}
+        </>
       )}
     </Page>
-  );
-}
-
-function Entry({
-  project,
-  chosen,
-  onChoose,
-  reorder,
-}: {
-  project: Project;
-  chosen: boolean;
-  onChoose: () => void;
-  reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
-}) {
-  const { t } = useI18n();
-  const { accounts, state } = useShell();
-  const account = accounts.find((a) => a.id === project.accountId);
-  const entry = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (chosen) entry.current?.scrollIntoView({ block: "nearest" });
-  }, [chosen]);
-  const attention =
-    state.missing.includes(project.id) || project.id in state.suggestions || !account;
-  return (
-    <li ref={entry} className="entry" data-item="project" data-id={project.id}>
-      {reorder && <Grip name={project.name} {...reorder} />}
-      <button aria-current={chosen ? "true" : undefined} onClick={onChoose}>
-        <span className="entry-name">
-          {project.pinned && <Pin aria-label={t("pinned")} />}
-          <span>{project.name}</span>
-        </span>
-        <span className="entry-more" data-color={account?.color}>
-          <i className="dot" data-empty={!account || undefined} />
-          <span>{account?.name ?? t("chooseAccount")}</span>
-          {isRemote(project.path) && <span className="tag">{onSsh(project.path) ? "SSH" : "WSL"}</span>}
-          {attention && <i className="flag" title={t("needsAttention")} />}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function Detail({ project }: { project: Project }) {
-  const { t, language } = useI18n();
-  const shown = usePrivate();
-  const { accounts, state, ready, now, open } = useShell();
-  const [opening, setOpening] = useState(false);
-  const pane = useRef<HTMLElement>(null);
-  const { items, windows } = useProjectMenu(project);
-  const account = accounts.find((a) => a.id === project.accountId);
-  const usable = ready && !!account && !opening && !state.missing.includes(project.id);
-  const start = async (how?: "resume") => {
-    setOpening(true);
-    await open(project, how);
-    setOpening(false);
-  };
-  const modes = { plan: "modePlan", "accept-edits": "modeEdits", auto: "modeAuto" } as const;
-  return (
-    <section ref={pane} className="pane" data-scroll="" aria-labelledby="project-name">
-      <h2 id="project-name">{project.name}</h2>
-      <p className="path" title={shown(project.path)}>
-        {shown(project.path)}
-      </p>
-      <div className="actions">
-        <button className="button primary" disabled={!usable} onClick={() => start()}>
-          <SquareTerminal />
-          {t("open")}
-        </button>
-        {state.resumable.includes(project.id) && (
-          <button className="button" disabled={!usable} onClick={() => start("resume")}>
-            <Play />
-            {t("resume")}
-          </button>
-        )}
-        <AccountPicker project={project} />
-        <Menu label={t("projectActions", { name: project.name })} area={pane} items={items} />
-      </div>
-      <ProjectNotes project={project} />
-      <ProjectDetail key={project.id} project={project} />
-      <dl className="facts">
-        <div>
-          <dt>{t("lastOpened")}</dt>
-          <dd>{project.lastOpenedAt ? ago(language, project.lastOpenedAt, now) : t("neverOpened")}</dd>
-        </div>
-        <div>
-          <dt>{t("model")}</dt>
-          <dd>{project.model?.name ?? t("modelDefault")}</dd>
-        </div>
-        <div>
-          <dt>{t("permissionMode")}</dt>
-          <dd>{project.mode ? t(modes[project.mode]) : t("modelDefault")}</dd>
-        </div>
-        {project.args && (
-          <div>
-            <dt>{t("moreArgs")}</dt>
-            <dd>
-              <code>{shown(project.args)}</code>
-            </dd>
-          </div>
-        )}
-      </dl>
-      {windows}
-    </section>
   );
 }

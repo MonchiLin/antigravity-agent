@@ -1,40 +1,35 @@
-import { Button, Cell, Empty, Group, IconButton, Letter, Line, List, Page, Spark } from "@antigravity-agent/ui";
+import { Button, Cell, Empty, Group, IconButton, Line, List, Page } from "@antigravity-agent/ui";
 import {
   ArrowRightLeft,
-  Folder,
   FolderPlus,
   FolderX,
   Hourglass,
   ListChecks,
-  LoaderCircle,
   LogIn,
   type LucideIcon,
-  Play,
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
-import { backend, type Project, type Used } from "../backend";
+import { type ReactNode, useContext, useState } from "react";
+import { backend } from "../backend";
 import { AccountDetails } from "../components/AccountDetails";
 import { AccountList } from "../components/AccountList";
 import { Guide, type Step } from "../components/Guide";
+import { ProjectList } from "../components/ProjectList";
 import { HelpLink, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
-import { ago, describe, duration, moment, useI18n } from "../i18n";
+import { describe, duration, moment, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { left, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
-import { plainPath } from "../talks";
 import { waiting } from "../tasks";
+import { useUsed } from "../used";
 import { Doing, ShowTask } from "./Tasks";
 
 const RECENT = 7;
-/** The days of the small bars. */
-const DAYS = 14;
 /** More than this would push the rest of the page out of sight. */
 const FIRST = 3;
-const HOUR = 3_600_000;
 
 type Item = { id: string; icon: LucideIcon; bad?: boolean; title: string; text: ReactNode; action: ReactNode };
 
@@ -269,7 +264,7 @@ export function Home({ steps }: { steps: Step[] | null }) {
             </Button>
           }
         >
-          <ProjectList projects={recent} used={used} />
+          <ProjectList projects={recent} used={used} onChoose={(id) => go({ name: "projects", id })} />
         </Group>
       )}
       {!steps && accounts.length === 0 && (
@@ -277,117 +272,4 @@ export function Home({ steps }: { steps: Step[] | null }) {
       )}
     </Page>
   );
-}
-
-function ProjectList({ projects, used }: { projects: Project[]; used: Used[] }) {
-  const { t, language } = useI18n();
-  const shown = usePrivate();
-  const { accounts, state, ready, open, go, now } = useShell();
-  const [opening, setOpening] = useState<string | null>(null);
-  const days = useMemo(() => {
-    const first = new Date(dayOf(Date.now()));
-    first.setDate(first.getDate() - DAYS + 1);
-    const byFolder = new Map<string, number[]>();
-    for (const item of used) {
-      const day = Math.round((dayOf(item.at * 1000) - first.getTime()) / (24 * HOUR));
-      if (item.folder === null || day < 0) continue;
-      const key = plainPath(item.folder);
-      const list = byFolder.get(key) ?? Array<number>(DAYS).fill(0);
-      list[day] += item.input + item.cached + item.output;
-      byFolder.set(key, list);
-    }
-    return byFolder;
-  }, [used]);
-  const start = async (project: Project, how?: "resume") => {
-    setOpening(project.id);
-    await open(project, how);
-    setOpening(null);
-  };
-  return (
-    <List
-      label={t("recentProjects")}
-      columns={[
-        { id: "name", width: "minmax(0, 1.2fr)" },
-        { id: "state", width: "minmax(0, 1fr)", from: 360 },
-        { id: "days", width: "68px", from: 600 },
-        { id: "at", width: "76px", from: 440 },
-        { id: "open", width: "96px", end: true },
-      ]}
-    >
-      {projects.map((project) => {
-        const account = accounts.find((a) => a.id === project.accountId);
-        const task = state.tasks.find(
-          (item) => item.state !== "idle" && item.folder !== null && plainPath(item.folder) === plainPath(project.path),
-        );
-        const usable = ready && !!account && !state.missing.includes(project.id);
-        const values = days.get(plainPath(project.path));
-        return (
-          <Line key={project.id} name={project.name} open={() => go({ name: "projects", id: project.id })}>
-            <Cell>
-              {task?.state === "waiting" ? (
-                <ListChecks className="need-icon" />
-              ) : task ? (
-                <LoaderCircle className="work-icon" />
-              ) : (
-                <Folder className="line-icon" />
-              )}
-              <strong title={shown(project.path)}>{project.name}</strong>
-            </Cell>
-            <Cell from={360}>
-              {task ? (
-                <span className={task.state === "waiting" ? "soon" : "at-work"}>
-                  {t(task.state === "waiting" ? "talkWaiting" : "talkWorking")}{" "}
-                  {duration(language, now - (task.changed ?? task.since) * 1000)}
-                </span>
-              ) : (
-                account && (
-                  <>
-                    <Letter name={account.name} hue={account.color} />
-                    <span>{account.name}</span>
-                  </>
-                )
-              )}
-            </Cell>
-            <Cell from={600}>{values && <Spark name={t("lastDays", { n: DAYS })} values={values} />}</Cell>
-            <Cell soft from={440}>
-              {project.lastOpenedAt ? ago(language, project.lastOpenedAt, now) : ""}
-            </Cell>
-            <Cell end>
-              {state.resumable.includes(project.id) && (
-                <IconButton
-                  small
-                  name={`${t("resume")}: ${project.name}`}
-                  disabled={!usable || opening === project.id}
-                  onClick={() => start(project, "resume")}
-                >
-                  <Play />
-                </IconButton>
-              )}
-              <Button
-                small
-                kind="quiet"
-                aria-label={`${t("open")}: ${project.name}`}
-                disabled={!usable}
-                busy={opening === project.id}
-                onClick={() => start(project)}
-              >
-                {t("open")}
-              </Button>
-            </Cell>
-          </Line>
-        );
-      })}
-    </List>
-  );
-}
-
-/** What all accounts used, looked at again after each check of the quota. */
-function useUsed() {
-  const { state } = useShell();
-  const [used, setUsed] = useState<Used[]>([]);
-  const checked = Math.max(0, ...state.accounts.map((a) => a.quota?.updatedAt ?? 0));
-  useEffect(() => {
-    backend.tokenUsage().then(setUsed, () => {});
-  }, [checked]);
-  return used;
 }

@@ -605,3 +605,95 @@
   border: 0;
   outline: 0;
 }
+
+/* Details of a project */
+.details-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--ui-mid);
+  background: color-mix(in srgb, var(--ui-ink) 6%, transparent);
+  border-radius: 11px;
+}
+
+.details-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.details-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.pin {
+  width: 12px;
+  height: 12px;
+}
+
+.numbers,
+.facts-list {
+  margin: 0;
+}
+
+.numbers :is(dt, dd),
+.facts-list :is(dt, dd) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+:is(.numbers, .facts-list) dt {
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.numbers dd {
+  font: var(--ui-text-title);
+}
+
+.facts-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 4px 0;
+}
+
+.facts-list dd {
+  text-align: end;
+}
+
+.facts-list code {
+  font: 12px/20px var(--ui-mono);
+}
+
+.day h3 {
+  margin: 0;
+  padding-top: 10px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.two-rows > span > span:not([class]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-line .context {
+  gap: 4px;
+  color: var(--ui-soft);
+}
+
+.dialog-form {
+  display: grid;
+  gap: 16px;
+}

@@ -1,5 +1,5 @@
 import { Button, type Message, Note } from "@antigravity-agent/ui";
-import { ArrowDownWideNarrow, ArrowLeft, Ellipsis, ExternalLink, GripVertical, Search, X } from "lucide-react";
+import { ArrowLeft, Ellipsis, ExternalLink, GripVertical, Search, X } from "lucide-react";
 import {
   createContext,
   type PointerEvent,
@@ -528,36 +528,6 @@ export function Grip({
     >
       <GripVertical />
     </button>
-  );
-}
-
-/** An icon that opens the system's list of choices. */
-export function OrderMenu<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: [T, string][];
-  onChange: (value: T) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <span className="icon-button order" data-active={value !== options[0]?.[0] || undefined}>
-      <ArrowDownWideNarrow />
-      <select
-        title={t("order")}
-        aria-label={t("order")}
-        value={value}
-        onChange={(event) => onChange(event.target.value as T)}
-      >
-        {options.map(([id, label]) => (
-          <option key={id} value={id}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </span>
   );
 }
 
