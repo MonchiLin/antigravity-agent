@@ -278,6 +278,10 @@ pub struct Settings {
     pub zoom: u32,
     /// Names of the groups of models whose quota isn't shown or acted on.
     pub hidden_models: Vec<String>,
+    /// Look for a new version of this app once a day.
+    pub check_updates: bool,
+    /// A version the user doesn't want to hear about again.
+    pub skipped_version: Option<String>,
     /// The steps for new users were closed or finished.
     pub guide_done: bool,
     /// Leave out addresses and user names, for screenshots.
@@ -299,6 +303,8 @@ impl Default for Settings {
             quota_alerts: true,
             hide_private: false,
             guide_done: false,
+            check_updates: true,
+            skipped_version: None,
             zoom: 100,
             theme: Theme::System,
             hidden_models: Vec::new(),

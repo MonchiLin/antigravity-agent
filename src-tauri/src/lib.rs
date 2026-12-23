@@ -35,6 +35,7 @@ use store::{look_for_folders, publish, snapshot, store, update, Store};
 
 /// Given when the system starts the app at login.
 const IN_TRAY: &str = "--in-tray";
+const RELEASES: &str = "https://github.com/MonchiLin/antigravity-agent/releases";
 const DOWNLOAD_PAGE: &str = "https://antigravity.google/download";
 
 #[tauri::command]
@@ -501,6 +502,21 @@ async fn install_agy(app: AppHandle) -> Result<()> {
 }
 
 #[tauri::command]
+async fn open_release_notes(app: AppHandle, version: String) -> Result<()> {
+    let version = version.trim_start_matches('v');
+    // Comes from the network and becomes part of a link.
+    if !version
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c))
+    {
+        return Err(Problem::new("browser_failed"));
+    }
+    app.opener()
+        .open_url(format!("{RELEASES}/tag/v{version}"), None::<&str>)
+        .map_err(|_| Problem::new("browser_failed"))
+}
+
+#[tauri::command]
 async fn open_data_folder(app: AppHandle) -> Result<()> {
     app.opener()
         .open_path(store(&app).root.to_string_lossy(), None::<&str>)
@@ -649,6 +665,7 @@ pub fn run() {
             open_download_page,
             open_help_link,
             open_data_folder,
+            open_release_notes,
             dismiss_recovery,
         ])
         .build(tauri::generate_context!())

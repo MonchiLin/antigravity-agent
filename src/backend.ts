@@ -84,6 +84,8 @@ export type Settings = {
   quotaAlerts: boolean;
   hidePrivate: boolean;
   guideDone: boolean;
+  checkUpdates: boolean;
+  skippedVersion: string | null;
   theme: "system" | "light" | "dark";
   /** Size of the interface in percent. */
   zoom: number;
@@ -204,6 +206,7 @@ export const backend = {
   installAgy: () => invoke<void>("install_agy"),
   /** Google's page for verifying an account or appealing; without an ID, for the sign-in that just failed. */
   openHelpLink: (accountId: string | null) => invoke<void>("open_help_link", { accountId }),
+  openReleaseNotes: (version: string) => invoke<void>("open_release_notes", { version }),
   openDataFolder: () => invoke<void>("open_data_folder"),
   dismissRecovery: () => invoke<void>("dismiss_recovery"),
   openDownloadPage: () => invoke<void>("open_download_page"),

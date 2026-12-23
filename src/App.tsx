@@ -15,6 +15,7 @@ import { type Notice, NoticeBar, Notify, OrderMenu, ProblemNote } from "./compon
 import { describe, I18n, type Key, resolveLanguage, translator } from "./i18n";
 import { Privacy } from "./privacy";
 import { shortcut, useShortcuts } from "./shortcuts";
+import { useUpdates } from "./updates";
 
 type Open =
   | { kind: "signIn"; account: Account | null }
@@ -154,6 +155,8 @@ export function App() {
   const actions = useRef<Record<string, (() => void) | undefined>>({});
   useShortcuts(actions);
 
+  const updates = useUpdates(state?.settings.checkUpdates ?? false);
+
   if (!state) return problem && <ProblemNote problem={problem} />;
 
   const { projects, agy } = state;
@@ -228,6 +231,13 @@ export function App() {
   // An agy that is known already stays usable while it is checked again.
   const checking = state.detecting && !state.installing && !ready;
   const busyWith = checking ? t("detectingAgy") : null;
+  const offered =
+    updates.state.kind === "installing" ||
+    (updates.state.kind === "available" &&
+      updates.state.update.version !== state.settings.skippedVersion)
+      ? updates.state
+      : null;
+
   const first = projects.find((p) => p.accountId) ?? projects[0];
   const steps: Step[] = [
     {
@@ -351,6 +361,51 @@ export function App() {
             problem={state.unexplained}
             onDismiss={() => run(backend.explained)}
           />
+        )}
+        {offered && (
+          <div className="notice" role="status">
+            <div>
+              <strong>{t("updateReady", { version: offered.update.version })}</strong>
+              <p>
+                {t(
+                  offered.kind === "available" && offered.failed
+                    ? "updateBroken"
+                    : "updateReadyHint",
+                )}
+              </p>
+            </div>
+            <button
+              className="button primary"
+              disabled={offered.kind === "installing"}
+              onClick={() => updates.install(offered.update)}
+            >
+              {offered.kind !== "installing"
+                ? t(offered.failed ? "tryAgain" : "updateInstall")
+                : offered.progress === null
+                  ? t("installing")
+                  : t("updateProgress", { percent: offered.progress })}
+            </button>
+            <button
+              className="button"
+              onClick={() => run(() => backend.openReleaseNotes(offered.update.version))}
+            >
+              {t("updateNotes")}
+            </button>
+            <button
+              className="button"
+              disabled={offered.kind === "installing"}
+              onClick={() =>
+                run(() =>
+                  backend.saveSettings({
+                    ...state.settings,
+                    skippedVersion: offered.update.version,
+                  }),
+                )
+              }
+            >
+              {t("updateSkip")}
+            </button>
+          </div>
         )}
         {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
 
@@ -612,7 +667,9 @@ export function App() {
         />
       )}
       {talking && <ConversationsDialog account={talking} onClose={close} />}
-      {open?.kind === "settings" && <SettingsDialog state={state} onClose={close} />}
+      {open?.kind === "settings" && (
+        <SettingsDialog state={state} updates={updates} onClose={close} />
+      )}
       </Notify>
       </Privacy>
     </I18n>
