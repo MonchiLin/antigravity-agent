@@ -1,0 +1,347 @@
+[data-level] {
+  --level: var(--ui-teal);
+}
+
+[data-level="low"] {
+  --level: var(--ui-gold);
+}
+
+[data-level="least"] {
+  --level: var(--ui-red);
+}
+
+.ui-meter {
+  --level: var(--ui-soft);
+  display: block;
+  flex: 1;
+  min-width: 16px;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--level) 18%, transparent);
+  border-radius: 2px;
+}
+
+.ui-meter[data-level="enough"] {
+  --level: var(--ui-teal);
+}
+
+.ui-meter[data-level="low"] {
+  --level: var(--ui-gold);
+}
+
+.ui-meter[data-level="least"] {
+  --level: var(--ui-red);
+}
+
+.ui-meter i {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+  background: var(--level);
+  border-radius: 2px;
+}
+
+.ui-meter[data-faded] {
+  opacity: 0.62;
+}
+
+.ui-ring {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: var(--level);
+  stroke-width: 2.2;
+  rotate: -90deg;
+}
+
+.ui-ring circle:first-child {
+  opacity: 0.22;
+}
+
+.ui-spark {
+  flex: none;
+  fill: color-mix(in srgb, var(--ui-soft) 45%, transparent);
+}
+
+.ui-spark [data-last] {
+  fill: var(--ui-teal);
+}
+
+:is(.ui-curve, .ui-bars, .ui-heat) {
+  font: var(--ui-text-tiny);
+  color: var(--ui-soft);
+}
+
+:is(.ui-curve, .ui-bars, .ui-heat) :is(p, ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(.ui-curve, .ui-bars, .ui-heat) > [role="slider"] {
+  position: relative;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+
+:is(.ui-curve, .ui-bars, .ui-heat) > [role="slider"]:focus-visible {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: 4px;
+}
+
+:is(.ui-curve, .ui-bars) > p {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  min-height: 18px;
+  margin-top: 4px;
+}
+
+/* Curve */
+.ui-curve > [role="slider"] {
+  height: 96px;
+}
+
+.ui-curve svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+
+.ui-curve path {
+  vector-effect: non-scaling-stroke;
+}
+
+.ui-curve stop {
+  stop-color: var(--level);
+}
+
+.ui-curve-grid {
+  stroke: var(--ui-line);
+}
+
+.ui-curve-base {
+  stroke: var(--ui-edge);
+}
+
+.ui-curve :is(.ui-curve-past, .ui-curve-ahead) {
+  stroke: var(--level);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ui-curve .ui-curve-ahead {
+  stroke-width: 1.5;
+  stroke-dasharray: 1 4.5;
+}
+
+.ui-curve-line,
+.ui-curve-spot {
+  position: absolute;
+  pointer-events: none;
+}
+
+.ui-curve-line {
+  inset-block: 6%  0;
+  width: 1px;
+  background: var(--ui-edge);
+}
+
+.ui-curve-spot {
+  box-sizing: content-box;
+  width: 8px;
+  height: 8px;
+  translate: -50% -50%;
+  background: var(--level);
+  border: 2px solid var(--ui-panel);
+  border-radius: 50%;
+}
+
+.ui-curve > p span:nth-child(2):not([data-now]) {
+  margin-left: auto;
+}
+
+.ui-curve > p span[data-now] {
+  position: absolute;
+  translate: -50%;
+}
+
+/* Bars */
+.ui-bars > [role="slider"] {
+  height: 140px;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--ui-line), var(--ui-line)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--ui-line), var(--ui-line)) 0 50% / 100% 1px no-repeat;
+  border-bottom: 1px solid var(--ui-edge);
+}
+
+.ui-bars-scale {
+  position: absolute;
+  right: 0;
+  padding-left: 6px;
+}
+
+.ui-bars ol {
+  display: flex;
+  height: 100%;
+  margin-right: 44px;
+}
+
+.ui-bars ol li {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-bars i {
+  --hue: var(--ui-teal);
+}
+
+.ui-bars ol i {
+  flex: none;
+  width: min(24px, 100% - 2px);
+  box-sizing: border-box;
+  min-height: 2px;
+  background: var(--hue);
+}
+
+.ui-bars ol i:last-child {
+  border-radius: 4px 4px 0 0;
+}
+
+/* With one account, only today or what is looked at has the full colour. */
+.ui-bars:not([data-mixed]) li:not([data-at], [data-last]) i {
+  background: color-mix(in srgb, var(--hue) 38%, var(--ui-panel));
+}
+
+/* With more, the others step back while one is looked at. */
+.ui-bars[data-mixed] ol:has([data-at]) li:not([data-at]) i {
+  opacity: 0.4;
+}
+
+.ui-bars > p {
+  margin-right: 44px;
+}
+
+.ui-bars > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font: var(--ui-text-small);
+}
+
+.ui-bars > ul li,
+.ui-tip span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-bars > ul i,
+.ui-tip i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--hue);
+  border-radius: 2px;
+}
+
+.ui-tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  margin: 0 8px;
+  padding: 6px 10px;
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-soft);
+  white-space: nowrap;
+  pointer-events: none;
+  background: light-dark(#ffffff, #20282a);
+  border-radius: var(--ui-round);
+  box-shadow: var(--ui-shadow-float);
+}
+
+.ui-tip :is(strong, b) {
+  font-weight: 500;
+  color: var(--ui-ink);
+}
+
+.ui-tip b {
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+/* Heat map */
+.ui-heat > [role="slider"] {
+  display: flex;
+  gap: 3px;
+}
+
+.ui-heat > div > div {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+  max-width: 16px;
+}
+
+.ui-heat span {
+  width: 0;
+  height: 18px;
+  white-space: nowrap;
+}
+
+.ui-heat i {
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--ui-teal) var(--much), var(--none));
+  border-radius: 3px;
+  --none: color-mix(in srgb, var(--ui-ink) 6%, var(--ui-panel));
+  --much: 0%;
+}
+
+.ui-heat i[data-step="1"] {
+  --much: 28%;
+}
+
+.ui-heat i[data-step="2"] {
+  --much: 50%;
+}
+
+.ui-heat i[data-step="3"] {
+  --much: 74%;
+}
+
+.ui-heat i[data-step="4"] {
+  --much: 100%;
+}
+
+.ui-heat i[data-at] {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: 0;
+}
+
+.ui-heat > p {
+  margin-top: 8px;
+  font: var(--ui-text-small);
+}
+
+@media (forced-colors: active) {
+  :is(.ui-meter, .ui-bars, .ui-heat, .ui-curve-spot) {
+    forced-color-adjust: none;
+  }
+
+  .ui-meter {
+    outline: 1px solid CanvasText;
+  }
+}
