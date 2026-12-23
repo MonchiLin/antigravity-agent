@@ -1,20 +1,24 @@
-//! Tells the user when agy has finished a task in a terminal, or waits for an answer.
-//! Reads the states agy saves about its conversations, and changes nothing.
+//! Follows what agy is at work on, and tells the user when a task in a terminal has
+//! finished or waits for an answer. Reads the states agy saves about its
+//! conversations, and changes nothing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, OpenFlags};
+use serde::Serialize;
 use tauri::AppHandle;
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
 
 use crate::alerts;
 use crate::lang::pick;
-use crate::model::Account;
+use crate::model::{now, Account};
 use crate::search::folder;
-use crate::store::store;
+use crate::store::{publish, store};
+use crate::talks::{self, Place, State, Tool};
 
-const DATA: &str = ".gemini/antigravity-cli";
 const PAUSE: Duration = Duration::from_secs(3);
 /// The user is most likely still looking at shorter tasks.
 const SHORT: Duration = Duration::from_secs(15);
@@ -23,15 +27,40 @@ const ANSWER: Duration = Duration::from_secs(6);
 /// How agy saves the state of a step.
 const CANCELED: i64 = 6;
 pub const WAITING: i64 = 9;
+/// Ended tasks that are still listed.
+const KEPT: usize = 20;
+
+/// Something agy works on or has worked on since this app was started.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub account_id: String,
+    /// Of the conversation.
+    pub id: String,
+    pub place: Place,
+    pub title: String,
+    pub folder: Option<String>,
+    /// Idle once it has ended.
+    pub state: State,
+    /// When the user asked for it, in seconds since 1970.
+    pub since: u64,
+    /// When it ended or began to wait.
+    pub changed: Option<u64>,
+    /// What agy does right now, or wants to do and asks about.
+    pub doing: Option<Tool>,
+    pub canceled: bool,
+}
+
+type Key = (String, Place, String);
 
 /// A conversation in which agy is at work.
-struct Task {
-    since: Instant,
+struct Active {
+    task: Task,
+    seen: Instant,
     /// Since when it waits for the user.
     waits: Option<Instant>,
     told: bool,
-    canceled: bool,
-    /// It was at work before this app looked, so how long is unknown.
+    /// It was at work before this app looked, so the user may know already.
     old: bool,
 }
 
@@ -39,100 +68,182 @@ struct Seen {
     id: String,
     title: String,
     folder: Option<String>,
+    asked: u64,
     working: bool,
 }
 
 pub fn watch(app: &AppHandle) {
-    let mut tasks: HashMap<(String, String), Task> = HashMap::new();
+    let mut active: HashMap<Key, Active> = HashMap::new();
+    let mut ended: Vec<Task> = Vec::new();
     let mut first = true;
     loop {
-        std::thread::sleep(PAUSE);
-        let accounts: Vec<(Account, PathBuf)> = {
+        let (accounts, apps, alerts) = {
             let store = store(app);
             let data = store.data();
-            if !data.settings.task_alerts {
-                tasks.clear();
-                first = true;
-                continue;
-            }
-            data.accounts
+            let accounts: Vec<(Account, PathBuf)> = data
+                .accounts
                 .iter()
                 .filter(|a| !a.paused)
                 .map(|a| (a.clone(), store.account_home(&a.id)))
-                .collect()
+                .collect();
+            let apps = store.running.lock().unwrap().clone();
+            (accounts, apps, data.settings.task_alerts)
         };
-        for (account, home) in accounts {
-            // Without a list there are no conversations yet.
-            for seen in list(&home).unwrap_or_default() {
-                look(app, &account, &home, seen, &mut tasks, first);
+        let mut present: HashSet<Key> = HashSet::new();
+        for (account, home) in &accounts {
+            for place in Place::ALL {
+                let data = home.join(place.data());
+                let Ok(list) = list(&data) else {
+                    // There is none yet, or agy is writing it.
+                    present.extend(
+                        active
+                            .keys()
+                            .filter(|(id, p, _)| *id == account.id && *p == place)
+                            .cloned(),
+                    );
+                    continue;
+                };
+                for seen in list {
+                    let key = (account.id.clone(), place, seen.id.clone());
+                    let open = match place {
+                        Place::Terminal => talks::is_open(&data, &seen.id),
+                        Place::App => apps.contains(&account.id),
+                    };
+                    if seen.working && open {
+                        let task = active
+                            .entry(key.clone())
+                            .or_insert_with(|| begin(&account.id, place, &seen, first));
+                        follow(task, &data, seen);
+                        if alerts && place == Place::Terminal {
+                            remind(app, account, task);
+                        }
+                        present.insert(key);
+                    } else if let Some(mut done) = active.remove(&key) {
+                        // The cancellation can come right before the end.
+                        done.task.canceled |= last_step(&data, &seen.id) == Some(CANCELED);
+                        // Closing the terminal ends it too, and the user did that.
+                        let closed = seen.working;
+                        if alerts
+                            && place == Place::Terminal
+                            && !done.task.canceled
+                            && !closed
+                            && !done.old
+                            && done.seen.elapsed() >= SHORT
+                        {
+                            tell(app, account, &done.task, false);
+                        }
+                        done.task.canceled |= closed;
+                        done.task.state = State::Idle;
+                        done.task.changed = Some(now());
+                        done.task.doing = None;
+                        ended.insert(0, done.task);
+                    }
+                }
             }
         }
+        active.retain(|key, _| present.contains(key));
+        // One that goes on isn't over.
+        ended.retain(|task| {
+            accounts.iter().any(|(a, _)| a.id == task.account_id)
+                && !active.contains_key(&(task.account_id.clone(), task.place, task.id.clone()))
+        });
+        let mut once = HashSet::new();
+        ended.retain(|task| once.insert(task.id.clone()));
+        ended.truncate(KEPT);
         first = false;
+
+        let mut all: Vec<Task> = active.values().map(|a| a.task.clone()).collect();
+        // Those that wait first, and of them the one that has waited longest.
+        all.sort_by_key(|t| (t.state != State::Waiting, t.changed, t.since));
+        all.extend(ended.iter().cloned());
+        let changed = {
+            let store = store(app);
+            let mut shown = store.tasks.lock().unwrap();
+            let changed = *shown != all;
+            *shown = all;
+            changed
+        };
+        if changed {
+            publish(app);
+        }
+        std::thread::sleep(PAUSE);
     }
 }
 
-fn look(
-    app: &AppHandle,
-    account: &Account,
-    home: &Path,
-    seen: Seen,
-    tasks: &mut HashMap<(String, String), Task>,
-    first: bool,
-) {
-    let key = (account.id.clone(), seen.id.clone());
-    if !seen.working {
-        if let Some(task) = tasks.remove(&key) {
-            // The cancellation can come right before the end.
-            let canceled = task.canceled || last_step(&home.join(DATA), &seen.id) == Some(CANCELED);
-            if !canceled && !task.old && task.since.elapsed() >= SHORT {
-                tell(app, account, &seen, false);
-            }
-        }
-        return;
-    }
-    let task = tasks.entry(key).or_insert_with(|| Task {
-        since: Instant::now(),
+fn begin(account: &str, place: Place, seen: &Seen, old: bool) -> Active {
+    Active {
+        task: Task {
+            account_id: account.to_owned(),
+            id: seen.id.clone(),
+            place,
+            title: String::new(),
+            folder: None,
+            state: State::Working,
+            since: seen.asked,
+            changed: None,
+            doing: None,
+            canceled: false,
+        },
+        seen: Instant::now(),
         waits: None,
         told: false,
-        canceled: false,
-        old: first,
-    });
-    match last_step(&home.join(DATA), &seen.id) {
-        Some(WAITING) => {
-            let waits = *task.waits.get_or_insert_with(Instant::now);
-            if !task.told && !task.old && waits.elapsed() >= ANSWER {
-                task.told = true;
-                tell(app, account, &seen, true);
-            }
+        old,
+    }
+}
+
+fn follow(active: &mut Active, data: &Path, seen: Seen) {
+    let step = last_step(data, &seen.id);
+    let task = &mut active.task;
+    task.doing = talks::doing(data, &seen.id);
+    task.title = seen.title;
+    task.folder = seen.folder;
+    task.since = seen.asked;
+    if step == Some(WAITING) {
+        if active.waits.is_none() {
+            active.waits = Some(Instant::now());
+            task.changed = Some(now());
         }
-        step => {
-            // It goes on, so the next question is a new one.
-            if step.is_some() {
-                task.waits = None;
-                task.told = false;
-                task.old = false;
-            }
-            task.canceled = step == Some(CANCELED);
+        task.state = State::Waiting;
+    } else {
+        task.state = State::Working;
+        // It goes on, so the next question is a new one.
+        if step.is_some() {
+            active.waits = None;
+            active.told = false;
+            active.old = false;
+            task.changed = None;
         }
+        task.canceled = step == Some(CANCELED);
+    }
+}
+
+fn remind(app: &AppHandle, account: &Account, active: &mut Active) {
+    let waited = active.waits.is_some_and(|since| since.elapsed() >= ANSWER);
+    if waited && !active.told && !active.old {
+        active.told = true;
+        tell(app, account, &active.task, true);
     }
 }
 
 /// The conversations agy used last. Those of its helpers aren't the user's concern.
-fn list(home: &Path) -> rusqlite::Result<Vec<Seen>> {
-    let db = open(&home.join(DATA).join("conversation_summaries.db"))?;
+fn list(data: &Path) -> rusqlite::Result<Vec<Seen>> {
+    let db = open(&data.join("conversation_summaries.db"))?;
     let mut query = db.prepare(
-        "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris, status
+        "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris, status,
+                last_user_input_time
          from conversation_summaries where nesting_depth = 0
          order by last_modified_time desc limit 20",
     )?;
     let rows = query.query_map([], |row| {
-        let folders: String = row.get(2)?;
-        let status: String = row.get(3)?;
+        let status: String = row.get::<_, Option<String>>(3)?.unwrap_or_default();
+        let asked: String = row.get::<_, Option<String>>(4)?.unwrap_or_default();
         Ok(Seen {
             id: row.get(0)?,
-            title: row.get(1)?,
-            folder: folder(&folders),
-            working: status == "CASCADE_RUN_STATUS_RUNNING",
+            title: row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+            folder: folder(&row.get::<_, Option<String>>(2)?.unwrap_or_default()),
+            asked: OffsetDateTime::parse(&asked.replacen(' ', "T", 1), &Rfc3339)
+                .map_or_else(|_| now(), |at| at.unix_timestamp().max(0).cast_unsigned()),
+            working: status == talks::RUNNING,
         })
     })?;
     Ok(rows
@@ -168,11 +279,46 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     Ok(db)
 }
 
-fn tell(app: &AppHandle, account: &Account, seen: &Seen, waits: bool) {
+/// Brings the terminal of a task to the front, if it can be found.
+pub async fn show(app: &AppHandle, account_id: &str, id: &str) -> bool {
+    let wanted = {
+        let store = store(app);
+        let data = store.data();
+        let tasks = store.tasks.lock().unwrap();
+        let task = tasks
+            .iter()
+            .find(|t| t.account_id == account_id && t.id == id && t.place == Place::Terminal);
+        let account = data.accounts.iter().find(|a| a.id == account_id);
+        task.zip(account).map(|(task, account)| {
+            let project = task.folder.as_deref().and_then(|folder| {
+                let wanted = crate::switch::plain(Path::new(folder));
+                data.projects
+                    .iter()
+                    .find(|p| crate::switch::plain(Path::new(&p.path)) == wanted)
+            });
+            (
+                crate::launch::title(project.map_or("", |p| &p.name), &account.name),
+                store.account_home(account_id).join(Place::Terminal.data()),
+                data.settings.terminal.clone(),
+            )
+        })
+    };
+    let (Some((title, data, terminal)), id) = (wanted, id.to_owned()) else {
+        return false;
+    };
+    let terminal = terminal
+        .or_else(|| crate::launch::terminals().first().map(|t| t.id.to_owned()))
+        .unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || crate::focus::show(&title, &data, &id, &terminal))
+        .await
+        .unwrap_or(false)
+}
+
+fn tell(app: &AppHandle, account: &Account, task: &Task, waits: bool) {
     let (project, private) = {
         let store = store(app);
         let data = store.data();
-        let folder = seen.folder.as_deref().map(Path::new);
+        let folder = task.folder.as_deref().map(Path::new);
         let known = folder.and_then(|folder| {
             let wanted = crate::switch::plain(folder);
             data.projects
@@ -201,7 +347,7 @@ fn tell(app: &AppHandle, account: &Account, seen: &Seen, waits: bool) {
         format!("{project} · {what}")
     };
     let mut body = account.name.clone();
-    let about = seen.title.lines().next().unwrap_or_default().trim();
+    let about = task.title.lines().next().unwrap_or_default().trim();
     if !private && !about.is_empty() {
         let short: String = about.chars().take(80).collect();
         body = format!("{body} · {short}");

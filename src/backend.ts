@@ -156,6 +156,24 @@ export type Tool = { name: string; about: string };
 export type Block =
   | { kind: "user" | "agent" | "error"; at: string; text: string }
   | { kind: "tools"; at: string; tools: Tool[] };
+/** Something agy works on or has worked on since this app was started. */
+export type Task = {
+  accountId: string;
+  /** Of the conversation. */
+  id: string;
+  place: Place;
+  title: string;
+  folder: string | null;
+  /** Idle once it has ended. */
+  state: Talk["state"];
+  /** When the user asked for it, in seconds since 1970. */
+  since: number;
+  /** When it ended or began to wait. */
+  changed: number | null;
+  /** What agy does right now, or wants to do and asks about. */
+  doing: Tool | null;
+  canceled: boolean;
+};
 export type TalkContent = {
   blocks: Block[];
   /** The files agy wrote, and how often. */
@@ -227,6 +245,8 @@ export type State = {
   appAccounts: Record<string, AppAccount>;
   /** Accounts whose desktop app is open. */
   running: string[];
+  /** Those that wait for the user first, and those that ended last. */
+  tasks: Task[];
 };
 
 export const ZOOMS = [75, 90, 100, 110, 125, 150];
@@ -276,6 +296,8 @@ export const backend = {
   saveTable: (path: string, text: string) => invoke<void>("save_table", { path, text }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
+  showTerminal: (accountId: string, id: string) =>
+    invoke<void>("show_terminal", { accountId, id }),
   listTalks: () => invoke<Talk[]>("list_talks"),
   readTalk: ({ accountId, place, id }: Talk) =>
     invoke<TalkContent>("read_talk", { accountId, place, id }),

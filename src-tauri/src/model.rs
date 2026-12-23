@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::alerts::{is_past, Alert};
 use crate::hub::AppAccount;
 use crate::switch::Mode;
+use crate::tasks::Task;
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -408,4 +409,6 @@ pub struct Snapshot {
     pub app_accounts: HashMap<String, AppAccount>,
     /// Accounts whose desktop app is open.
     pub running: Vec<String>,
+    /// Those that wait for the user first, and those that ended last.
+    pub tasks: Vec<Task>,
 }

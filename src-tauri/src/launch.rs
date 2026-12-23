@@ -20,6 +20,12 @@ pub enum Start<'a> {
     Browser,
 }
 
+/// The title of the terminal, by which it is found again.
+pub fn title(project: &str, account: &str) -> String {
+    // Windows Terminal splits its arguments at semicolons.
+    format!("{project} · {account}").replace(';', ",")
+}
+
 fn free_port() -> std::io::Result<u16> {
     let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
     Ok(listener.local_addr()?.port())
@@ -133,7 +139,7 @@ pub async fn open_as(
         .filter(|id| terminals.iter().any(|t| t.id == id))
         .or_else(|| terminals.first().map(|t| t.id.to_owned()))
         .ok_or_else(|| Problem::new("terminal_missing"))?;
-    let title = format!("{} · {}", project.name, account.name);
+    let title = title(&project.name, &account.name);
     let mut args: Vec<&str> = Vec::new();
     let port;
     match start {
@@ -259,6 +265,11 @@ fn open(
         script += &format!(" {}", powershell_quote(&native_argument(arg)));
     }
     script.push('\n');
+    // The shell stays open, but the task is no longer in it.
+    script += &format!(
+        "\n$Host.UI.RawUI.WindowTitle = {}\n",
+        powershell_quote(&folder.to_string_lossy())
+    );
     let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
     let shell = ["-NoLogo", "-NoExit", "-EncodedCommand", &encoded];
@@ -266,13 +277,7 @@ fn open(
     let mut command = match windows_terminal().filter(|_| terminal == "wt") {
         Some(wt) => {
             let mut command = Command::new(wt);
-            // Windows Terminal splits its arguments at semicolons.
-            command.args([
-                "new-tab",
-                "--title",
-                &title.replace(';', ","),
-                "powershell.exe",
-            ]);
+            command.args(["new-tab", "--title", title, "powershell.exe"]);
             command
         }
         None => {
@@ -389,7 +394,11 @@ fn open(
         script += &format!(" {}", quote(arg));
     }
     script.push('\n');
-    // Leave a shell open so errors stay readable.
+    // Leave a shell open so errors stay readable. The task is no longer in it.
+    script += &format!(
+        "printf '\\033]0;%s\\007' {}\n",
+        quote(&folder.to_string_lossy())
+    );
     script += "exec \"${SHELL:-/bin/sh}\"\n";
     let file = home.join("open.command");
     std::fs::write(&file, script)?;

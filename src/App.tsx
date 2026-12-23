@@ -26,6 +26,7 @@ import { Home } from "./pages/Home";
 import { Projects, useProjects } from "./pages/Projects";
 import { Settings } from "./pages/Settings";
 import { Talks } from "./pages/Talks";
+import { Tasks } from "./pages/Tasks";
 import { Usage } from "./pages/Usage";
 import { Privacy } from "./privacy";
 import { type Page, type Shell, ShellContext, useShell } from "./shell";
@@ -355,6 +356,7 @@ export function App() {
                     folder={page.folder}
                   />
                 )}
+                {page.name === "tasks" && <Tasks />}
                 {page.name === "usage" && <Usage />}
                 {page.name === "settings" && <Settings section={page.section} />}
                 {account && page.name === "account" && (

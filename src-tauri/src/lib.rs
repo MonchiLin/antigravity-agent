@@ -5,6 +5,7 @@ mod backup;
 mod cli;
 mod desktop;
 mod editors;
+mod focus;
 mod git;
 mod history;
 mod hotkey;
@@ -399,7 +400,8 @@ fn homes(app: &AppHandle) -> Vec<(String, PathBuf)> {
 #[tauri::command]
 async fn list_talks(app: AppHandle) -> Result<Vec<talks::Talk>> {
     let accounts = homes(&app);
-    tauri::async_runtime::spawn_blocking(move || talks::list(&accounts))
+    let apps = store(&app).running.lock().unwrap().clone();
+    tauri::async_runtime::spawn_blocking(move || talks::list(&accounts, &apps))
         .await
         .map_err(|e| Problem::with("unknown", e))
 }
@@ -494,6 +496,16 @@ async fn resume_found(
     };
     let start = launch::Start::Conversation(&conversation_id);
     launch::open_as(&app, &project, start, Some(&account_id)).await
+}
+
+/// Brings the terminal of a task to the front.
+#[tauri::command]
+async fn show_terminal(app: AppHandle, account_id: String, id: String) -> Result<()> {
+    if tasks::show(&app, &account_id, &id).await {
+        Ok(())
+    } else {
+        Err(Problem::new("terminal_gone"))
+    }
 }
 
 /// Starts agy's web page for the project.
@@ -902,6 +914,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             list_talks,
+            show_terminal,
             read_talk,
             export_talk,
             start_sign_in,

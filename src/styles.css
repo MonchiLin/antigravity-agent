@@ -1289,6 +1289,112 @@ code {
   border-top: 1px solid var(--line);
 }
 
+/* Tasks */
+
+.count {
+  padding-left: 3px;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.badge {
+  flex: none;
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--wait);
+  font-size: 11px;
+  line-height: 19px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: light-dark(#fff, #1d1706);
+}
+
+.tasks {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.task[data-state="waiting"] {
+  border-color: color-mix(in srgb, var(--wait) 35%, var(--line));
+  background: var(--wait-ground);
+}
+
+.task-main {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+
+.task h3 {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task[data-state="idle"] h3 {
+  font-weight: 500;
+}
+
+.doing {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.doing code,
+.todo code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doing code {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--soft) 13%, transparent);
+}
+
+.todo code {
+  margin-left: 6px;
+}
+
+.todo p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.card > .setting:only-child {
+  border-top: 0;
+  padding: 0 0 10px;
+}
+
 /* Conversations */
 
 .index h3 {
@@ -1755,6 +1861,16 @@ th:first-child {
   }
 
   .sidebar button {
+    position: relative;
+  }
+
+  .badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+  }
+
+  .sidebar button {
     justify-content: center;
     padding: 0;
   }
@@ -1855,7 +1971,8 @@ th:first-child {
     flex-wrap: wrap;
   }
 
-  .todo li {
+  .todo li,
+  .task {
     flex-wrap: wrap;
   }
 

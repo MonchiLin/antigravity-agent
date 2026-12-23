@@ -5,7 +5,8 @@ use tauri::{AppHandle, Wry};
 
 use crate::lang::pick;
 use crate::store::store;
-use crate::{accounts, alerts, desktop, switch, window};
+use crate::talks::State;
+use crate::{accounts, alerts, desktop, switch, tasks, window};
 
 const ID: &str = "main";
 const NAME: &str = "Antigravity Agent";
@@ -66,9 +67,15 @@ pub fn rebuild(app: &AppHandle) {
 fn mark(app: &AppHandle) {
     let mut lines = Vec::new();
     let mut urgent = false;
+    let waits = pick(app, ["Waiting for you", "等你确认", "等你確認"]);
     {
         let store = store(app);
         let data = store.data();
+        let tasks = store.tasks.lock().unwrap();
+        let count = tasks.iter().filter(|t| t.state == State::Waiting).count();
+        if count > 0 {
+            lines.push(format!("{waits}: {count}"));
+        }
         for account in data.accounts.iter().filter(|a| !a.paused) {
             let left = account
                 .quota
@@ -171,6 +178,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     let data = store.data().clone();
     let running = store.running.lock().unwrap().clone();
     let has_app = desktop::find(data.settings.app_path.as_deref(), &store.real_home).is_some();
+    let waits = pick(app, ["Waiting for you", "等你确认", "等你確認"]);
     let [show, refresh, quit, open_app, close_app, is_running, mini, no_mini] = pick(
         app,
         [
@@ -208,6 +216,31 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     );
 
     let mut entries = Vec::new();
+    let tasks = store.tasks.lock().unwrap().clone();
+    let waiting: Vec<_> = tasks
+        .iter()
+        .filter(|t| t.state == State::Waiting)
+        .take(RECENT)
+        .collect();
+    for task in &waiting {
+        let title = task.title.lines().next().unwrap_or_default().trim();
+        let account = data.accounts.iter().find(|a| a.id == task.account_id);
+        let name = account.map_or("", |a| a.name.as_str());
+        // Others may see the menu, as they may see a notification.
+        let about = if title.is_empty() || data.settings.hide_private {
+            name.to_owned()
+        } else {
+            let short: String = title.chars().take(40).collect();
+            format!("{short} · {name}")
+        };
+        entries.push(item(
+            format!("task:{}:{}", task.account_id, task.id),
+            format!("{waits}: {about}"),
+        ));
+    }
+    if !waiting.is_empty() {
+        entries.push(Entry::Line);
+    }
     for account in data.accounts.iter().filter(|a| !a.paused) {
         let left = match (
             &account.problem,
@@ -312,10 +345,25 @@ fn plain(label: &str) -> String {
     label.replace('&', "&&")
 }
 
+/// Leads to the terminal of a waiting task, or to the window when it can't be found.
+async fn show_task(app: &AppHandle, task: &str) {
+    let found = match task.split_once(':') {
+        Some((account, id)) => tasks::show(app, account, id).await,
+        None => false,
+    };
+    if !found {
+        window::show(app);
+    }
+}
+
 fn on_menu(app: &AppHandle, id: &str) {
     let (app, id) = (app.clone(), id.to_owned());
     tauri::async_runtime::spawn(async move {
         let result = match id.split_once(':') {
+            Some(("task", task)) => {
+                show_task(&app, task).await;
+                Ok(())
+            }
             Some(("project", id)) => switch::open_project(&app, id).await.map(drop),
             Some(("app", id)) => desktop::open(&app, id),
             Some(("close", id)) => desktop::close(&app, id).await,
