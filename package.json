@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "npm run tauri -w @antigravity-agent/desktop -- dev",
     "build": "npm run build --workspaces --if-present",
-    "tauri": "npm run tauri -w @antigravity-agent/desktop --"
+    "tauri": "npm run tauri -w @antigravity-agent/desktop --",
+    "gallery": "npm run dev -w @antigravity-agent/gallery"
   }
 }

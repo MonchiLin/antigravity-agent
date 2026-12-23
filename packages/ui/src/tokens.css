@@ -1,0 +1,75 @@
+/* The values behind docs/design.md. Every name starts with "ui-", so nothing here
+   touches styles that don't ask for it. The theme follows color-scheme. */
+:root {
+  /* Grounds, from the window up to what lies on a page. */
+  --ui-ground: light-dark(#eef1f1, #0b0e0f);
+  --ui-panel: light-dark(#ffffff, #14191a);
+  --ui-lift: light-dark(#ffffff, #20282a);
+  --ui-hover: light-dark(#f4f7f7, #1a2122);
+  --ui-pick: light-dark(#e9f2f3, #18292c);
+  --ui-need: light-dark(#fdf8ec, #1f1c13);
+
+  --ui-line: light-dark(#e9eded, #1f2728);
+  --ui-edge: light-dark(#d5dddd, #334042);
+  --ui-need-line: light-dark(#f3e8cd, #332c1b);
+
+  --ui-ink: light-dark(#13201f, #edf3f2);
+  --ui-mid: light-dark(#435251, #b4c1c0);
+  --ui-soft: light-dark(#596765, #8d9c9b);
+
+  /* One meaning each: can be done or is chosen, waits for the user, doesn't work. */
+  --ui-teal: light-dark(#0c6470, #6fc4d0);
+  --ui-on-teal: light-dark(#ffffff, #06191c);
+  --ui-gold: light-dark(#825400, #e4b862);
+  --ui-red: light-dark(#b3321b, #ff8d74);
+
+  /* To tell things apart. These never say that something is good or bad. The numbers of
+     the first six are saved with the accounts, so their order has to stay. */
+  --ui-hue-0: light-dark(#1c7682, #69c0cc);
+  --ui-hue-1: light-dark(#96600e, #e0b465);
+  --ui-hue-2: light-dark(#7b4bb5, #bd9bf0);
+  --ui-hue-3: light-dark(#b13f59, #f08fa5);
+  --ui-hue-4: light-dark(#3f7d2c, #97cb80);
+  --ui-hue-5: light-dark(#2f64c9, #86abf5);
+  --ui-hue-6: light-dark(#a0468f, #e39ad6);
+  --ui-hue-7: light-dark(#5f6b73, #9aa7ae);
+
+  --ui-font: "Geist Variable", "PingFang SC", "PingFang TC", "Microsoft YaHei UI",
+    "Microsoft JhengHei UI", "Noto Sans CJK SC", sans-serif;
+  --ui-mono: "Cascadia Mono", ui-monospace, "SF Mono", monospace;
+  --ui-text-tiny: 11px/18px var(--ui-font);
+  --ui-text-small: 12px/20px var(--ui-font);
+  --ui-text: 13px/20px var(--ui-font);
+  --ui-text-title: 600 15px/20px var(--ui-font);
+  --ui-text-figure: 600 34px/34px var(--ui-font);
+
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+
+  --ui-round-small: 6px;
+  --ui-round: 8px;
+  --ui-round-box: 10px;
+  --ui-round-panel: 12px;
+
+  /* Things on a page, and things above everything else. */
+  --ui-shadow-rest: 0 0 0 1px light-dark(#13201f0f, #ffffff0f),
+    0 1px 2px light-dark(#13201f0a, #00000066), 0 6px 20px light-dark(#13201f08, #00000000);
+  --ui-shadow-float: 0 0 0 1px light-dark(#13201f12, #ffffff17),
+    0 2px 6px light-dark(#13201f0d, #00000000), 0 18px 48px light-dark(#13201f29, #000000bb);
+
+  --ui-fast: 120ms;
+  --ui-pop: 160ms;
+  --ui-slide: 220ms;
+  --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-fast: 0ms;
+    --ui-pop: 0ms;
+    --ui-slide: 0ms;
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@antigravity-agent/ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "build": "node scripts/contrast.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5"
+  }
+}
