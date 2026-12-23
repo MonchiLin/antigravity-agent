@@ -171,7 +171,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     let data = store.data().clone();
     let running = store.running.lock().unwrap().clone();
     let has_app = desktop::find(data.settings.app_path.as_deref(), &store.real_home).is_some();
-    let [show, refresh, quit, open_app, close_app, is_running] = pick(
+    let [show, refresh, quit, open_app, close_app, is_running, mini, no_mini] = pick(
         app,
         [
             [
@@ -181,6 +181,8 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
                 "Open Antigravity",
                 "Close Antigravity",
                 "running",
+                "Show mini window",
+                "Hide mini window",
             ],
             [
                 "打开主窗口",
@@ -189,6 +191,8 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
                 "打开 Antigravity",
                 "关闭 Antigravity",
                 "正在运行",
+                "显示小窗",
+                "关闭小窗",
             ],
             [
                 "開啟主視窗",
@@ -197,6 +201,8 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
                 "開啟 Antigravity",
                 "關閉 Antigravity",
                 "正在執行",
+                "顯示小窗",
+                "關閉小窗",
             ],
         ],
     );
@@ -261,6 +267,11 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     }
     entries.extend([
         item("show", show),
+        if data.settings.mini_window {
+            item("mini:off", no_mini)
+        } else {
+            item("mini:on", mini)
+        },
         item("refresh", refresh),
         Entry::Line,
         item("quit", quit),
@@ -308,6 +319,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             Some(("project", id)) => switch::open_project(&app, id).await.map(drop),
             Some(("app", id)) => desktop::open(&app, id),
             Some(("close", id)) => desktop::close(&app, id).await,
+            Some(("mini", on)) => window::turn_mini(&app, on == "on"),
             _ => match id.as_str() {
                 "refresh" => {
                     accounts::refresh_all(&app).await;

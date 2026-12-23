@@ -967,6 +967,41 @@ progress::-webkit-progress-value {
   color: var(--text);
 }
 
+.mini {
+  display: grid;
+  gap: 6px;
+  padding: 4px 12px 12px;
+  cursor: default;
+}
+
+.mini header {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.mini header span {
+  flex: 1;
+}
+
+.mini header .icon-button:last-child {
+  margin-right: -8px;
+}
+
+.mini ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.mini li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chart.line {
   height: 80px;
   /* Room for the dot at the end of the line. */
