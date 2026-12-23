@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { Eye, EyeOff, FolderPlus, MessageSquareText, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
+import { ChartColumn, Eye, EyeOff, FolderPlus, MessageSquareText, Plus, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Account, backend, type Editor, type Problem, type Project, type Settings, type State, toProblem, ZOOMS } from "./backend";
 import { AccountCard, tightest } from "./components/AccountCard";
@@ -13,6 +13,7 @@ import { ProjectRow } from "./components/ProjectRow";
 import { SearchDialog } from "./components/SearchDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SignInDialog } from "./components/SignInDialog";
+import { UsageDialog } from "./components/UsageDialog";
 import { type Notice, NoticeBar, Notify, OrderMenu, ProblemNote } from "./components/ui";
 import { describe, I18n, type Key, resolveLanguage, translator } from "./i18n";
 import { Privacy } from "./privacy";
@@ -23,7 +24,7 @@ type Open =
   | { kind: "signIn"; account: Account | null }
   | { kind: "account"; id: string }
   | { kind: "conversations" | "extras"; id: string }
-  | { kind: "settings" | "search" }
+  | { kind: "settings" | "search" | "usage" }
   | null;
 
 const EXPANDED = "expandedAccounts";
@@ -442,6 +443,16 @@ export function App() {
               {accounts.length > 0 && (
                 <button
                   className="icon-button"
+                  title={t("usage")}
+                  aria-label={t("usage")}
+                  onClick={() => setOpen({ kind: "usage" })}
+                >
+                  <ChartColumn />
+                </button>
+              )}
+              {accounts.length > 0 && (
+                <button
+                  className="icon-button"
                   title={t(hidePrivate ? "showPrivate" : "hidePrivate")}
                   aria-label={t("hidePrivate")}
                   aria-pressed={hidePrivate}
@@ -685,6 +696,7 @@ export function App() {
       )}
       {equipped && <ExtrasDialog account={equipped} onClose={close} />}
       {talking && <ConversationsDialog account={talking} onClose={close} />}
+      {open?.kind === "usage" && <UsageDialog accounts={accounts} onClose={close} />}
       {open?.kind === "search" && <SearchDialog accounts={accounts} onClose={close} />}
       {open?.kind === "settings" && (
         <SettingsDialog state={state} updates={updates} onClose={close} />

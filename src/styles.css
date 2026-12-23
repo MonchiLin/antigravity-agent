@@ -856,6 +856,168 @@ progress::-webkit-progress-value {
   display: block;
 }
 
+.usage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.usage h3 {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.totals dt,
+.ends,
+.scale {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.totals dd {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.chart {
+  --bar: light-dark(#1f7a88, #4fb9c8);
+  position: relative;
+  isolation: isolate;
+  height: 130px;
+  margin: 8px 0 0 52px;
+  border-bottom: 1px solid var(--line);
+}
+
+.usage .chart ol {
+  display: flex;
+  gap: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart li {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px;
+}
+
+.chart li > span {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bar);
+}
+
+.chart li[data-pointed] {
+  background: color-mix(in srgb, var(--bar) 12%, transparent);
+}
+
+/* Lines behind the bars, with their numbers to the left. */
+.scale {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  border-top: 1px solid var(--line);
+}
+
+.scale > span {
+  position: absolute;
+  right: 100%;
+  padding-right: 8px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.scale.half {
+  top: 50%;
+}
+
+.tip {
+  position: absolute;
+  top: 4px;
+  z-index: 1;
+  margin: 0 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--soft);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip strong,
+.tip b {
+  color: var(--text);
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 52px;
+}
+
+.usage table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.usage th,
+.usage td {
+  padding: 5px 0 5px 10px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage thead th {
+  border-top: 0;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.usage th:first-child {
+  padding-left: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.usage .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--account);
+}
+
+.button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.usage th small {
+  display: block;
+  font-weight: 400;
+}
+
 mark {
   border-radius: 3px;
   background: color-mix(in srgb, var(--accent) 24%, transparent);

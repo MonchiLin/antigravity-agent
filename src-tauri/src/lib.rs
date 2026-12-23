@@ -20,6 +20,7 @@ mod signin;
 mod store;
 mod switch;
 mod tray;
+mod usage;
 mod window;
 
 use std::path::{Path, PathBuf};
@@ -346,6 +347,23 @@ async fn search_conversations(app: AppHandle, text: String) -> Result<Vec<search
             .collect()
     };
     tauri::async_runtime::spawn_blocking(move || search::search(&accounts, &text))
+        .await
+        .map_err(|e| Problem::with("unknown", e))
+}
+
+/// The tokens all accounts used, as far as their transcripts go back.
+#[tauri::command]
+async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
+    let accounts: Vec<_> = {
+        let store = store(&app);
+        let accounts = store.data().accounts.clone();
+        accounts
+            .into_iter()
+            .map(|account| (store.account_home(&account.id), account.id))
+            .map(|(home, id)| (id, home))
+            .collect()
+    };
+    tauri::async_runtime::spawn_blocking(move || usage::usage(&accounts))
         .await
         .map_err(|e| Problem::with("unknown", e))
 }
@@ -767,6 +785,7 @@ pub fn run() {
             resume_project,
             open_in_browser,
             search_conversations,
+            token_usage,
             resume_found,
             open_app,
             close_app,

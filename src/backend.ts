@@ -104,6 +104,19 @@ export type Settings = {
   switchAccounts: string[];
 };
 
+/** What one account used of one model in a quarter of an hour. */
+export type Used = {
+  accountId: string;
+  /** Empty when the transcript doesn't say. */
+  model: string;
+  /** When the quarter began, in seconds since 1970. */
+  at: number;
+  /** Without the cached part. */
+  input: number;
+  cached: number;
+  output: number;
+};
+
 /** A conversation that contains what was searched for. */
 export type Found = {
   accountId: string;
@@ -207,6 +220,7 @@ export const backend = {
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
   /** Starts agy's web page for the project in a terminal, which shows its address. */
   openInBrowser: (id: string) => invoke<boolean>("open_in_browser", { id }),
+  tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   resumeFound: (found: Found) =>
     invoke<boolean>("resume_found", {
