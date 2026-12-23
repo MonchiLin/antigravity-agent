@@ -718,6 +718,7 @@ select option {
   --fill: var(--danger);
 }
 
+.credits,
 .meter > div {
   display: flex;
   justify-content: space-between;
@@ -731,6 +732,7 @@ select option {
   white-space: nowrap;
 }
 
+.credits strong,
 .meter strong {
   flex: none;
   font-weight: 600;

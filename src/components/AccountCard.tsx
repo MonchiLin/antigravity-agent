@@ -240,6 +240,12 @@ export function AccountCard({
               ))}
             </div>
           ))}
+        {account.credits !== null && account.credits > 0 && !signedOut && (
+          <div className="credits">
+            <span>{t("credits")}</span>
+            <strong>{account.credits.toLocaleString(language)}</strong>
+          </div>
+        )}
         {quota && !signedOut && (
           <p className={stale && refreshMinutes > 0 ? "stale" : "muted"}>{checkedAgo}</p>
         )}

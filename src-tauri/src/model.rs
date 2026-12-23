@@ -93,6 +93,9 @@ pub struct Account {
     /// The plan as agy names it, such as "Google AI Pro".
     #[serde(default)]
     pub plan: Option<Plan>,
+    /// AI credits left, for accounts that have any.
+    #[serde(default)]
+    pub credits: Option<f64>,
     #[serde(default)]
     pub quota: Option<Quota>,
     /// What the user was already told about the current quota.
