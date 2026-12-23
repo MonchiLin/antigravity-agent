@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use crate::model::{now, Account, AccountEdit, Data, Problem, Quota, Result};
 use crate::share::{self, Shared};
 use crate::store::{publish, store, update};
-use crate::{agy, alerts, desktop, git, switch};
+use crate::{agy, alerts, desktop, git, proxy, switch};
 
 /// Matches the account colours in styles.css.
 pub const COLORS: u8 = 6;
@@ -72,6 +72,7 @@ pub fn blank(id: &str, name: &str) -> Account {
         git_email: String::new(),
         ssh_key: None,
         folders: Vec::new(),
+        proxy: String::new(),
         problem: None,
     }
 }
@@ -93,6 +94,7 @@ pub fn add(app: &AppHandle, id: &str, name: &str, email: &str) -> Result<()> {
 pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
     let name = valid_name(&edit.name)?;
     let (git_name, git_email) = (git::valid(&edit.git_name)?, git::valid(&edit.git_email)?);
+    let proxy = proxy::valid(&edit.proxy)?;
     let current = find(app, id)?;
     // A key that has gone missing must not block other changes.
     let ssh_key = if current.ssh_key == edit.ssh_key {
@@ -139,6 +141,7 @@ pub fn edit(app: &AppHandle, id: &str, edit: AccountEdit) -> Result<()> {
         }
         let account = find_mut(data, id)?;
         account.folders = folders;
+        account.proxy = proxy;
         account.name = name;
         account.color = edit.color.min(COLORS - 1);
         account.note = edit.note.trim().to_owned();
@@ -434,7 +437,7 @@ pub async fn refresh_due(app: &AppHandle) {
                 let offline = a
                     .problem
                     .as_ref()
-                    .is_some_and(|p| ["network", "timeout"].contains(&p.code.as_str()));
+                    .is_some_and(|p| ["network", "proxy", "timeout"].contains(&p.code.as_str()));
                 let wait = if offline { minutes.min(2) } else { minutes };
                 // A limit that has just reset is worth another look at once.
                 let reset = a.quota.as_ref().is_some_and(Quota::has_reset);

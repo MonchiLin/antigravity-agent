@@ -37,6 +37,7 @@ export function AccountDialog({
     gitName: account.gitName,
     gitEmail: account.gitEmail,
     sshKey: account.sshKey,
+    proxy: account.proxy,
     folders: account.folders,
   });
   const change = (next: Partial<AccountEdit>) => setEdit((edit) => ({ ...edit, ...next }));
@@ -206,6 +207,20 @@ export function AccountDialog({
             </button>
           </div>
         </fieldset>
+        <label className="field">
+          {t("proxy")}
+          <input
+            // Addresses can hold a password.
+            type={hidden ? "password" : "text"}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={500}
+            placeholder="http://127.0.0.1:7890"
+            value={edit.proxy}
+            onChange={(event) => change({ proxy: event.target.value })}
+          />
+          <small>{t("proxyHint")}</small>
+        </label>
         <fieldset>
           <legend>{t("gitIdentity")}</legend>
           <small>{t("gitIdentityHint")}</small>

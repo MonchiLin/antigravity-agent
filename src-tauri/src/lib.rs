@@ -11,6 +11,7 @@ mod lang;
 mod launch;
 mod local;
 mod model;
+mod proxy;
 mod report;
 mod share;
 mod shortcut;

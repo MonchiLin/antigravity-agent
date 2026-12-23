@@ -50,7 +50,7 @@ const groups: [Group, Key][] = [
 
 function groupOf(account: Account): Group {
   // A connection that is down says nothing about the account.
-  if (account.problem && !["network", "timeout"].includes(account.problem.code)) return "attention";
+  if (account.problem && !["network", "proxy", "timeout"].includes(account.problem.code)) return "attention";
   const lowest = tightest(account.quota)?.bucket.remaining;
   return lowest !== undefined && lowest < LOW ? "low" : "ready";
 }

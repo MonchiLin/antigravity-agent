@@ -75,6 +75,10 @@ pub struct Account {
     /// The private key Git connects with. Only the path is kept.
     #[serde(default)]
     pub ssh_key: Option<String>,
+    /// Address of the proxy everything of this account goes through, or empty for
+    /// the computer's own setting. Can contain a password.
+    #[serde(default)]
+    pub proxy: String,
     /// Projects added from inside these folders use this account.
     #[serde(default)]
     pub folders: Vec<String>,
@@ -119,6 +123,7 @@ pub struct AccountEdit {
     pub git_name: String,
     pub git_email: String,
     pub ssh_key: Option<String>,
+    pub proxy: String,
     pub folders: Vec<String>,
 }
 
