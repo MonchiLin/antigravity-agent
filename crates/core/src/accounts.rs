@@ -355,6 +355,30 @@ pub fn remove_sign_in(home: &Path) -> Result<()> {
     desktop::remove_window_data(home).map_err(|e| Problem::with("storage", e))
 }
 
+/// Whether agy has saved a sign-in here. What is in it is nobody's business.
+pub fn has_sign_in(home: &Path) -> bool {
+    let files = fs::read_dir(home.join(".gemini/antigravity-cli"));
+    files.into_iter().flatten().flatten().any(|entry| {
+        entry.file_name().to_string_lossy().contains("oauth-token")
+            && entry.metadata().is_ok_and(|m| m.len() > 0)
+    })
+}
+
+/// When agy can't renew the sign-in without a connection, it asks for the quota as if
+/// there was none. Only its sign-in status tells the two apart.
+async fn quota(app: &Core, home: &Path) -> Result<Quota> {
+    let answer = agy::quota(app, home).await;
+    if !answer.as_ref().is_err_and(|p| p.code == "signed_out") {
+        return answer;
+    }
+    match agy::email(app, home).await {
+        // The connection is back by now.
+        Ok(_) => agy::quota(app, home).await,
+        Err(why) if why.is_offline() => Err(why),
+        Err(_) => answer,
+    }
+}
+
 pub async fn refresh(app: &Core, id: &str) -> Result<()> {
     find(app, id)?;
     // Not this account's problem, so it isn't stored with the account.
@@ -368,7 +392,7 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
     }
     app.publish();
     let home = app.store().account_home(id);
-    let result = agy::quota(app, &home).await;
+    let result = quota(app, &home).await;
     // Plans rarely change, so one look a day is enough.
     let due = result.is_ok() && plan_is_due(app, id);
     let plan = if due {
@@ -512,20 +536,20 @@ pub async fn refresh_due(app: &Core) {
         data.accounts
             .iter()
             .filter(|a| !a.paused)
-            // A signed-out or blocked account won't recover by asking again.
-            .filter(|a| {
-                !a.problem.as_ref().is_some_and(|p| {
-                    ["signed_out", "blocked", "region", "verify"].contains(&p.code.as_str())
-                })
+            // These don't go away by asking again. A sign-in that is still there gets one
+            // look after each start, because the user may have renewed it in a terminal.
+            .filter(|a| match a.problem.as_ref().map(|p| p.code.as_str()) {
+                Some("signed_out") => {
+                    !attempts.contains_key(&a.id) && has_sign_in(&store.account_home(&a.id))
+                }
+                Some("blocked" | "region" | "verify") => false,
+                _ => true,
             })
             .filter(|a| {
                 let checked = a.quota.as_ref().map_or(0, |q| q.updated_at);
                 let tried = attempts.get(&a.id).copied().unwrap_or(0);
                 // Right after waking up there is often no connection yet.
-                let offline = a
-                    .problem
-                    .as_ref()
-                    .is_some_and(|p| ["network", "proxy", "timeout"].contains(&p.code.as_str()));
+                let offline = a.problem.as_ref().is_some_and(Problem::is_offline);
                 let wait = if offline { minutes.min(2) } else { minutes };
                 // A limit that has just reset is worth another look at once.
                 let reset = a.quota.as_ref().is_some_and(Quota::has_reset);

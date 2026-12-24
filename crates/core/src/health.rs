@@ -102,17 +102,8 @@ fn local(account: &Account, home: &Path, real_home: &Path, app_path: Option<&str
     all
 }
 
-/// Only whether the file is there. What is in it is nobody's business here.
 fn signed_in(home: &Path, account: &Account) -> bool {
-    let saved = std::fs::read_dir(home.join(".gemini/antigravity-cli"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .any(|entry| {
-            entry.file_name().to_string_lossy().contains("oauth-token")
-                && entry.metadata().is_ok_and(|m| m.len() > 0)
-        });
-    saved
+    accounts::has_sign_in(home)
         && account
             .problem
             .as_ref()

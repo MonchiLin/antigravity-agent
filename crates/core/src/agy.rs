@@ -347,6 +347,19 @@ pub fn classify(text: &str) -> Problem {
     ]) {
         "bad_code"
     } else if has(&[
+        "proxyconnect",
+        "socks connect",
+        "proxy authentication required",
+    ]) {
+        "proxy"
+    } else if has(&[
+        // A request that got no answer, such as `Post "https://…": EOF`.
+        "post \"https://",
+        "get \"https://",
+        "could not verify saved credentials",
+    ]) {
+        "network"
+    } else if has(&[
         "not signed in",
         "please sign in",
         "invalid_grant",
@@ -354,12 +367,6 @@ pub fn classify(text: &str) -> Problem {
         "authentication required",
     ]) {
         "signed_out"
-    } else if has(&[
-        "proxyconnect",
-        "socks connect",
-        "proxy authentication required",
-    ]) {
-        "proxy"
     } else if has(&[
         "dial tcp",
         "no such host",
