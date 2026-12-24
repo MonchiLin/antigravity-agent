@@ -3,8 +3,9 @@
 //! conversations, and changes nothing.
 
 use std::collections::{HashMap, HashSet};
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
@@ -230,6 +231,21 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     )?;
     db.busy_timeout(Duration::from_secs(1))?;
     Ok(db)
+}
+
+/// The size of a file and when it was changed.
+pub type Stamp = Option<(u64, Option<SystemTime>)>;
+
+pub fn stamp(file: &Path) -> Stamp {
+    let meta = fs::metadata(file).ok()?;
+    // Reading a database leaves an empty file behind.
+    (meta.len() > 0).then(|| (meta.len(), meta.modified().ok()))
+}
+
+/// Both files of a database. What is new is only in the second one at first. As long as
+/// they stay the same, so does what is in them.
+pub fn stamps(database: &Path) -> [Stamp; 2] {
+    [stamp(database), stamp(&database.with_extension("db-wal"))]
 }
 
 const PAUSE: Duration = Duration::from_secs(3);

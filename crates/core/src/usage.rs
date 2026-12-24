@@ -6,7 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use memchr::memmem;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::talks::{self, Place};
-use crate::tasks;
+use crate::tasks::{self, Stamp};
 
 /// All time zones differ by a multiple of this, so the page can make local days.
 const QUARTER: i64 = 15 * 60;
@@ -420,15 +420,6 @@ fn made(folder: &Path) -> i64 {
         .map_or(0, |d| d.as_secs().cast_signed())
 }
 
-/// The size of a file and when it was changed.
-type Stamp = Option<(u64, Option<SystemTime>)>;
-
-fn stamp(file: &Path) -> Stamp {
-    let meta = fs::metadata(file).ok()?;
-    // Reading a database leaves an empty file behind.
-    (meta.len() > 0).then(|| (meta.len(), meta.modified().ok()))
-}
-
 /// What a transcript said when it and the database of the conversation were like this.
 /// Most of them never change again, and reading hundreds of them takes seconds.
 type Known = HashMap<PathBuf, ([Stamp; 3], Arc<[Tokens]>)>;
@@ -449,13 +440,8 @@ fn read(folder: &Path, own: bool) -> Arc<[Tokens]> {
         return Arc::from([]);
     };
     let database = database(folder).filter(|_| own);
-    // New steps are in the second file of the database at first.
-    let log = database.as_ref().map(|file| file.with_extension("db-wal"));
-    let stamps = [
-        stamp(&path),
-        database.as_deref().and_then(stamp),
-        log.as_deref().and_then(stamp),
-    ];
+    let [saved, log] = database.as_deref().map(tasks::stamps).unwrap_or_default();
+    let stamps = [tasks::stamp(&path), saved, log];
     let known = |all: &Known| {
         all.get(&path)
             .filter(|(old, _)| *old == stamps)

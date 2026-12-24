@@ -6,13 +6,14 @@ use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Problem;
 use crate::search::{folder, written};
-use crate::tasks::{failure, last_step, open, WAITING};
+use crate::tasks::{failure, last_step, open, stamps, Stamp, WAITING};
 
 /// Longer messages are cut. Nobody reads more than that in a list.
 const LONGEST: usize = 20_000;
@@ -205,7 +206,7 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
             };
             Some(Talk {
                 account_id: account.to_owned(),
-                context: open(&file).ok().and_then(|db| context(&db)),
+                context: context_in(&file),
                 id,
                 place,
                 title,
@@ -271,22 +272,49 @@ fn is_locked(file: &File) -> bool {
     unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_SH | libc::LOCK_NB) != 0 }
 }
 
+/// The context of each conversation when the files of its database were like this. Few of
+/// them change, and opening hundreds of databases takes half a second.
+type Known = HashMap<PathBuf, ([Stamp; 2], Option<Context>)>;
+static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+
+fn context_in(database: &Path) -> Option<Context> {
+    // Taken first, so what is written while reading is noticed the next time.
+    let now = stamps(database);
+    if let Some((then, context)) = KNOWN.lock().unwrap().get(database) {
+        if *then == now {
+            return *context;
+        }
+    }
+    // One that can't be read may only be busy, so nothing is remembered about it.
+    let notes = open(database).and_then(|db| notes(&db)).ok()?;
+    let context = notes.as_deref().and_then(context);
+    KNOWN
+        .lock()
+        .unwrap()
+        .insert(database.to_owned(), (now, context));
+    context
+}
+
 /// From the notes agy keeps about its last answer.
-fn context(db: &Connection) -> Option<Context> {
-    let data = last_notes(db)?;
-    let notes = part(part(part(&data, 1)?, 9)?, 10)?;
+fn context(notes: &[u8]) -> Option<Context> {
+    let notes = part(part(part(notes, 1)?, 9)?, 10)?;
     let (used, limit) = (number(notes, 1)?, number(notes, 4)?);
     // Anything else means that agy now keeps something different there.
     (limit >= 1000 && used <= limit * 2).then_some(Context { used, limit })
 }
 
 fn last_notes(db: &Connection) -> Option<Vec<u8>> {
+    notes(db).ok().flatten()
+}
+
+/// Nothing before the first answer.
+fn notes(db: &Connection) -> rusqlite::Result<Option<Vec<u8>>> {
     db.query_row(
         "select data from gen_metadata order by idx desc limit 1",
         [],
         |row| row.get(0),
     )
-    .ok()
+    .optional()
 }
 
 /// What the context is made of, the largest part first. Empty when agy keeps something
