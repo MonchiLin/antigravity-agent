@@ -791,8 +791,34 @@ async fn resume_found(
     folder: String,
 ) -> Result<bool> {
     switch::can_resume(core(&app), &account_id, &conversation_id).await?;
+    let start = launch::Start::Conversation(&conversation_id);
+    let complete = open_folder_as(&app, &account_id, folder, start).await?;
+    let which = again::Which {
+        account_id,
+        id: conversation_id,
+    };
+    again::opened(store(&app), which);
+    publish(&app);
+    Ok(complete)
+}
+
+/// Opens a new terminal where a conversation of the desktop app took place. Only agy itself
+/// can bring the conversation there, and only the user can tell it to.
+#[tauri::command]
+async fn open_for_import(app: AppHandle, account_id: String, folder: String) -> Result<bool> {
+    accounts::usable(core(&app), &account_id)?;
+    open_folder_as(&app, &account_id, folder, launch::Start::New).await
+}
+
+/// Opens a folder with this account. It becomes a project, if it isn't one already.
+async fn open_folder_as(
+    app: &AppHandle,
+    account_id: &str,
+    folder: String,
+    start: launch::Start<'_>,
+) -> Result<bool> {
     let at = PathBuf::from(&folder);
-    let known = copies::project(&store(&app).data().projects, &at).map(|(p, _)| {
+    let known = copies::project(&store(app).data().projects, &at).map(|(p, _)| {
         (
             p.id.clone(),
             switch::plain(Path::new(&p.path)) != switch::plain(&at),
@@ -802,20 +828,12 @@ async fn resume_found(
         Some(known) => known,
         None => {
             let id = add_project(app.clone(), folder).await?;
-            assign_project(app.clone(), id.clone(), account_id.clone()).await?;
+            assign_project(app.clone(), id.clone(), account_id.to_owned()).await?;
             (id, false)
         }
     };
-    let start = launch::Start::Conversation(&conversation_id);
     let copy = copied.then_some(at.as_path());
-    let complete = launch::open_as(core(&app), &project, start, Some(&account_id), copy).await?;
-    let which = again::Which {
-        account_id,
-        id: conversation_id,
-    };
-    again::opened(store(&app), which);
-    publish(&app);
-    Ok(complete)
+    launch::open_as(core(app), &project, start, Some(account_id), copy).await
 }
 
 /// Doesn't offer the conversations from before the restart any more.
@@ -1517,6 +1535,7 @@ pub fn run() {
             close_panel,
             quota_history,
             resume_found,
+            open_for_import,
             open_app,
             close_app,
             open_app_logs,

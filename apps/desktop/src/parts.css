@@ -1492,6 +1492,13 @@ p.page-note {
   border-radius: 12px 12px 4px 12px;
 }
 
+.import-steps {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-inline-start: 20px;
+}
+
 /* Below the bubble, in the space between two messages. */
 .said > [data-kind="user"]:has(.used-for) {
   margin-bottom: 18px;
