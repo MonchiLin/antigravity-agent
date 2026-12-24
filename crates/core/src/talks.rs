@@ -415,6 +415,8 @@ pub enum Block {
     User {
         at: String,
         text: String,
+        /// What agy used until the next message of the user, by model.
+        used: Vec<Tokens>,
     },
     Agent {
         at: String,
@@ -451,7 +453,7 @@ pub struct Change {
     pub after: String,
 }
 
-/// What one conversation used of one model.
+/// What a conversation or a part of it used of one model.
 #[derive(Debug, Default, Serialize)]
 pub struct Tokens {
     pub model: String,
@@ -468,6 +470,8 @@ pub struct Content {
     pub tokens: Vec<Tokens>,
     /// What the context is made of.
     pub parts: Vec<Part>,
+    /// It started subagents. Their tokens are in conversations of their own.
+    pub helpers: bool,
 }
 
 #[derive(Deserialize)]
@@ -627,7 +631,9 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
         .ok()?;
     let mut blocks: Vec<Block> = Vec::new();
     let mut files: Vec<(String, u32)> = Vec::new();
-    let mut tokens: BTreeMap<String, Tokens> = BTreeMap::new();
+    let mut tokens: Vec<Tokens> = Vec::new();
+    // Where the last message of the user is.
+    let mut asked: Option<usize> = None;
     // Tools whose answer is still to come. The answers have the order of the calls.
     let mut waiting: VecDeque<usize> = VecDeque::new();
     for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
@@ -664,18 +670,24 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
             "USER_INPUT" => {
                 let text = step.content.as_deref().map(|text| written(text).to_owned());
                 if let Some(text) = text.map(|t| cut(&t, LONGEST)).filter(|t| !t.is_empty()) {
-                    blocks.push(Block::User { at, text });
+                    asked = Some(blocks.len());
+                    let used = Vec::new();
+                    blocks.push(Block::User { at, text, used });
                 }
             }
             "PLANNER_RESPONSE" => {
                 if let Some(input) = step.input_tokens {
-                    let sum = tokens.entry(step.model.clone()).or_insert_with(|| Tokens {
+                    let answer = Tokens {
                         model: step.model,
-                        ..Tokens::default()
-                    });
-                    sum.input += input;
-                    sum.cached += step.cache_read_tokens;
-                    sum.output += step.output_tokens;
+                        input,
+                        cached: step.cache_read_tokens,
+                        output: step.output_tokens,
+                    };
+                    let last = asked.and_then(|i| blocks.get_mut(i));
+                    if let Some(Block::User { used, .. }) = last {
+                        count(used, &answer);
+                    }
+                    count(&mut tokens, &answer);
                 }
                 if let Some(text) = text(step.content) {
                     let at = at.clone();
@@ -722,7 +734,9 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
     Some(Content {
         blocks,
         files,
-        tokens: tokens.into_values().collect(),
+        tokens,
+        helpers: starters(&home.join(place.data()))
+            .is_ok_and(|all| all.iter().any(|(_, starter)| starter == id)),
         parts: open(
             &home
                 .join(place.data())
@@ -733,13 +747,30 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
     })
 }
 
+/// Adds an answer to the others of the same model.
+fn count(all: &mut Vec<Tokens>, answer: &Tokens) {
+    let i = match all.iter().position(|sum| sum.model == answer.model) {
+        Some(i) => i,
+        None => {
+            all.push(Tokens {
+                model: answer.model.clone(),
+                ..Tokens::default()
+            });
+            all.len() - 1
+        }
+    };
+    all[i].input += answer.input;
+    all[i].cached += answer.cached;
+    all[i].output += answer.output;
+}
+
 /// The conversation as Markdown, for other programs. The names are for the headings.
 pub fn markdown(title: &str, content: &Content, user: &str, agent: &str) -> String {
     let mut text = format!("# {}\n", title.lines().next().unwrap_or_default());
     for block in &content.blocks {
         // Writing to a string can't fail.
         let _ = match block {
-            Block::User { at, text: said } => write!(text, "\n## {user} · {at}\n\n{said}\n"),
+            Block::User { at, text: said, .. } => write!(text, "\n## {user} · {at}\n\n{said}\n"),
             Block::Agent { at, text: said } => write!(text, "\n## {agent} · {at}\n\n{said}\n"),
             Block::Tools { tools, .. } => {
                 text.push('\n');
