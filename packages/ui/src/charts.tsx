@@ -89,10 +89,12 @@ const HEIGHT = 100;
 const TOP = 6;
 
 /** What was left over time, and what will be left if it goes on like this. */
-export function Curve({ name, past, ahead = [], start, end, now, gap, ends, describe, onLook }: {
+export function Curve({ name, past, ahead = [], even = [], start, end, now, gap, ends, describe, onLook }: {
   name: string;
   past: Point[];
   ahead?: Point[];
+  /** To compare with, behind the others. It can't be looked at. */
+  even?: Point[];
   start: number;
   end: number;
   now: number;
@@ -162,6 +164,7 @@ export function Curve({ name, past, ahead = [], start, end, now, gap, ends, desc
           </defs>
           <path className="ui-curve-grid" d={`M0 ${TOP}H${WIDTH}M0 ${y(0.5)}H${WIDTH}`} />
           <path className="ui-curve-base" d={`M0 ${HEIGHT}H${WIDTH}`} />
+          {even.length > 1 && <path className="ui-curve-even" d={`M${even.map(place).join("L")}`} />}
           {parts.map((part) => (
             <path key={`area ${part[0].at}`} fill={`url(#${id})`} d={`M${x(part[0].at)} ${HEIGHT}L${part.map(place).join("L")}V${HEIGHT}Z`} />
           ))}

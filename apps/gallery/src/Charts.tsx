@@ -61,7 +61,7 @@ const week = (reset: number, from: number, to: number, before = 0.5): Point[] =>
   return list.with(-1, { at: NOW, left: to });
 };
 
-function Quota({ name, past, ahead, end, gap }: { name: string; past: Point[]; ahead?: Point[]; end: number; gap?: number }) {
+function Quota({ name, past, ahead, even, end, gap }: { name: string; past: Point[]; ahead?: Point[]; even?: Point[]; end: number; gap?: number }) {
   const [seen, setSeen] = useState<{ point: Point; forecast: boolean } | null>(null);
   const shown = seen?.point ?? past.at(-1);
   return (
@@ -74,6 +74,7 @@ function Quota({ name, past, ahead, end, gap }: { name: string; past: Point[]; a
         name={name}
         past={past}
         ahead={ahead}
+        even={even}
         start={NOW - 7 * DAY}
         end={end}
         now={NOW}
@@ -105,7 +106,7 @@ export function Charts() {
   return (
     <>
       <div className="fields">
-        <Quota name="left this week" past={week(NOW - 3 * DAY, 1, 0.62)} ahead={later(0.62, 0.1, NOW + 3.5 * DAY)} end={NOW + 4 * DAY} />
+        <Quota name="left this week" past={week(NOW - 3 * DAY, 1, 0.62)} ahead={later(0.62, 0.1, NOW + 3.5 * DAY)} even={[{ at: NOW - 3.5 * DAY, left: 1 }, { at: NOW + 3.5 * DAY, left: 0 }]} end={NOW + 4 * DAY} />
         <Quota name="left this week" past={week(NOW - 4.5 * DAY, 1, 0.18)} ahead={later(0.18, 0.21, NOW + 2.5 * DAY)} end={NOW + 4 * DAY} />
         <Quota name="the app wasn't running for a while" past={week(NOW - 6 * DAY, 1, 0.07).filter((p) => p.at < NOW - 4 * DAY || p.at > NOW - 2 * DAY)} end={NOW} gap={6 * HOUR} />
         <Quota name="checked only once" past={[{ at: NOW, left: 0.95 }]} end={NOW} />

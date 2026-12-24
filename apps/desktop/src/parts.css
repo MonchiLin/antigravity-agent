@@ -284,9 +284,22 @@
 }
 
 .week .week-checked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
   margin-top: 2px;
   font: var(--ui-text-tiny);
   color: var(--ui-soft);
+}
+
+/* What the thin line in the curve looks like. */
+.even-line {
+  display: inline-block;
+  width: 14px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  border-top: 1px solid color-mix(in srgb, var(--ui-soft) 60%, transparent);
 }
 
 .ui-details .details-limits {
