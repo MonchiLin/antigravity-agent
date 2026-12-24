@@ -11,6 +11,7 @@ import {
 } from "../backend";
 import { useI18n } from "../i18n";
 import { PluginDialog } from "./PluginDialog";
+import { PluginReview } from "./PluginReview";
 import { ServerDialog } from "./ServerDialog";
 import { ProblemNote } from "./ui";
 
@@ -23,6 +24,8 @@ export function Extras({ account }: { account: Account }) {
   const [adding, setAdding] = useState<"plugin" | "mcp" | null>(null);
   /** Asked about before it is removed. */
   const [leaving, setLeaving] = useState<string | null>(null);
+  /** Plugins whose commands the user should see, one after the other. */
+  const [review, setReview] = useState<string[]>([]);
   /** The server that is being changed. */
   const [changing, setChanging] = useState<string | null>(null);
 
@@ -78,7 +81,16 @@ export function Extras({ account }: { account: Account }) {
               hint={shared ? t("extrasShared") : undefined}
               checked={on}
               disabled={busy}
-              onChange={(on) => act(() => backend.turnExtra(account.id, kind, name, on))}
+              onChange={(on) =>
+                // Turning a plugin on is the moment to see what it runs.
+                on && kind === "plugin"
+                  ? act(async () => {
+                      const { runs, unclear } = await backend.pluginCommands(account.id, name);
+                      if (runs.length + unclear.length > 0) setReview([name]);
+                      else await backend.turnExtra(account.id, kind, name, true);
+                    })
+                  : act(() => backend.turnExtra(account.id, kind, name, on))
+              }
             />
             {!shared && more.change && (
               <IconButton
@@ -157,12 +169,25 @@ export function Extras({ account }: { account: Account }) {
           }}
         />
       )}
+      {review.length > 0 && (
+        <PluginReview
+          key={review[0]}
+          account={account}
+          name={review[0]}
+          onClose={() => setReview(review.slice(1))}
+          onDone={() => {
+            setReview(review.slice(1));
+            look();
+          }}
+        />
+      )}
       {adding && (
         <Adding
           account={account}
           onClose={() => setAdding(null)}
-          onAdded={() => {
+          onAdded={(names?: string[]) => {
             setAdding(null);
+            setReview(names ?? []);
             look();
           }}
         />

@@ -892,18 +892,31 @@ pub async fn credits(app: &Core, home: &Path) -> Result<Option<f64>> {
     Err(classify(&output.text))
 }
 
-pub async fn plugins(app: &Core, home: &Path) -> Result<Vec<Extra>> {
-    #[derive(Deserialize)]
-    struct Plugin {
-        name: String,
-        enabled: bool,
-        #[serde(default)]
-        path: String,
-    }
+#[derive(Deserialize)]
+struct Plugin {
+    name: String,
+    enabled: bool,
+    #[serde(default)]
+    path: String,
+}
+
+async fn list_plugins(app: &Core, home: &Path) -> Result<Vec<Plugin>> {
     let output = run(app, home, &["plugin", "list", "--json"], 60).await?;
-    let plugins: Vec<Plugin> =
-        serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))?;
-    Ok(plugins
+    serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))
+}
+
+/// The name of each plugin, its folder, and whether it is on.
+pub async fn plugin_folders(app: &Core, home: &Path) -> Result<Vec<(String, PathBuf, bool)>> {
+    Ok(list_plugins(app, home)
+        .await?
+        .into_iter()
+        .map(|plugin| (plugin.name, plugin.path.into(), plugin.enabled))
+        .collect())
+}
+
+pub async fn plugins(app: &Core, home: &Path) -> Result<Vec<Extra>> {
+    Ok(list_plugins(app, home)
+        .await?
         .into_iter()
         .map(|plugin| Extra {
             shared: !Path::new(&plugin.path).starts_with(home),

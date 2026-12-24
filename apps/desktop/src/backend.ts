@@ -310,6 +310,12 @@ export type Extra = {
 /** An MCP server as the user describes it. Arguments and values have a line each. */
 /** An MCP server without its keys. None for what may hold one. */
 export type KnownServer = { remote: boolean; target: string | null; args: string | null; names: string[] };
+/** What a plugin runs by itself. */
+export type PluginCommands = {
+  runs: { kind: "hook" | "server" | "sidecar"; when: string; command: string }[];
+  /** Files that couldn't be understood. */
+  unclear: string[];
+};
 export type NewServer = { name: string; target: string; args: string; values: string };
 /** A conversation that was open in a terminal when the computer or this app ended. */
 export type Again = { accountId: string; id: string; title: string; folder: string };
@@ -502,7 +508,9 @@ export const backend = {
   turnExtra: (id: string, kind: "plugin" | "mcp", name: string, on: boolean) =>
     invoke<void>("turn_extra", { id, kind, name, on }),
   /** From a folder or a Git address. */
-  installPlugin: (id: string, source: string) => invoke<void>("install_plugin", { id, source }),
+  /** Gives back those that stay off until the user has seen what they run. */
+  installPlugin: (id: string, source: string) => invoke<string[]>("install_plugin", { id, source }),
+  pluginCommands: (id: string, name: string) => invoke<PluginCommands>("plugin_commands", { id, name }),
   removePlugin: (id: string, name: string) => invoke<void>("remove_plugin", { id, name }),
   addMcpServer: (id: string, server: NewServer) => invoke<void>("add_mcp_server", { id, server }),
   knownMcpServer: (id: string, name: string) => invoke<KnownServer>("known_mcp_server", { id, name }),

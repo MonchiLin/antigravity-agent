@@ -15,7 +15,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Your configuration**: new accounts can use the Skills, plugins and MCP servers you already have, chosen one by one. Each account can also have its own Git identity, SSH key and network proxy.
 
 - **Many accounts**: give accounts tags and filter by them, and refresh, open or pause several at once. A health check lists what is wrong with an account and how to fix it.
-- **Permissions, rules and tools**: set for each account what `agy` may do without asking and what it never does, edit `AGENTS.md`, and add, change or remove MCP servers and plugins.
+- **Permissions, rules and tools**: set for each account what `agy` may do without asking and what it never does, edit `AGENTS.md`, and add, change or remove MCP servers and plugins. Before a plugin is turned on, you see the commands it runs.
 
 **Quota and usage**
 
