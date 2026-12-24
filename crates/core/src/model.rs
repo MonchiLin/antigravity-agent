@@ -104,6 +104,9 @@ pub struct Account {
     /// What the user was already told about the current quota.
     #[serde(default)]
     pub alerts: Vec<Alert>,
+    /// The problem the user was already told about, until the account works again.
+    #[serde(default)]
+    pub told_problem: Option<String>,
     #[serde(default)]
     pub problem: Option<Problem>,
 }
@@ -328,6 +331,8 @@ pub struct Settings {
     pub hide_private: bool,
     /// Notify when quota runs low and when it is back.
     pub quota_alerts: bool,
+    /// Notify when an account needs the user, such as after it was signed out.
+    pub account_alerts: bool,
     /// Notify when agy finishes a task or waits for an answer.
     pub task_alerts: bool,
     pub refresh_minutes: u64,
@@ -344,6 +349,7 @@ impl Default for Settings {
             mini_window: false,
             refresh_minutes: 15,
             quota_alerts: true,
+            account_alerts: true,
             task_alerts: false,
             hide_private: false,
             guide_done: false,

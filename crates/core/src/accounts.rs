@@ -98,6 +98,7 @@ pub fn blank(id: &str, name: &str) -> Account {
         credits: None,
         quota: None,
         alerts: Vec::new(),
+        told_problem: None,
         last_used_at: None,
         paused: false,
         git_name: String::new(),
@@ -358,8 +359,10 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
     });
     app.store().refreshing.lock().unwrap().remove(id);
     let mut news = Vec::new();
+    let mut trouble = false;
     let account = app.update(|data| {
         let wanted = data.settings.quota_alerts;
+        let concerned = data.settings.account_alerts;
         let hidden = data.settings.hidden_models.clone();
         let account = find_mut(data, id)?;
         match result {
@@ -383,9 +386,14 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
             // Keep the last known numbers next to the problem.
             Err(problem) => account.problem = Some(problem),
         }
+        // Also kept up to date while turned off.
+        trouble = alerts::is_new_problem(account) && concerned;
         Ok(account.clone())
     })?;
     alerts::show(app, &account, &news);
+    if trouble {
+        alerts::show_problem(app, &account);
+    }
     // Ready for the next project that opens with a model of its own.
     let wanted = app
         .store()

@@ -116,6 +116,8 @@ export type Settings = {
   miniWindow: boolean;
   refreshMinutes: number;
   quotaAlerts: boolean;
+  /** When an account needs the user, such as after it was signed out. */
+  accountAlerts: boolean;
   /** Notify when agy finishes a task or waits for an answer. */
   taskAlerts: boolean;
   hidePrivate: boolean;
