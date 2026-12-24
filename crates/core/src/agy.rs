@@ -191,6 +191,15 @@ pub fn parse_version(text: &str) -> Option<(u32, u32, u32)> {
     parts.next().is_none().then_some(version)
 }
 
+/// Moves the point at which agy sums up a conversation by itself. Known since 1.5.15.
+pub const COMPACT: &str = "AGY_CLI_AUTO_COMPACT_OVERRIDE";
+
+/// Its value. Only what makes sense: below it would sum up all the time, and above there
+/// is no room left to do it.
+pub fn compact_at(percent: Option<u8>) -> Option<String> {
+    percent.map(|n| format!("{}%", n.clamp(20, 95)))
+}
+
 /// Google's page of releases, which leads to the newest one.
 pub const RELEASES: &str = "https://github.com/google-antigravity/antigravity-cli/releases/latest";
 

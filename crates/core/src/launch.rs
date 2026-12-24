@@ -193,12 +193,14 @@ pub async fn open_as(
         }
     }
     let binary = agy::ready(app).await?;
-    let (home, env) = {
+    let (home, mut env) = {
         let store = app.store();
         let home = store.account_home(&account.id);
         let env = git::environment(&home, &store.real_home, &account)?;
         (home, env)
     };
+    let compact = agy::compact_at(project.compact_at);
+    env.extend(compact.iter().map(|at| (agy::COMPACT, at.into())));
     share::refresh_mcp(&home, &app.store().real_home, &account)?;
     let terminals = terminals();
     let terminal = terminal
@@ -278,7 +280,8 @@ pub async fn open_as(
         None => open(&terminal, &title, &binary, &args, &home, folder, &env),
         Some(place) => {
             let texts = remote::texts(app, &account);
-            let (program, args) = remote::command(&place, &account, &args, &texts)?;
+            let (program, args) =
+                remote::command(&place, &account, &args, compact.as_deref(), &texts)?;
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             // The program there gets its own environment.
             open(

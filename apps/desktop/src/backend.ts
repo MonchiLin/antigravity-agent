@@ -93,7 +93,7 @@ export type PermissionRule = { effect: Effect; rule: string };
 /** How agy starts in a project. */
 export type ProjectStart = Pick<
   Project,
-  "model" | "mode" | "effort" | "remoteControl" | "agent" | "sandbox" | "moreFolders" | "args"
+  "model" | "mode" | "effort" | "remoteControl" | "compactAt" | "agent" | "sandbox" | "moreFolders" | "args"
 >;
 
 export type Project = {
@@ -112,6 +112,8 @@ export type Project = {
   effort: Effort | null;
   /** The conversation can go on in a browser with the same Google account. */
   remoteControl: boolean;
+  /** How full the context may be, in percent, before agy sums up the conversation. */
+  compactAt: number | null;
   /** The custom agent new conversations begin with. */
   agent: string | null;
   /** agy runs its commands in its own sandbox. */

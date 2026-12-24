@@ -104,6 +104,12 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
           )}
           <dt>{t("permissionMode")}</dt>
           <dd>{project.mode ? t(MODES[project.mode]) : t("modelDefault")}</dd>
+          {project.compactAt !== null && (
+            <>
+              <dt>{t("compactAt")}</dt>
+              <dd>{t("compactAtPart", { percent: project.compactAt })}</dd>
+            </>
+          )}
           {project.agent && (
             <>
               <dt>{t("agent")}</dt>
