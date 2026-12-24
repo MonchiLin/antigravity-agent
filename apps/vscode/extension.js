@@ -72,11 +72,14 @@ const needsUser = (account) =>
 
 /** Such as "in 3 hours" or "5 minutes ago". */
 function when(seconds) {
-  const minutes = Math.round(seconds / 60 - Date.now() / 60_000);
+  const now = Date.now();
+  const minutes = Math.round(seconds / 60 - now / 60_000);
   const format = new Intl.RelativeTimeFormat(vscode.env.language, { numeric: "auto" });
   if (Math.abs(minutes) < 60) return format.format(minutes, "minute");
   if (Math.abs(minutes) < 48 * 60) return format.format(Math.round(minutes / 60), "hour");
-  return format.format(Math.round(minutes / 1440), "day");
+  // Words such as "tomorrow" are about the calendar.
+  const day = (time) => new Date(time).setHours(0, 0, 0, 0);
+  return format.format(Math.round((day(seconds * 1000) - day(now)) / 86_400_000), "day");
 }
 
 const windowName = (name) => ({ weekly: t("Weekly"), "5h": t("5-hour") })[name] ?? name;
