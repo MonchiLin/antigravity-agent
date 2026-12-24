@@ -1,4 +1,3 @@
-mod cli;
 mod hotkey;
 mod notify;
 mod shortcut;
@@ -847,11 +846,6 @@ fn open_download_page(app: AppHandle) -> Result<()> {
     app.opener()
         .open_url(DOWNLOAD_PAGE, None::<&str>)
         .map_err(|e| Problem::with("browser", e))
-}
-
-/// The command line, which returns its exit code.
-pub fn cli() -> i32 {
-    cli::run()
 }
 
 pub fn run() {
