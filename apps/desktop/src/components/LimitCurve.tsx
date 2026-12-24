@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { type Account, backend, type Bucket, type Problem, type QuotaPoint, toProblem } from "../backend";
 import { ago, duration, moment, useI18n } from "../i18n";
 import { aheadOf, lowestDaily, pastOf, resetTime } from "../limits";
-import { percent, wasReset } from "../quota";
+import { isBlocked, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 
 const DAY = 86_400_000;
@@ -51,6 +51,7 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
   const [seen, setSeen] = useState<{ point: Point; forecast: boolean } | null>(null);
 
   const reset = over || wasReset(bucket);
+  const blocked = !reset && isBlocked(account.quota, bucket);
   if (reset && !small) return <p className="details-note">{t("weekReset")}</p>;
   const weekly = bucket.window === "weekly";
   const start = now - days * DAY;
@@ -67,9 +68,14 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
     ? moment(language, seen.point.at, now)
     : reset
       ? over ? t("lastKnown") : t("resetNow")
-      : [
+      : blocked
+        ? t("weekUsedUp")
+        : [
           at && t("resetsAt", { at: moment(language, at, now) }),
-          runsOut ? t("lastsFor", { time: duration(language, runsOut - now) }) : ahead.length > 0 && t("lastsWeek"),
+          runsOut
+            ? t("lastsFor", { time: duration(language, runsOut - now) })
+            : // Nothing lasts once it is used up.
+              ahead.length > 0 && percent(bucket.remaining) > 0 && t("lastsWeek"),
         ]
           .filter(Boolean)
           .join(t("comma"));
@@ -97,8 +103,8 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
       <section className="limit-small" aria-label={name}>
         <header>
           <h3 title={name}>{name}</h3>
-          <b className="value" data-level={reset && !seen ? undefined : levelOf(left)}>
-            {reset && !seen ? "–" : percent(left)}
+          <b className="value" data-level={(reset || blocked) && !seen ? undefined : levelOf(left)}>
+            {(reset || blocked) && !seen ? "–" : percent(left)}
           </b>
         </header>
         <small>{about}</small>

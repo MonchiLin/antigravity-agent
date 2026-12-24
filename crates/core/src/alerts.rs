@@ -58,7 +58,8 @@ pub fn update(alerts: &mut Vec<Alert>, quota: &Quota) -> Vec<News> {
                 }
             });
             let recovered = told.is_some() && level == 0;
-            if level > told_level || recovered {
+            // It doesn't help before the weekly limit is back, which is news of its own.
+            if level > told_level || (recovered && !group.is_blocked(bucket)) {
                 news.push(News::new(&group.name, bucket, recovered));
             }
             if level > 0 {

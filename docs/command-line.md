@@ -40,7 +40,8 @@ JSON 的格式：
           "window": "weekly",
           "remaining": 0.79,
           "resetsAt": "2026-12-29T07:59:02Z",
-          "runsOutAt": null
+          "runsOutAt": null,
+          "weekUsedUp": false
         }
       ]
     }
@@ -50,6 +51,7 @@ JSON 的格式：
 
 - `remaining` 从 0 到 1；上次查询后已经重置的是 `null`。
 - `checkedAt` 和 `runsOutAt` 是 1970 年以来的秒数。`runsOutAt` 是按最近速度估计的用完时间，能撑到重置时是 `null`。
+- 同一组模型的每周额度用完时，5 小时额度的 `weekUsedUp` 是 `true`，这时不管 `remaining` 是多少都用不了。
 - `problem` 是上次查询失败的原因，例如 `signed_out`。
 - 以后可能增加字段。已有字段的含义改变时，`version` 会加一。
 

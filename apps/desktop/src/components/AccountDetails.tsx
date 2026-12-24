@@ -14,7 +14,7 @@ import { type Account, backend } from "../backend";
 import { ago, moment, useI18n } from "../i18n";
 import { limitName, mainLimits, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { needsUser, percent, wasReset } from "../quota";
+import { isBlocked, needsUser, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { changedAt, useTalks } from "../talks";
 import { AccountProblem, OpenApp } from "./account";
@@ -73,12 +73,18 @@ export function AccountDetails({ account, onClose }: { account: Account; onClose
         <ul className="details-limits">
           {others.map(({ name, bucket }) => {
             const reset = resetTime(bucket);
+            // Then the number says nothing about what can be used.
+            const instead = wasReset(bucket)
+              ? t("resetNow")
+              : isBlocked(account.quota, bucket)
+                ? t("weekUsedUp")
+                : undefined;
             return (
               <li key={bucket.id}>
                 <span title={name}>{name}</span>
-                <Meter name={name} left={wasReset(bucket) ? null : bucket.remaining} text={wasReset(bucket) ? t("resetNow") : undefined} />
-                <b>{wasReset(bucket) ? "–" : percent(bucket.remaining)}</b>
-                <small>{wasReset(bucket) ? t("resetNow") : reset ? moment(language, reset, now) : ""}</small>
+                <Meter name={name} left={instead ? null : bucket.remaining} text={instead} />
+                <b>{instead ? "–" : percent(bucket.remaining)}</b>
+                <small title={instead}>{instead ?? (reset ? moment(language, reset, now) : "")}</small>
               </li>
             );
           })}

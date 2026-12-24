@@ -2,6 +2,7 @@
   "No account": "没有账号",
   "{0}: {1}% left": "{0}：剩余 {1}%",
   "Reset since the last check": "上次查询后已重置",
+  "Weekly limit used up": "每周额度已用完",
   "Weekly": "每周",
   "5-hour": "5 小时",
   "Checked {0}": "{0}查询",

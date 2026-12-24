@@ -1,7 +1,7 @@
 import type { Point } from "@antigravity-agent/ui";
 import type { Account, Bucket, QuotaPoint } from "./backend";
 import type { Translate } from "./i18n";
-import { wasReset } from "./quota";
+import { isBlocked, wasReset } from "./quota";
 
 const DAY = 86_400_000;
 
@@ -28,6 +28,7 @@ export const resetTime = (bucket: Bucket) =>
 export function endOf({ quota }: Account, now: number): number | null {
   const times = (quota?.groups ?? [])
     .flatMap((group) => group.buckets)
+    .filter((bucket) => !isBlocked(quota, bucket))
     .flatMap(({ runsOut }) => (runsOut && runsOut * 1000 > now ? [runsOut * 1000] : []));
   return times.length > 0 ? Math.min(...times) : null;
 }

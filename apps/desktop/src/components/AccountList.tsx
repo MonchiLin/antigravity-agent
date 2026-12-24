@@ -4,7 +4,7 @@ import { type Account, type Bucket } from "../backend";
 import { describe, duration, moment, useI18n } from "../i18n";
 import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { left, needsUser, percent, wasReset } from "../quota";
+import { isBlocked, left, needsUser, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { OpenApp, useAccountMenu } from "./account";
 import { Grip } from "./ui";
@@ -140,7 +140,7 @@ function AccountLine({ account, best, other, paced, chosen, full, picked, onOpen
           </>
         )}
       </Cell>
-      <Cell from={full ? 600 : 440}>{!stopped && <Left name={t("fiveHour")} bucket={short} faded />}</Cell>
+      <Cell from={full ? 600 : 440}>{!stopped && <Left name={t("fiveHour")} bucket={short} blocked={!!short && isBlocked(account.quota, short)} faded />}</Cell>
       <Cell>
         {stopped ? (
           <span className={account.paused ? "stopped" : "bad"} title={account.paused ? t("pausedHint") : why}>
@@ -206,7 +206,12 @@ function Best() {
 }
 
 /** A limit in the space of a cell. The reset only shows while there is room. */
-function Left({ name, bucket, faded }: { name: string; bucket: Bucket | undefined; faded?: boolean }) {
+function Left({ name, bucket, blocked, faded }: {
+  name: string;
+  bucket: Bucket | undefined;
+  blocked?: boolean;
+  faded?: boolean;
+}) {
   const { t, language } = useI18n();
   const { now } = useShell();
   if (!bucket)
@@ -216,6 +221,12 @@ function Left({ name, bucket, faded }: { name: string; bucket: Bucket | undefine
       </span>
     );
   if (wasReset(bucket)) return <small>{t("resetNow")}</small>;
+  if (blocked)
+    return (
+      <span className="value" title={t("weekUsedUp")}>
+        –
+      </span>
+    );
   const reset = resetTime(bucket);
   return (
     <span className="left" title={reset ? t("resetsAt", { at: moment(language, reset, now) }) : undefined}>

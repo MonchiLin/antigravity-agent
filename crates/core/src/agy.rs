@@ -17,7 +17,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
 use crate::core::Core;
-use crate::model::{now, AgyInfo, Model, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result};
+use crate::model::{
+    now, AgyInfo, Model, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result, USED_UP,
+};
 use crate::proxy;
 use crate::share::Extra;
 
@@ -229,24 +231,30 @@ pub fn parse_quota(json: &[u8]) -> Option<Quota> {
         .data
         .groups
         .into_iter()
-        .map(|group| QuotaGroup {
-            name: group.name,
-            buckets: group
-                .buckets
-                .into_iter()
-                .filter(|b| !b.disabled)
-                .filter_map(|b| {
-                    Some(QuotaBucket {
-                        remaining: b.remaining_fraction?.clamp(0.0, 1.0),
-                        id: b.id,
-                        name: b.name,
-                        window: b.window,
-                        resets_at: b.reset_time,
-                        runs_out: None,
-                        pace: None,
+        .map(|group| {
+            // Then agy may turn the other limits off, but the account still has them.
+            let week_used_up = group.buckets.iter().any(|b| {
+                b.window == "weekly" && b.remaining_fraction.is_some_and(|left| left < USED_UP)
+            });
+            QuotaGroup {
+                name: group.name,
+                buckets: group
+                    .buckets
+                    .into_iter()
+                    .filter(|b| !b.disabled || week_used_up)
+                    .filter_map(|b| {
+                        Some(QuotaBucket {
+                            remaining: b.remaining_fraction?.clamp(0.0, 1.0),
+                            id: b.id,
+                            name: b.name,
+                            window: b.window,
+                            resets_at: b.reset_time,
+                            runs_out: None,
+                            pace: None,
+                        })
                     })
-                })
-                .collect(),
+                    .collect(),
+            }
         })
         .filter(|group| !group.buckets.is_empty())
         .collect();

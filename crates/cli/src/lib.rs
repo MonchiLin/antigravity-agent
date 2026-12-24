@@ -77,6 +77,8 @@ struct LimitOutput {
     resets_at: Option<String>,
     /// When it is used up at the recent pace, if before the reset. In seconds.
     runs_out_at: Option<u64>,
+    /// The weekly limit of the same models is used up, so what is left here can't be used.
+    week_used_up: bool,
 }
 
 /// Does what the arguments of this program ask for, and returns its exit code. The
@@ -156,25 +158,31 @@ fn limits(quota: Quota) -> Vec<LimitOutput> {
         .groups
         .into_iter()
         .flat_map(|group| {
+            let blocked: Vec<bool> = group.buckets.iter().map(|b| group.is_blocked(b)).collect();
             let models = group.name;
-            group.buckets.into_iter().map(move |bucket| {
-                let QuotaBucket {
-                    window,
-                    remaining,
-                    resets_at,
-                    runs_out,
-                    ..
-                } = bucket;
-                // After its reset the old number says nothing any more.
-                let old = is_past(resets_at.as_deref());
-                LimitOutput {
-                    models: models.clone(),
-                    window,
-                    remaining: (!old).then_some(remaining),
-                    resets_at: resets_at.filter(|_| !old),
-                    runs_out_at: runs_out.filter(|_| !old),
-                }
-            })
+            group
+                .buckets
+                .into_iter()
+                .zip(blocked)
+                .map(move |(bucket, blocked)| {
+                    let QuotaBucket {
+                        window,
+                        remaining,
+                        resets_at,
+                        runs_out,
+                        ..
+                    } = bucket;
+                    // After its reset the old number says nothing any more.
+                    let old = is_past(resets_at.as_deref());
+                    LimitOutput {
+                        models: models.clone(),
+                        window,
+                        remaining: (!old).then_some(remaining),
+                        resets_at: resets_at.filter(|_| !old),
+                        runs_out_at: runs_out.filter(|_| !old && !blocked),
+                        week_used_up: blocked,
+                    }
+                })
         })
         .collect()
 }
@@ -201,11 +209,13 @@ fn text(account: &AccountOutput) -> String {
     for limit in &account.limits {
         line += &format!("  {}, {}: ", visible(&limit.models), visible(&limit.window));
         line += &match limit.remaining {
+            _ if limit.week_used_up => "the weekly limit is used up".to_owned(),
             // Rounded down, like in the window.
             Some(left) => format!("{:.0}% left", (left * 100.0).floor()),
             None => "reset since the last check".to_owned(),
         };
-        if let Some(wait) = limit.resets_at.as_deref().and_then(until) {
+        let resets = limit.resets_at.as_deref().filter(|_| !limit.week_used_up);
+        if let Some(wait) = resets.and_then(until) {
             line += &format!(", resets in {}", duration(wait));
         }
         line.push('\n');
