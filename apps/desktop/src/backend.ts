@@ -95,12 +95,15 @@ export type Project = {
   /** What agy starts with in this project, or null for its own default. */
   model: Model | null;
   mode: PermissionMode | null;
+  /** Only without a chosen model, whose name says it already. */
+  effort: Effort | null;
   /** More arguments for agy, as typed. */
   args: string;
 };
 
 export type Editor = { id: string; label: string };
 export type Model = { id: string; name: string };
+export type Effort = "low" | "medium" | "high";
 export type PermissionMode = "plan" | "accept-edits" | "auto";
 
 /** Passed back unchanged to undo a removal. */
@@ -378,7 +381,7 @@ export const backend = {
   /** Goes on with a conversation from the terminal, as the account that has it. */
   resumeFound: (accountId: string, conversationId: string, folder: string) =>
     invoke<boolean>("resume_found", { accountId, conversationId, folder }),
-  setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "args">) =>
+  setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "effort" | "args">) =>
     invoke<void>("set_project_start", { id, ...start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),

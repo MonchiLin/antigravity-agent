@@ -233,6 +233,9 @@ pub struct Project {
     pub model: Option<Model>,
     #[serde(default)]
     pub mode: Option<PermissionMode>,
+    /// How much the model thinks. Only without a chosen model, whose name says it already.
+    #[serde(default)]
+    pub effort: Option<Effort>,
     /// More arguments for agy, as the user typed them.
     #[serde(default)]
     pub args: String,
@@ -260,6 +263,25 @@ impl PermissionMode {
             Self::Plan => "plan",
             Self::AcceptEdits => "accept-edits",
             Self::Auto => "auto",
+        }
+    }
+}
+
+/// The levels every adjustable model has. agy doesn't start with one its model lacks.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+}
+
+impl Effort {
+    pub fn flag(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
         }
     }
 }

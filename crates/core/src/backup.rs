@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::accounts;
 use crate::core::Core;
 use crate::model::{
-    AccountOrder, Model, PermissionMode, Problem, Project, ProjectOrder, Result, Theme,
+    AccountOrder, Effort, Model, PermissionMode, Problem, Project, ProjectOrder, Result, Theme,
 };
 use crate::switch::plain;
 
@@ -68,6 +68,7 @@ struct ProjectCopy {
     pinned: bool,
     model: Option<Model>,
     mode: Option<PermissionMode>,
+    effort: Option<Effort>,
 }
 
 /// Left out are paths and keys that belong to one computer, and switching accounts
@@ -128,6 +129,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
                 pinned: p.pinned,
                 model: p.model,
                 mode: p.mode,
+                effort: p.effort,
             })
             .collect(),
         settings: SettingsCopy {
@@ -241,6 +243,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                     .clone()
                     .filter(|m| crate::agy::valid_model(&m.id)),
                 mode: copy.mode,
+                effort: copy.effort,
                 // Could make agy do more than the user expects from a list of names.
                 args: String::new(),
             });
