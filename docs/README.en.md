@@ -31,7 +31,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Project details**: the conversations and Git commits of a project on one timeline, with the tokens and cost.
 - **Working copies**: when several tasks change a project at the same time, each gets a Git worktree with a folder and branch of its own, and you can see what changed in it. Before one is removed, it is checked for work that is nowhere else.
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
-- **Conversations**: read and search those of all accounts in one place, pin the ones you come back to, continue them with the account they belong to, copy code from them, or export them as Markdown. You see when the context is nearly full, and what fills it. Old ones that take a lot of space can be shrunk without losing anything.
+- **Conversations**: read and search those of all accounts in one place, pin the ones you come back to and put others away, continue them with the account they belong to, copy code from them, or export them as Markdown. You see when the context is nearly full, and what fills it. Old ones that take a lot of space can be shrunk without losing anything.
 - **Tasks**: see what runs, waits for you or has ended, for all accounts, and go to its terminal with one click. After a restart, open the conversations that were still open all at once. Waiting tasks also appear in the overview and the panel of the tray icon, and notifications can be turned on.
 
 **Quick actions**
