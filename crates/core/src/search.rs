@@ -5,9 +5,14 @@
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::thread;
 use std::time::Duration;
 
+use memchr::memmem;
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
@@ -33,27 +38,74 @@ pub struct Found {
     pub snippet: Option<[String; 3]>,
 }
 
-pub fn search(accounts: &[(Account, PathBuf)], text: &str) -> Vec<Found> {
+/// `over` is asked now and then whether anybody still waits. What was found until then is
+/// given back.
+pub fn search(accounts: &[(Account, PathBuf)], text: &str, over: &dyn Fn() -> bool) -> Vec<Found> {
     let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<Found> = accounts
+    let mut all: Vec<Candidate> = accounts
         .iter()
         // An account without conversations, or with a list this version doesn't
         // understand, doesn't keep the others from being searched.
         .flat_map(|(account, home)| {
             Place::ALL
                 .into_iter()
-                .flat_map(|place| one(&account.id, home, place, &words).unwrap_or_default())
+                .flat_map(|place| list(&account.id, home, place).unwrap_or_default())
         })
         .collect();
-    found.sort_by(|a, b| b.changed.cmp(&a.changed));
+    all.sort_by(|a, b| b.found.changed.cmp(&a.found.changed));
+    look_through(all, &words, over)
+}
+
+/// A conversation that may have the words, with the folder of its transcript.
+struct Candidate {
+    found: Found,
+    folder: PathBuf,
+}
+
+/// The newest conversations with the words. Several are read at once, because most of the
+/// time is spent on taking lines apart.
+fn look_through(all: Vec<Candidate>, words: &[String], over: &dyn Fn() -> bool) -> Vec<Found> {
+    let threads = thread::available_parallelism().map_or(2, NonZero::get);
+    // The rest of the computer has something to do as well.
+    let threads = (threads / 2).clamp(1, 4);
+    let mut found = Vec::new();
+    let mut rest = all.into_iter();
+    while found.len() < LIMIT && !over() {
+        let part: Vec<Candidate> = rest.by_ref().take(threads * 4).collect();
+        if part.is_empty() {
+            break;
+        }
+        let snippets = Mutex::new(vec![None; part.len()]);
+        let next = AtomicUsize::new(0);
+        thread::scope(|scope| {
+            for _ in 0..threads {
+                scope.spawn(|| {
+                    while let Some((i, one)) = {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        part.get(i).map(|one| (i, one))
+                    } {
+                        let snippet = look(&one.folder, &one.found.title, words);
+                        snippets.lock().unwrap()[i] = snippet;
+                    }
+                });
+            }
+        });
+        let snippets = snippets.into_inner().unwrap();
+        found.extend(part.into_iter().zip(snippets).filter_map(|(one, snippet)| {
+            Some(Found {
+                snippet: snippet?,
+                ..one.found
+            })
+        }));
+    }
     found.truncate(LIMIT);
     found
 }
 
-fn one(account: &str, home: &Path, place: Place, words: &[String]) -> rusqlite::Result<Vec<Found>> {
+fn list(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Candidate>> {
     let files = home.join(place.data());
     let db = Connection::open_with_flags(
         files.join("conversation_summaries.db"),
@@ -64,11 +116,10 @@ fn one(account: &str, home: &Path, place: Place, words: &[String]) -> rusqlite::
     let mut query = db.prepare(
         "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris,
                 last_modified_time
-         from conversation_summaries where nesting_depth = 0
-         order by last_modified_time desc",
+         from conversation_summaries where nesting_depth = 0",
     )?;
     let mut rows = query.query([])?;
-    let mut found = Vec::new();
+    let mut all = Vec::new();
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
         // Transcripts stay behind when a conversation is deleted.
@@ -77,25 +128,21 @@ fn one(account: &str, home: &Path, place: Place, words: &[String]) -> rusqlite::
         {
             continue;
         }
-        let title: String = row.get(1)?;
-        let Some(snippet) = look(&files.join("brain").join(&id), &title, words) else {
-            continue;
-        };
         let folders: String = row.get(2)?;
-        found.push(Found {
-            account_id: account.to_owned(),
-            conversation_id: id,
-            place,
-            title,
-            folder: folder(&folders),
-            changed: row.get(3)?,
-            snippet,
+        all.push(Candidate {
+            folder: files.join("brain").join(&id),
+            found: Found {
+                account_id: account.to_owned(),
+                conversation_id: id,
+                place,
+                title: row.get(1)?,
+                folder: folder(&folders),
+                changed: row.get(3)?,
+                snippet: None,
+            },
         });
-        if found.len() == LIMIT {
-            break;
-        }
     }
-    Ok(found)
+    Ok(all)
 }
 
 #[derive(Deserialize)]
@@ -120,9 +167,14 @@ fn look(folder: &Path, title: &str, words: &[String]) -> Option<Option<[String; 
     let file = File::open(logs.join("transcript_full.jsonl"))
         .or_else(|_| File::open(logs.join("transcript.jsonl")));
     if let Ok(file) = file {
-        for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
-            // What tools gave back can be long, and nobody remembers it.
-            let Ok(step) = serde_json::from_slice::<Step>(&line) else {
+        let mut file = BufReader::with_capacity(256 * 1024, file);
+        let mut line = Vec::new();
+        while file.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
+            let step = may_be_message(&line)
+                .then(|| serde_json::from_slice::<Step>(&line).ok())
+                .flatten();
+            line.clear();
+            let Some(step) = step else {
                 continue;
             };
             let text = match (step.kind.as_str(), &step.content) {
@@ -141,6 +193,19 @@ fn look(folder: &Path, title: &str, words: &[String]) -> Option<Option<[String; 
     all.iter()
         .all(|a| *a)
         .then(|| best.1.and_then(|text| snippet(&text, words)))
+}
+
+/// Whether a line of a transcript has to be taken apart. What tools gave back can be long,
+/// and nobody remembers it.
+fn may_be_message(line: &[u8]) -> bool {
+    const KIND: &[u8] = b"\"type\":\"";
+    // agy writes it near the beginning. A quote inside of a text has a backslash, so this
+    // can't be part of one.
+    let start = &line[..line.len().min(200)];
+    memmem::find(start, KIND).is_none_or(|at| {
+        let kind = &line[at + KIND.len()..];
+        kind.starts_with(b"USER_INPUT\"") || kind.starts_with(b"PLANNER_RESPONSE\"")
+    })
 }
 
 /// What the user wrote, without what agy adds to it.

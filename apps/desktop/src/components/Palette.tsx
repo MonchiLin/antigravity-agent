@@ -454,7 +454,7 @@ function useConversations(wanted: string) {
     if (!enough) return;
     let current = true;
     const timer = setTimeout(() => {
-      backend.searchConversations(wanted).then(
+      backend.searchConversations(wanted, "palette").then(
         (list) => current && setResult({ text: wanted, list: list.slice(0, 20) }),
         (error) => current && setProblem(toProblem(error)),
       );

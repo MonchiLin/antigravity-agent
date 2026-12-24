@@ -973,7 +973,7 @@ function useFound(wanted: string) {
     if (!wanted) return;
     let current = true;
     const timer = setTimeout(() => {
-      backend.searchConversations(wanted).then(
+      backend.searchConversations(wanted, "page").then(
         (list) =>
           current &&
           setResult({ text: wanted, list: new Map(list.map((f) => [f.conversationId, f])) }),
