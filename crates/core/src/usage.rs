@@ -61,8 +61,45 @@ struct Answer {
     output_tokens: u64,
 }
 
-/// In the account's folder, so it goes away together with the account.
+/// In the account's folder.
 const DELETED: &str = "usage-of-deleted.jsonl";
+
+/// Stands for all accounts that were removed.
+pub const REMOVED: &str = "removed";
+
+/// Has nothing but the numbers of removed accounts, in the same place as an account has
+/// those of deleted conversations.
+fn removed_home(root: &Path) -> PathBuf {
+    root.join("removed-accounts")
+}
+
+/// Saves what an account used, before it is removed.
+pub fn keep_account(root: &Path, home: &Path) -> io::Result<()> {
+    let mut text = fs::read_to_string(home.join(DELETED)).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    for place in Place::ALL {
+        let data = home.join(place.data());
+        let entries = fs::read_dir(data.join("brain")).into_iter().flatten();
+        let ids: Vec<String> = entries
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        text += &numbers(&data, &ids)?;
+    }
+    let target = removed_home(root);
+    fs::create_dir_all(&target)?;
+    append(&target, &text)
+}
+
+/// Deletes the numbers of removed accounts.
+pub fn forget_removed(root: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(removed_home(root)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
 
 /// What a deleted conversation used. No title and no text.
 #[derive(Serialize, Deserialize)]
@@ -77,12 +114,16 @@ struct Deleted {
 /// Saves what these conversations of the terminal used, before their transcripts are
 /// deleted. One that is saved twice still counts once.
 pub fn keep(home: &Path, ids: &[String]) -> io::Result<()> {
-    let data = home.join(Place::Terminal.data());
-    let mut folders: HashMap<String, String> = talks::folders(&data)
+    append(home, &numbers(&home.join(Place::Terminal.data()), ids)?)
+}
+
+/// A line for each of these conversations that used something.
+fn numbers(data: &Path, ids: &[String]) -> io::Result<String> {
+    let mut folders: HashMap<String, String> = talks::folders(data)
         .unwrap_or_default()
         .into_iter()
         .collect();
-    let mut starters: HashMap<String, String> = talks::starters(&data)
+    let mut starters: HashMap<String, String> = talks::starters(data)
         .unwrap_or_default()
         .into_iter()
         .collect();
@@ -103,6 +144,10 @@ pub fn keep(home: &Path, ids: &[String]) -> io::Result<()> {
         text += &serde_json::to_string(&deleted)?;
         text.push('\n');
     }
+    Ok(text)
+}
+
+fn append(home: &Path, text: &str) -> io::Result<()> {
     if text.is_empty() {
         return Ok(());
     }
@@ -206,22 +251,29 @@ impl Other {
     }
 }
 
-pub fn usage(accounts: &[(String, PathBuf)]) -> Vec<Used> {
-    let places = accounts.iter().flat_map(|(id, home)| {
+/// What these accounts used, and those that were removed. `root` is the folder of the app.
+pub fn usage(root: &Path, accounts: &[(String, PathBuf)]) -> Vec<Used> {
+    count(places(root, accounts))
+}
+
+fn places(root: &Path, accounts: &[(String, PathBuf)]) -> Vec<(String, PathBuf)> {
+    let removed = (REMOVED.to_owned(), removed_home(root));
+    let all = accounts.iter().chain([&removed]).flat_map(|(id, home)| {
         Place::ALL
             .iter()
             .map(move |place| (id.clone(), home.join(place.data())))
     });
-    count(places.collect())
+    all.collect()
 }
 
 /// The same, with the conversations of other programs. One that is in an account as well
 /// counts for the account.
-pub fn usage_everywhere(accounts: &[(String, PathBuf)], real_home: &Path) -> Vec<Used> {
-    let mut places: Vec<(String, PathBuf)> = Vec::new();
-    for (id, home) in accounts {
-        places.extend(Place::ALL.iter().map(|p| (id.clone(), home.join(p.data()))));
-    }
+pub fn usage_everywhere(
+    root: &Path,
+    accounts: &[(String, PathBuf)],
+    real_home: &Path,
+) -> Vec<Used> {
+    let mut places = places(root, accounts);
     for other in Other::ALL {
         let found = other.places(real_home).into_iter();
         places.extend(found.map(|folder| (other.id().to_owned(), folder)));

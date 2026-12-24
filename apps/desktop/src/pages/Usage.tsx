@@ -1,5 +1,6 @@
 import {
   Button,
+  Dialog,
   Empty,
   Group,
   Letter,
@@ -21,7 +22,7 @@ import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
 import { useI18n } from "../i18n";
 import { cost, usePrices } from "../prices";
-import { isOther, ownersOf } from "../owners";
+import { isOther, ownersOf, REMOVED } from "../owners";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { folderName, placeOf, plainPath, projectOf, useTalks } from "../talks";
@@ -75,6 +76,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
   );
   const { usageEverywhere } = state.settings;
   const owners = ownersOf(accounts, t);
+  const [forgotten, setForgotten] = useState(0);
   // biome-ignore lint: the core answers with other conversations then
   useEffect(() => {
     let current = true;
@@ -82,7 +84,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
     return () => {
       current = false;
     };
-  }, [usageEverywhere]);
+  }, [usageEverywhere, forgotten]);
   // Only those that were used are worth a choice.
   const active = owners.filter(({ id }) => !isOther(id) || used?.some((u) => u.accountId === id));
 
@@ -188,7 +190,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
         const sum = sumOf(list);
         return [
           written(list[0].at * 1000),
-          owners.find((a) => a.id === list[0].accountId)?.name ?? "",
+          owners.find((a) => a.id === list[0].accountId)?.name ?? t("accountGone"),
           nameOf(folderKey(list[0]), list[0].folder),
           list[0].model,
           sum.input,
@@ -209,6 +211,17 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const [review, setReview] = useState(false);
   const day = new Intl.DateTimeFormat(language, { year: "numeric", month: "short", day: "numeric" });
   const known = active.some(({ id }) => id === account);
+
+  const [forgetting, setForgetting] = useState(false);
+  const forget = async () => {
+    setForgetting(false);
+    try {
+      await backend.forgetRemoved();
+      setForgotten((n) => n + 1);
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  };
 
   const partly = (price: { value: number; partly: boolean }) =>
     price.value > 0 || !price.partly ? money(price.value) : "–";
@@ -317,6 +330,25 @@ export function Usage({ folder: inside }: { folder?: string }) {
           onClose={() => setReview(false)}
         />
       )}
+      {forgetting && (
+        <Dialog
+          title={t("forgetRemovedAsk")}
+          close={t("close")}
+          onClose={() => setForgetting(false)}
+          actions={
+            <>
+              <Button data-autofocus="" onClick={() => setForgetting(false)}>
+                {t("cancel")}
+              </Button>
+              <Button kind="danger" onClick={forget}>
+                {t("forgetRemovedDo")}
+              </Button>
+            </>
+          }
+        >
+          <p>{t("forgetRemovedHint")}</p>
+        </Dialog>
+      )}
       {!used && !problem && <p className="page-note">{t("loading")}</p>}
       {used && all(total) === 0 && <Empty title={t("usageNone")}>{t("usageHint")}</Empty>}
       {used && all(total) > 0 && (
@@ -375,7 +407,16 @@ export function Usage({ folder: inside }: { folder?: string }) {
             </Group>
           )}
           <div className="usage-pair">
-            <Group title={t("byAccount")}>
+            <Group
+              title={t("byAccount")}
+              action={
+                byAccount.some(({ id }) => id === REMOVED) && (
+                  <Button small kind="quiet" onClick={() => setForgetting(true)}>
+                    {t("forgetRemoved")}
+                  </Button>
+                )
+              }
+            >
               <Table
                 head={t("account")}
                 rows={byAccount.map(({ id, sum, price }) => {

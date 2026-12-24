@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::core::Core;
 use crate::model::{now, Account, AccountEdit, Data, Problem, Quota, Result};
 use crate::share::{self, Shared};
-use crate::{agy, alerts, desktop, git, history, proxy, switch};
+use crate::{agy, alerts, desktop, git, history, proxy, switch, usage};
 
 /// The account whose folder the path is in. The innermost folder decides.
 pub fn for_folder<'a>(data: &'a Data, path: &str) -> Option<&'a Account> {
@@ -274,7 +274,8 @@ fn unlink_ssh(home: &Path) -> Result<()> {
     removed.map_err(|e| Problem::with("storage", e))
 }
 
-pub async fn remove(app: &Core, id: &str) -> Result<()> {
+/// Removes an account. What it used stays in the statistics if `keep` says so.
+pub async fn remove(app: &Core, id: &str, keep: bool) -> Result<()> {
     find(app, id)?;
     let home = app.store().account_home(id);
     if home.exists() {
@@ -290,6 +291,15 @@ pub async fn remove(app: &Core, id: &str) -> Result<()> {
         if let Err(problem) = remove_sign_in(&leaving) {
             let _ = fs::rename(&leaving, &home);
             return Err(problem);
+        }
+        if keep {
+            let root = app.store().root.clone();
+            let from = leaving.clone();
+            let kept = tokio::task::spawn_blocking(move || usage::keep_account(&root, &from)).await;
+            if let Err(e) = kept.map_err(std::io::Error::other).flatten() {
+                let _ = fs::rename(&leaving, &home);
+                return Err(Problem::with("storage", e));
+            }
         }
         // Conversations stay recoverable from the recycle bin.
         trash::delete(&leaving).map_err(|e| Problem::with("storage", e))?;

@@ -411,7 +411,9 @@ export const backend = {
   pauseAccount: (id: string, paused: boolean) => invoke<void>("pause_account", { id, paused }),
   moveAccount: (id: string, to: number) => invoke<void>("move_account", { id, to }),
   listMcpServers: (id: string) => invoke<McpServer[]>("list_mcp_servers", { id }),
-  removeAccount: (id: string) => invoke<void>("remove_account", { id }),
+  removeAccount: (id: string, keepUsage: boolean) => invoke<void>("remove_account", { id, keepUsage }),
+  /** Deletes the numbers of removed accounts. */
+  forgetRemoved: () => invoke<void>("forget_removed"),
   refreshAccount: (id: string) => invoke<void>("refresh_account", { id }),
   refreshAll: () => invoke<void>("refresh_all"),
   addSshProject: (host: string, folder: string) =>

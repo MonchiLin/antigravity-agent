@@ -11,6 +11,9 @@ const OTHERS = {
   "other:orca": "orca",
 } as const;
 
+/** All accounts that were removed, as the core calls them. */
+export const REMOVED = "removed";
+
 export const isOther = (id: string): id is keyof typeof OTHERS => id in OTHERS;
 
 /** Everybody whose usage has a name, accounts first. */

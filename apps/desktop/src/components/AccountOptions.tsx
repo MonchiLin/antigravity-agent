@@ -1,4 +1,4 @@
-import { Button, Dialog, Hues, IconButton, Option, Options, Select, Switch } from "@antigravity-agent/ui";
+import { Button, Checkbox, Dialog, Hues, IconButton, Option, Options, Select, Switch } from "@antigravity-agent/ui";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, X } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
@@ -314,13 +314,14 @@ function RemoveDialog({
   onRemoved: () => void;
 }) {
   const { t } = useI18n();
+  const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const remove = async () => {
     setBusy(true);
     setProblem(null);
     try {
-      await backend.removeAccount(account.id);
+      await backend.removeAccount(account.id, keep);
       onRemoved();
     } catch (error) {
       setProblem(toProblem(error));
@@ -346,6 +347,7 @@ function RemoveDialog({
     >
       {problem && <ProblemNote problem={problem} />}
       <p>{t("removeAccountHint")}</p>
+      <Checkbox label={t("keepUsage")} hint={t("keepUsageHint")} checked={keep} disabled={busy} onChange={setKeep} />
     </Dialog>
   );
 }
