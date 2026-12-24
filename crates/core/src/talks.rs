@@ -179,6 +179,17 @@ pub fn folders(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
         .collect())
 }
 
+/// Which conversation started each helper. Older versions of agy don't say.
+pub fn starters(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
+    let db = open(&data.join("conversation_summaries.db"))?;
+    let mut query = db.prepare(
+        "select conversation_id, parent_conversation_id from conversation_summaries
+         where parent_conversation_id <> ''",
+    )?;
+    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.flatten().collect())
+}
+
 /// Whether agy has a conversation of the terminal open. One that was ended while it
 /// worked stays "running" in the list for good.
 pub fn is_open(data: &Path, id: &str) -> bool {

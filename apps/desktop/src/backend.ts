@@ -188,6 +188,8 @@ export const isRemote = (path: string) => onSsh(path) || /^(\\\\\?\\UNC\\|\\\\)w
 export type Used = {
   accountId: string;
   conversationId: string;
+  /** By a helper that the conversation started. */
+  helper: boolean;
   /** Where it took place. Conversations of the desktop app often have none. */
   folder: string | null;
   /** Empty when the transcript doesn't say. */
