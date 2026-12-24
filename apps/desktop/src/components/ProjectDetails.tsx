@@ -10,6 +10,7 @@ import { changedAt, plainPath, useTalks } from "../talks";
 import { Changes } from "./Changes";
 import { ContextRing } from "./Context";
 import { HeatMap } from "./HeatMap";
+import { allTags, TagField } from "./Tags";
 import { AccountPicker, EFFORT, ProjectNotes, useProjectMenu } from "./project";
 
 const WEEKS = 20;
@@ -25,7 +26,7 @@ const MODES = { plan: "modePlan", "accept-edits": "modeEdits", auto: "modeAuto" 
 export function ProjectDetails({ project, used, onClose }: { project: Project; used: Used[]; onClose: () => void }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
-  const { accounts, state, ready, now, open, openWith } = useShell();
+  const { accounts, state, ready, now, open, openWith, run } = useShell();
   const [opening, setOpening] = useState(false);
   const { change, windows } = useProjectMenu(project);
   const account = accounts.find((a) => a.id === project.accountId);
@@ -63,6 +64,11 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
       <div className="details-form">
         <ProjectNotes project={project} />
         <AccountPicker project={project} />
+        <TagField
+          value={project.tags}
+          known={allTags(state.projects)}
+          onChange={(tags) => run(() => backend.tagProject(project.id, tags))}
+        />
       </div>
       {isRemote(project.path) ? (
         // Its conversations are on the other computer, and nothing here reads them.

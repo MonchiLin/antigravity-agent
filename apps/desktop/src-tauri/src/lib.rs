@@ -148,6 +148,7 @@ fn save_project(app: &AppHandle, path: String) -> Result<String> {
             account_id,
             last_opened_at: None,
             pinned: false,
+            tags: Vec::new(),
             model: None,
             mode: None,
             effort: None,
@@ -206,6 +207,19 @@ async fn edit_project(app: AppHandle, id: String, name: String, pinned: bool) ->
             name.chars().take(80).collect()
         };
         project.pinned = pinned;
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn tag_project(app: AppHandle, id: String, tags: Vec<String>) -> Result<()> {
+    update(&app, |data| {
+        let project = data
+            .projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        project.tags = accounts::valid_tags(tags);
         Ok(())
     })
 }
@@ -1078,6 +1092,7 @@ pub fn run() {
             add_projects,
             assign_project,
             edit_project,
+            tag_project,
             move_project,
             relocate_project,
             set_project_start,

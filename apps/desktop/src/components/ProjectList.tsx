@@ -133,6 +133,12 @@ function ProjectLine({ project, days, chosen, full, onOpen, reorder }: {
         )}
         <strong title={shown(project.path)}>{project.name}</strong>
         {project.pinned && <Pin className="line-icon pin" aria-label={t("pinned")} />}
+        {full &&
+          project.tags.slice(0, 2).map((tag) => (
+            <small key={tag} className="tag-small project-tag">
+              {tag}
+            </small>
+          ))}
         {isRemote(project.path) && <small className="tag-small">{onSsh(project.path) ? "SSH" : "WSL"}</small>}
       </Cell>
       <Cell from={360}>

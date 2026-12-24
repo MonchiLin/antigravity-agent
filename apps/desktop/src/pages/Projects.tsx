@@ -1,10 +1,11 @@
-import { Button, Empty, IconButton, IconSelect, Page, SearchField } from "@antigravity-agent/ui";
+import { Button, Empty, IconButton, IconSelect, Page, SearchField, Select } from "@antigravity-agent/ui";
 import { ArrowDownWideNarrow, FolderPlus, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend, type Project } from "../backend";
 import { Guide, type Step } from "../components/Guide";
 import { ProjectDetails } from "../components/ProjectDetails";
 import { ProjectList } from "../components/ProjectList";
+import { allTags } from "../components/Tags";
 import { useI18n } from "../i18n";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
@@ -32,11 +33,19 @@ export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
   const { accounts, state, run, save, go, addProject, addSshProject } = useShell();
   const used = useUsed();
   const [search, setSearch] = useState("");
+  const [tag, setTag] = useState("");
   const all = useProjects();
   const order = state.settings.projectOrder;
   const many = all.length >= MANY;
   const wanted = many ? search.trim() : "";
-  const shown = all.filter((p) => matches(wanted, p.name, p.path, accounts.find((a) => a.id === p.accountId)?.name));
+  const tags = allTags(all);
+  // It may have been removed since it was chosen.
+  const only = tags.includes(tag) ? tag : "";
+  const shown = all.filter(
+    (p) =>
+      matches(wanted, p.name, p.path, p.tags.join(" "), accounts.find((a) => a.id === p.accountId)?.name) &&
+      (!only || p.tags.includes(only)),
+  );
   const chosen = all.find((p) => p.id === id);
   // It may have been opened from another page.
   useEffect(() => {
@@ -100,15 +109,27 @@ export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
         )
       ) : (
         <>
-          {many && (
+          {(many || tags.length > 0) && (
             <div className="filters">
-              <SearchField
-                label={t("searchProjects")}
-                title={`${t("searchProjects")} (${shortcut("Mod+F")})`}
-                clear={t("clearSearch")}
-                value={search}
-                onChange={setSearch}
-              />
+              {many && (
+                <SearchField
+                  label={t("searchProjects")}
+                  title={`${t("searchProjects")} (${shortcut("Mod+F")})`}
+                  clear={t("clearSearch")}
+                  value={search}
+                  onChange={setSearch}
+                />
+              )}
+              {tags.length > 0 && (
+                <Select hideLabel label={t("tags")} value={only} onChange={(event) => setTag(event.target.value)}>
+                  <option value="">{t("allTags")}</option>
+                  {tags.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </div>
           )}
           {shown.length === 0 ? (
@@ -120,7 +141,7 @@ export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
               used={used}
               chosen={chosen?.id}
               onChoose={(next) => go({ name: "projects", id: next === id ? undefined : next })}
-              reorder={all.length > 1 && !wanted && order === "manual" ? reorder : undefined}
+              reorder={all.length > 1 && !wanted && !only && order === "manual" ? reorder : undefined}
             />
           )}
         </>

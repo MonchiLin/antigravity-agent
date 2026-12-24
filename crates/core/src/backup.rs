@@ -66,6 +66,7 @@ struct ProjectCopy {
     path: String,
     account_id: Option<String>,
     pinned: bool,
+    tags: Vec<String>,
     model: Option<Model>,
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
@@ -127,6 +128,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
                 path: p.path,
                 account_id: p.account_id,
                 pinned: p.pinned,
+                tags: p.tags,
                 model: p.model,
                 mode: p.mode,
                 effort: p.effort,
@@ -238,6 +240,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                 account_id: copy.account_id.as_ref().and_then(|id| ids.get(id).cloned()),
                 last_opened_at: None,
                 pinned: copy.pinned,
+                tags: accounts::valid_tags(copy.tags.clone()),
                 model: copy
                     .model
                     .clone()
