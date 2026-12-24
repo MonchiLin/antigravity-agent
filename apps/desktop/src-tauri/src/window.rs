@@ -6,13 +6,15 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalRect, PhysicalSize,
-    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalRect,
+    PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
-use crate::store::{publish, shell, store, update};
+use crate::store::{core, publish, shell, store, update};
+use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::model::{Problem, Result, Theme};
+use antigravity_agent_core::tasks;
 
 pub const MAIN: &str = "main";
 pub const MINI: &str = "mini";
@@ -54,6 +56,23 @@ pub fn show(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    });
+}
+
+/// Leads to what a notification is about: the terminal of a task if it can be found, or
+/// else the page about it.
+pub fn reach(app: &AppHandle, goal: Goal) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Goal::Task { account_id, id } = &goal {
+            if tasks::show(core(&app), account_id, id).await {
+                return;
+            }
+        }
+        *shell(&app).goal.lock().unwrap() = Some(goal);
+        show(&app);
+        // A window that is only made now asks by itself.
+        let _ = app.emit_to(MAIN, "goal", ());
     });
 }
 

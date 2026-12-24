@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use antigravity_agent_core::core::{Core, Host};
+use antigravity_agent_core::core::{Core, Goal, Host};
 use antigravity_agent_core::store::Store;
 use tauri_plugin_opener::OpenerExt;
 
@@ -20,6 +20,8 @@ pub struct Shell {
     /// is as it was.
     pub hides: AtomicU64,
     pub dialog_open: AtomicBool,
+    /// Where a click on a notification leads, until the window has read it.
+    pub goal: Mutex<Option<Goal>>,
     /// The colour of the dot on the tray icon, and the text for the pointer.
     pub tray_mark: Mutex<Option<(Option<[u8; 3]>, String)>>,
     /// What the tray menu shows now.
@@ -29,8 +31,8 @@ pub struct Shell {
 struct Window(AppHandle);
 
 impl Host for Window {
-    fn notify(&self, title: String, body: String) {
-        notify::show(&self.0, title, body);
+    fn notify(&self, title: String, body: String, goal: Goal) {
+        notify::show(&self.0, title, body, goal);
     }
 
     fn open_page(&self, url: &str) -> std::result::Result<(), String> {

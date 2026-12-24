@@ -12,7 +12,7 @@ use std::{fs, io};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
-use crate::core::Core;
+use crate::core::{Core, Goal};
 use crate::lang::pick;
 use crate::launch::Start;
 use crate::model::{now, Account, Data, Problem, Project, Quota, Result, Switch};
@@ -363,7 +363,10 @@ pub fn tell(app: &Core, project: &Project, target: &Account) {
             "原來的帳號額度不足。請在新終端機裡繼續，舊終端機可以關閉。",
         ],
     );
-    app.host().notify(title, body.to_owned());
+    let goal = Goal::Project {
+        id: project.id.clone(),
+    };
+    app.host().notify(title, body.to_owned(), goal);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
