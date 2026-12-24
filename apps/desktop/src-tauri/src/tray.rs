@@ -399,6 +399,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                     Ok(())
                 }
                 "quit" => {
+                    antigravity_agent_core::again::quit(store(&app));
                     app.exit(0);
                     Ok(())
                 }

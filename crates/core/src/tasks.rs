@@ -11,6 +11,7 @@ use serde::Serialize;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+use crate::again::{self, Which};
 use crate::copies;
 use crate::core::{Core, Goal};
 use crate::lang::pick;
@@ -277,6 +278,15 @@ pub fn watch(app: &Core) {
         ended.retain(|task| once.insert(task.id.clone()));
         ended.truncate(KEPT);
         first = false;
+        let working = active
+            .keys()
+            .filter(|(_, place, _)| *place == Place::Terminal)
+            .map(|(account_id, _, id)| Which {
+                account_id: account_id.clone(),
+                id: id.clone(),
+            })
+            .collect();
+        let again = again::follow(app.store(), working);
 
         let mut all: Vec<Task> = active.values().map(|a| a.task.clone()).collect();
         // Those that wait first, and of them the one that has waited longest.
@@ -287,7 +297,7 @@ pub fn watch(app: &Core) {
             let mut shown = store.tasks.lock().unwrap();
             let changed = *shown != all;
             *shown = all;
-            changed
+            changed || again
         };
         if changed {
             app.publish();
