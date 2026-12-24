@@ -1,13 +1,13 @@
 import { Button, Cell, Checkbox, type Column, Letter, levelOf, Line, List, Menu, Meter } from "@antigravity-agent/ui";
 import { type RefObject, useRef } from "react";
 import { type Account, type Bucket } from "../backend";
-import { describe, duration, moment, useI18n } from "../i18n";
+import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { backAt, byQuota, isBlocked, isUsedUp, left, needsUser, percent, wasReset } from "../quota";
+import { backAt, byQuota, isBlocked, isOld, isUsedUp, left, needsUser, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { OpenApp, useAccountMenu } from "./account";
-import { Grip } from "./ui";
+import { Grip, Old } from "./ui";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -32,7 +32,10 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   const { t } = useI18n();
   const { state, now, accounts: all } = useShell();
   const other = accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
-  const compared = all.filter((a) => left(a) !== null);
+  // Numbers from hours ago don't make an account the best one while others have new ones.
+  const known = all.filter((a) => left(a) !== null);
+  const current = known.filter((a) => !isOld(a, state.settings.refreshMinutes, now));
+  const compared = current.length > 0 ? current : known;
   const first = compared.length > 1 ? compared.sort(byQuota)[0] : undefined;
   // Without a pace yet, the column would only take the room of the meters.
   const paced = accounts.some((a) => endOf(a, now) || typeof mainLimits(a).week?.pace === "number");
@@ -89,6 +92,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
   const plan = account.plan && (account.plan.id === "free-tier" ? t("freePlan") : account.plan.name.replace(/^Google AI /, ""));
   const why = account.paused ? t("paused") : describe(t, account.problem ?? { code: "unknown", detail: null });
   const about = shown(account.note || (account.email ?? ""));
+  const old = oldBecause(t, language, account, state.settings.refreshMinutes, now);
   const picking = picked !== undefined;
   const wide = full ? 760 : 600;
   return (
@@ -117,6 +121,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
           <span className="two-rows">
             <span>
               <strong title={account.name}>{account.name}</strong>
+              {old && <Old why={old} />}
               {first && <First account={account} />}
               {plan && <small>{plan}</small>}
             </span>
@@ -137,6 +142,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
         ) : (
           <>
             <strong title={account.name}>{account.name}</strong>
+            {old && <Old why={old} />}
             {first ? <First account={account} /> : plan && <small>{plan}</small>}
           </>
         )}

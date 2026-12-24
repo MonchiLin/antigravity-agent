@@ -81,7 +81,12 @@ export function byQuota(a: Account, b: Account): number {
 export const level = (remaining: number) =>
   remaining < 0.1 ? "low" : remaining < 0.3 ? "medium" : "high";
 
-/** Two checks in a row are missing. Without automatic checks an hour is worth a
- * mention, but nothing is wrong. */
-export const isStale = (quota: Quota, refreshMinutes: number, now: number) =>
-  now / 1000 - quota.updatedAt > (refreshMinutes > 0 ? 2 * refreshMinutes + 5 : 60) * 60;
+/** Whether an account could not be reached twice in a row, so its numbers can be wrong.
+ * Without automatic checks the user knows that they are old. */
+export const isOld = (account: Account, refreshMinutes: number, now: number) =>
+  !!account.quota &&
+  !!account.problem &&
+  !needsUser(account) &&
+  !account.paused &&
+  refreshMinutes > 0 &&
+  now / 1000 - account.quota.updatedAt > (2 * refreshMinutes + 5) * 60;

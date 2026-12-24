@@ -3,8 +3,9 @@ import { Button, Cell, Group, IconButton, Letter, levelOf, Line, List, Meter, No
 import { AppWindow, Folder, ListChecks, Play, RefreshCw, SquareTerminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type Problem, type Project, type State, type Task, toProblem } from "./backend";
-import { describe, I18n, moment, resolveLanguage, translator } from "./i18n";
+import { describe, I18n, moment, oldBecause, resolveLanguage, translator } from "./i18n";
 import { mainLimits, resetTime } from "./limits";
+import { Old } from "./components/ui";
 import { hide } from "./privacy";
 import { isBlocked, needsUser, percent, visibleQuota, wasReset } from "./quota";
 import { toolName, waiting } from "./tasks";
@@ -155,6 +156,7 @@ export function Panel() {
                 const quota = visibleQuota(account, state.settings.hiddenModels);
                 const { week, short } = mainLimits({ ...account, quota });
                 const reset = week && resetTime(week);
+                const old = oldBecause(t, language, account, state.settings.refreshMinutes, now);
                 const why = needsUser(account)
                   ? shown(describe(t, account.problem ?? { code: "unknown", detail: null }))
                   : !quota && t("quotaUnknown");
@@ -163,6 +165,7 @@ export function Panel() {
                     <Cell>
                       <Letter name={account.name} hue={account.color} />
                       <strong title={account.name}>{account.name}</strong>
+                      {old && <Old why={old} />}
                       {state.running.includes(account.id) && (
                         <i className="open-dot" role="img" aria-label={t("appRunning")} title={t("appRunning")} />
                       )}

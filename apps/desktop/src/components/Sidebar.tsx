@@ -22,11 +22,12 @@ import {
   Users,
 } from "lucide-react";
 import type { Account } from "../backend";
-import { describe, type Key, useI18n } from "../i18n";
+import { describe, type Key, oldBecause, useI18n } from "../i18n";
 import { needsUser, percent, tightest } from "../quota";
 import { type Page, useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 import { waiting } from "../tasks";
+import { Old } from "./ui";
 
 const PAGES: { page: Page; icon: LucideIcon; label: Key }[] = [
   { page: { name: "home" }, icon: LayoutDashboard, label: "home" },
@@ -108,8 +109,9 @@ export function Sidebar({ page, onSearch }: { page: Page; onSearch: () => void }
 }
 
 function AccountItem({ account, current }: { account: Account; current: boolean }) {
-  const { t } = useI18n();
-  const { go } = useShell();
+  const { t, language } = useI18n();
+  const { go, now, state } = useShell();
+  const old = oldBecause(t, language, account, state.settings.refreshMinutes, now);
   const rest = account.paused || needsUser(account) ? undefined : tightest(account.quota)?.bucket.remaining;
   const stopped = account.paused
     ? t("paused")
@@ -120,13 +122,13 @@ function AccountItem({ account, current }: { account: Account; current: boolean 
   return (
     <SidebarItem
       name={account.name}
-      about={stopped ?? left ?? undefined}
+      about={stopped ?? ([left, old].filter(Boolean).join("\n") || undefined)}
       icon={<Letter name={account.name} hue={account.color} />}
       current={current}
       end={
         rest !== undefined ? (
           <>
-            <Ring name={left ?? ""} part={rest} level={levelOf(rest)} />
+            {old ? <Old why={old} /> : <Ring name={left ?? ""} part={rest} level={levelOf(rest)} />}
             <span className="sidebar-left" data-level={levelOf(rest)}>
               {percent(rest)}
             </span>

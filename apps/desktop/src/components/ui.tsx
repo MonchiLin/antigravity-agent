@@ -1,5 +1,5 @@
 import { Button, type Message, Note } from "@antigravity-agent/ui";
-import { ExternalLink, GripVertical } from "lucide-react";
+import { CloudOff, ExternalLink, GripVertical } from "lucide-react";
 import { createContext, type PointerEvent, useEffect, useRef, useState } from "react";
 import { backend, type Problem, toProblem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
@@ -48,6 +48,13 @@ export function HelpLink({
     </Button>
   );
 }
+
+/** Next to numbers that could not be checked for a while. Says since when, and why. */
+export const Old = ({ why }: { why: string }) => (
+  <span className="old" role="img" aria-label={why} title={why}>
+    <CloudOff />
+  </span>
+);
 
 /** Tells the user that something worked, where that isn't visible anyway. */
 export const Notify = createContext<(message: Message) => void>(() => {});
