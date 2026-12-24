@@ -244,18 +244,17 @@ async fn ahead(folder: &Path, branch: Option<&str>) -> Result<u32> {
     Ok(run(&mut ask).await?.trim().parse().unwrap_or(u32::MAX))
 }
 
-/// Where the branch that was made for a copy is noted. The `.git` of a worktree is a file with
-/// the place of Git's own folder.
-fn note(folder: &Path) -> std::io::Result<PathBuf> {
+/// Git's own folder for a copy, whose `.git` is a file that says where it is.
+fn gits(folder: &Path) -> std::io::Result<PathBuf> {
     let text = std::fs::read_to_string(folder.join(".git"))?;
     let place = text.strip_prefix("gitdir: ").map(str::trim_end);
     let place = place.ok_or(std::io::ErrorKind::InvalidData)?;
-    Ok(folder.join(place).join(MADE))
+    Ok(folder.join(place))
 }
 
 /// The branch that was made for a copy, or nothing if there was one already.
 fn made_for(folder: &Path) -> Option<String> {
-    match note(folder).and_then(std::fs::read_to_string) {
+    match gits(folder).and_then(|gits| std::fs::read_to_string(gits.join(MADE))) {
         Ok(name) => (!name.is_empty()).then_some(name),
         // Copies from before there were notes always have a branch with the folder's name.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -457,13 +456,10 @@ pub async fn make_of(project: &Path, branch: &str) -> Result<Made> {
 
 /// Notes which branch was made for a new copy, and brings the files along that Git ignores.
 async fn complete(top: &Path, folder: &Path, inside: &Path, made: &str) -> Result<Made> {
-    let noted = note(folder).and_then(|note| std::fs::write(note, made));
+    let noted = gits(folder).and_then(|gits| std::fs::write(gits.join(MADE), made));
     if let (Err(e), true) = (noted, made.is_empty()) {
         // Without the note, removing the copy could delete the user's branch.
-        let mut away = git(top);
-        away.args(["worktree", "remove", "--force", "--"])
-            .arg(folder);
-        run(&mut away).await?;
+        delete(top, folder, true).await?;
         return Err(Problem::with("copy_git", e));
     }
     // The copy is there, so a problem from here on is only told.
@@ -548,6 +544,56 @@ async fn places() -> Vec<PathBuf> {
     }
 }
 
+/// Has Git delete a copy, but nothing that links in it lead to.
+async fn delete(top: &Path, folder: &Path, force: bool) -> Result<()> {
+    #[cfg(windows)]
+    if !stays(folder, force) {
+        let folder = folder.to_owned();
+        tokio::task::spawn_blocking(move || unlink(&folder))
+            .await
+            .map_err(std::io::Error::other)
+            .flatten()
+            .map_err(|e| Problem::with("copy_link", e))?;
+    }
+    let mut away = git(top);
+    away.args(["worktree", "remove"]);
+    if force {
+        away.arg("--force");
+    }
+    run(away.arg("--").arg(folder)).await.map(drop)
+}
+
+/// Whether Git will refuse to remove a copy: one the user locked, or one with submodules.
+#[cfg(windows)]
+fn stays(folder: &Path, force: bool) -> bool {
+    gits(folder).map_or(true, |gits| {
+        gits.join("locked").exists() || (!force && gits.join("modules").is_dir())
+    })
+}
+
+/// Deletes the directory junctions in a folder, such as those that npm makes for linked
+/// packages. Git for Windows goes through them before 2.54 and deletes what they lead to.
+/// Later versions leave them behind. It knows symbolic links, which can be part of a commit.
+#[cfg(windows)]
+fn unlink(folder: &Path) -> std::io::Result<()> {
+    use std::os::windows::fs::FileTypeExt;
+
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        let (path, kind) = (entry.path(), entry.file_type()?);
+        if kind.is_symlink_dir() {
+            // One that leads nowhere counts as a junction. Git makes links to folders only
+            // while they are there.
+            if !path.exists() || junction::exists(&path)? {
+                std::fs::remove_dir(path)?;
+            }
+        } else if kind.is_dir() {
+            unlink(&path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Removes a copy and the branch made for it. Without `force` only when nothing would be lost.
 pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let copy = find(project, path).await?;
@@ -566,12 +612,7 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let aside = folder.with_extension("removing");
     std::fs::rename(&folder, &aside).map_err(|_| Problem::new("copy_busy"))?;
     std::fs::rename(&aside, &folder).map_err(|e| Problem::with("copy_git", e))?;
-    let mut away = git(&top);
-    away.args(["worktree", "remove"]);
-    if force {
-        away.arg("--force");
-    }
-    run(away.arg("--").arg(&folder)).await?;
+    delete(&top, &folder, force).await?;
     // One that was there before, or was checked out there later, is the user's own.
     if let Some(branch) = copy.branch.filter(|_| !copy.keeps) {
         // Checked above: its commits are elsewhere, or the user gave them up.
