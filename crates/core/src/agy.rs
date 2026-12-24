@@ -22,6 +22,7 @@ use crate::model::{
 };
 use crate::proxy;
 use crate::share::Extra;
+use crate::{leftovers, usage};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
 pub const MINIMUM: (u32, u32, u32) = (1, 5, 28);
@@ -999,6 +1000,9 @@ pub async fn conversations(app: &Core, home: &Path) -> Result<Vec<Conversation>>
 
 /// Deletes exactly these conversations, with agy's own command.
 pub async fn delete_conversations(app: &Core, home: &Path, ids: &[String]) -> Result<()> {
+    let all = leftovers::with_helpers(&home.join(crate::switch::DATA), ids);
+    // Before anything is gone. Without the numbers nothing is deleted.
+    usage::keep(home, &all).map_err(|e| Problem::with("leftovers_failed", e))?;
     // A command line has room for only so many.
     for ids in ids.chunks(100) {
         let mut args = vec!["conversations", "clean", "--yes"];
@@ -1008,7 +1012,8 @@ pub async fn delete_conversations(app: &Core, home: &Path, ids: &[String]) -> Re
             return Err(classify(&output.text));
         }
     }
-    Ok(())
+    // agy only deletes its database.
+    leftovers::remove(home, &all)
 }
 
 /// Where agy keeps a conversation as it was before it was shrunk.

@@ -10,8 +10,8 @@ use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
     accounts, again, agents, agy, alerts, backup, commits, copies, desktop, editors, health,
-    history, lang, launch, local, messages, model, permissions, remote, report, rules, search,
-    share, signin, switch, talks, tasks, usage,
+    history, lang, launch, leftovers, local, messages, model, permissions, remote, report, rules,
+    search, share, signin, switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -1150,6 +1150,23 @@ async fn delete_conversations(app: AppHandle, id: String, ids: Vec<String>) -> R
     Ok(())
 }
 
+/// What is left of conversations that agy deleted earlier.
+#[tauri::command]
+async fn count_leftovers(app: AppHandle, id: String) -> Result<leftovers::Leftovers> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    tauri::async_runtime::spawn_blocking(move || leftovers::count(&home))
+        .await
+        .map_err(|e| Problem::with("unknown", e))
+}
+
+#[tauri::command]
+async fn delete_leftovers(app: AppHandle, id: String) -> Result<()> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    tauri::async_runtime::spawn_blocking(move || leftovers::remove_earlier(&home))
+        .await
+        .map_err(|e| Problem::with("unknown", e))?
+}
+
 /// Those of the conversations that nobody has open now.
 async fn closed(app: &AppHandle, home: &Path, ids: &[String]) -> Result<Vec<String>> {
     Ok(agy::conversations(core(app), home)
@@ -1452,6 +1469,8 @@ pub fn run() {
             shrink_conversations,
             unshrink_conversation,
             delete_originals,
+            count_leftovers,
+            delete_leftovers,
             explained,
             take_goal,
             dialog_open,
