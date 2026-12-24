@@ -46,6 +46,8 @@ export type Shell = {
   addProject: () => void;
   addSshProject: () => void;
   open: (project: Project, how?: "resume") => Promise<void>;
+  /** Asks for a first message, then opens it. */
+  openWith: (project: Project) => void;
   remove: (project: Project) => void;
 };
 

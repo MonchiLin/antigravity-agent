@@ -205,6 +205,11 @@ const en = {
   openNamedAs: "Open {name} as {account}",
   openNamedWith: "Open {name} with the {account} account",
   openNamedIn: "Open {name} in {editor}",
+  openNamedMessage: "Open {name} with a message",
+  openWithMessage: "Open with a message",
+  messageTitle: "Open {name} with a message",
+  message: "First message",
+  messageHint: "Begins a new conversation as {account} in the terminal. Ctrl+Enter opens it. The message isn't saved here.",
   resumeNamed: "Continue the last conversation in {name}",
   onlyThisTime: "only this time",
   onlyThisTimeLeft: "only this time · {percent}% left",
@@ -640,6 +645,8 @@ const en = {
   "error.args_command": "Arguments have to start with “-”, not with {detail}",
   "error.args_dangerous": "{detail} would let agy do anything without asking, so it can't be used here",
   "error.args_managed": "{detail} is set by this app or doesn't fit here",
+  "error.message_empty": "Write a message first",
+  "error.message_long": "The message is longer than {detail} characters. Put the rest into a file and mention it.",
   "error.browser_options": "agy's web page can't use this project's permissions or arguments. Set them to the default first, then choose the permissions on the page.",
   "error.ssh_missing": "You don't have an .ssh folder",
   "error.ssh_exists": "This account already has its own .ssh folder",
@@ -879,6 +886,11 @@ const zhCN: Record<Key, string> = {
   openNamedAs: "用 {account} 打开 {name}",
   openNamedWith: "用 {account} 账号打开 {name}",
   openNamedIn: "在 {editor} 中打开 {name}",
+  openNamedMessage: "带一句话打开 {name}",
+  openWithMessage: "带一句话打开",
+  messageTitle: "带一句话打开 {name}",
+  message: "第一句话",
+  messageHint: "用 {account} 在终端里开始新对话。按 Ctrl+Enter 打开。这里不保存这句话。",
   resumeNamed: "继续 {name} 上次的对话",
   onlyThisTime: "只这一次",
   onlyThisTimeLeft: "只这一次 · 剩余 {percent}%",
@@ -1314,6 +1326,8 @@ const zhCN: Record<Key, string> = {
   "error.args_command": "参数要以“-”开头，不能是 {detail}",
   "error.args_dangerous": "{detail} 会让 agy 不经确认执行任何操作，这里不能使用",
   "error.args_managed": "{detail} 由本软件设置，或不适合在这里使用",
+  "error.message_empty": "请先写一句话",
+  "error.message_long": "超过了 {detail} 字。可以把长内容放进文件，再在这里提到它。",
   "error.browser_options": "网页界面不能使用这个项目设置的权限和参数。请先改回默认值，再在网页里选择权限。",
   "error.ssh_missing": "你的电脑上没有 .ssh 文件夹",
   "error.ssh_exists": "这个账号已有自己的 .ssh 文件夹",
@@ -1551,6 +1565,11 @@ const zhTW: Record<Key, string> = {
   openNamedAs: "用 {account} 開啟 {name}",
   openNamedWith: "用 {account} 帳號開啟 {name}",
   openNamedIn: "在 {editor} 中開啟 {name}",
+  openNamedMessage: "帶一句話開啟 {name}",
+  openWithMessage: "帶一句話開啟",
+  messageTitle: "帶一句話開啟 {name}",
+  message: "第一句話",
+  messageHint: "用 {account} 在終端機裡開始新對話。按 Ctrl+Enter 開啟。這裡不儲存這句話。",
   resumeNamed: "繼續 {name} 上次的對話",
   onlyThisTime: "只有這一次",
   onlyThisTimeLeft: "只有這一次 · 剩餘 {percent}%",
@@ -1986,6 +2005,8 @@ const zhTW: Record<Key, string> = {
   "error.args_command": "參數要以「-」開頭，不能是 {detail}",
   "error.args_dangerous": "{detail} 會讓 agy 不經確認執行任何操作，這裡不能使用",
   "error.args_managed": "{detail} 由本軟體設定，或不適合在這裡使用",
+  "error.message_empty": "請先寫一句話",
+  "error.message_long": "超過了 {detail} 字。可以把長內容放進檔案，再在這裡提到它。",
   "error.browser_options": "網頁介面不能使用這個專案設定的權限和參數。請先改回預設值，再在網頁裡選擇權限。",
   "error.ssh_missing": "你的電腦上沒有 .ssh 資料夾",
   "error.ssh_exists": "這個帳號已有自己的 .ssh 資料夾",
@@ -2048,7 +2069,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "message_empty", "message_long", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

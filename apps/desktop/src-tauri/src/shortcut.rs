@@ -58,7 +58,7 @@ pub fn follow(app: &AppHandle, args: &[String]) -> bool {
     if let Some(id) = args.iter().find_map(|arg| arg.strip_prefix(PROJECT)) {
         let (app, id) = (app.clone(), id.to_owned());
         tauri::async_runtime::spawn(async move {
-            if let Err(problem) = switch::open_project(core(&app), &id).await {
+            if let Err(problem) = switch::open_project(core(&app), &id, None).await {
                 window::explain(&app, problem);
             }
         });

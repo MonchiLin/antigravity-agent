@@ -389,7 +389,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 show_task(&app, task).await;
                 Ok(())
             }
-            Some(("project", id)) => switch::open_project(core(&app), id).await.map(drop),
+            Some(("project", id)) => switch::open_project(core(&app), id, None).await.map(drop),
             Some(("app", id)) => desktop::open(core(&app), id),
             Some(("close", id)) => desktop::close(core(&app), id).await,
             Some(("mini", on)) => window::turn_mini(&app, on == "on"),

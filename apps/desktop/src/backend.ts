@@ -353,6 +353,8 @@ export const backend = {
    * account than the project's is only used this time. */
   openProject: (id: string, accountId?: string) =>
     invoke<boolean>("open_project", { id, accountId }),
+  /** The same with a new conversation that begins with this message. */
+  openWithMessage: (id: string, message: string) => invoke<boolean>("open_project", { id, message }),
   /** Opens the project at its last conversation. False without the chosen model. */
   resumeProject: (id: string) => invoke<boolean>("resume_project", { id }),
   /** Starts agy's web page for the project in a terminal, which shows its address. */

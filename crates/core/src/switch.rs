@@ -400,8 +400,12 @@ async fn state(app: &Core, home: &Path, id: &str) -> Result<State> {
     })
 }
 
-/// Opens a project, on another account first when that is wanted.
-pub async fn open_project(app: &Core, project_id: &str) -> Result<bool> {
+/// Opens a project, on another account first when that is wanted. A message begins a new
+/// conversation, so then nothing is brought along from the last one.
+pub async fn open_project(app: &Core, project_id: &str, message: Option<&str>) -> Result<bool> {
+    if let Some(text) = message {
+        return launch::open_project_at(app, project_id, Start::Message(text)).await;
+    }
     if moves_on_open(app, project_id) {
         match switch(app, project_id, true).await {
             Ok(_) => return Ok(true),

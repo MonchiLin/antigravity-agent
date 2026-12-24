@@ -17,6 +17,8 @@ use crate::{accounts, agy, git, remote, share};
 #[derive(Clone, Copy)]
 pub enum Start<'a> {
     New,
+    /// A new conversation that begins with this message of the user.
+    Message(&'a str),
     /// One of the project's earlier conversations.
     Conversation(&'a str),
     /// agy's own web page. It prints the address, which contains a sign-in token,
@@ -49,6 +51,8 @@ const MANAGED: &[&str] = &[
     "p",
     "hub",
     "server",
+    "prompt-interactive",
+    "i",
 ];
 
 /// Splits what the user typed into arguments. Quotes keep words together. No shell
@@ -93,6 +97,38 @@ pub fn arguments(text: &str) -> Result<Vec<String>> {
     Ok(all)
 }
 
+/// Windows can't start longer commands, and there each character becomes almost three.
+const LONGEST: usize = 6000;
+
+/// The first message as an argument for agy.
+fn message(text: &str) -> Result<String> {
+    let text = text.replace("\r\n", "\n");
+    // A terminal would act on the other control characters.
+    let text: String = text
+        .trim()
+        .chars()
+        .filter(|c| matches!(c, '\n' | '\t') || !c.is_control())
+        .collect();
+    if text.is_empty() {
+        return Err(Problem::new("message_empty"));
+    }
+    // Quotes and backslashes are doubled on the way, and an emoji counts as two.
+    let length: usize = text
+        .chars()
+        .map(|c| {
+            if matches!(c, '"' | '\'' | '\\' | '‘' | '’' | '‚' | '‛') {
+                2
+            } else {
+                c.len_utf16()
+            }
+        })
+        .sum();
+    if length > LONGEST {
+        return Err(Problem::with("message_long", LONGEST));
+    }
+    Ok(format!("--prompt-interactive={text}"))
+}
+
 /// Opens the project in a terminal. Tells whether it got the model that was chosen
 /// for it.
 pub async fn open_project_at(app: &Core, project_id: &str, start: Start<'_>) -> Result<bool> {
@@ -124,7 +160,7 @@ pub async fn open_as(
     let account = accounts::usable(app, &account_id)?;
     let folder = Path::new(&project.path);
     let place = remote::place(&project.path);
-    if place.is_some() && !matches!(start, Start::New) {
+    if place.is_some() && !matches!(start, Start::New | Start::Message(_)) {
         return Err(Problem::new("remote_new_only"));
     }
     if place.is_none() && !folder.is_dir() {
@@ -148,6 +184,8 @@ pub async fn open_as(
     let port;
     match start {
         Start::New => {}
+        // Put at the end, after everything that belongs to agy.
+        Start::Message(_) => {}
         Start::Conversation(id) => args.extend(["--conversation", id]),
         Start::Browser => {
             // agy always uses the same port, which only one project can have.
@@ -185,6 +223,12 @@ pub async fn open_as(
         args.extend(["--effort", effort.flag()]);
     }
     args.extend(more.iter().map(String::as_str));
+    // One word, so a message that begins with a dash isn't taken for an argument.
+    let first;
+    if let Start::Message(text) = start {
+        first = message(text)?;
+        args.push(&first);
+    }
     match place {
         None => open(&terminal, &title, &binary, &args, &home, folder, &env),
         Some(place) => {
