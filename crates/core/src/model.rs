@@ -380,6 +380,8 @@ pub struct Settings {
     pub hidden_models: Vec<String>,
     /// Look for a new version of this app and for new prices once a day.
     pub check_updates: bool,
+    /// The usage page also counts conversations outside of this app.
+    pub usage_everywhere: bool,
     /// Prices are shown in Chinese yuan instead of US dollars.
     pub yuan: bool,
     /// A version the user doesn't want to hear about again.
@@ -426,6 +428,7 @@ impl Default for Settings {
             mini_window: false,
             refresh_minutes: 15,
             menu_bar: None,
+            usage_everywhere: false,
             yuan: false,
             quota_alerts: true,
             alert_levels: [25, 10],

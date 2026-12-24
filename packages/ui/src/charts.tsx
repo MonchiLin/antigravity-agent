@@ -189,7 +189,8 @@ export type Bar = {
   id: string;
   /** What it stands for, such as a day. */
   name: string;
-  parts: { id: string; name: string; value: number; hue?: number }[];
+  /** The hue "rest" stands for everything that has no colour of its own. */
+  parts: { id: string; name: string; value: number; hue?: number | "rest" }[];
 };
 
 /** The top of the scale. Half of it has to be easy to read, too. */
