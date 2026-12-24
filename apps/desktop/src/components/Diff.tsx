@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@antigravity-agent/ui";
 import type { Tool } from "../backend";
-import { diff } from "../diff";
+import { type DiffLine, diff } from "../diff";
 import { useI18n } from "../i18n";
 
 /** Longer changes are only shown when asked for. */
@@ -9,8 +9,6 @@ const FIRST = 60;
 
 /** The lines a step removed and added. */
 export function Diff({ changes, shown }: { changes: Tool["changes"]; shown: (text: string) => string }) {
-  const { t } = useI18n();
-  const [whole, setWhole] = useState(false);
   const lines = useMemo(
     () =>
       changes.flatMap(({ before, after }, i) => [
@@ -19,6 +17,12 @@ export function Diff({ changes, shown }: { changes: Tool["changes"]; shown: (tex
       ]),
     [changes],
   );
+  return <Lines lines={lines} shown={shown} />;
+}
+
+export function Lines({ lines, shown }: { lines: DiffLine[]; shown: (text: string) => string }) {
+  const { t } = useI18n();
+  const [whole, setWhole] = useState(false);
   const visible = whole ? lines : lines.slice(0, FIRST);
   const names = { gone: t("lineGone"), new: t("lineNew") };
   return (

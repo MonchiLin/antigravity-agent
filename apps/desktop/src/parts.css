@@ -1067,6 +1067,35 @@
   font: 12px/20px var(--ui-mono);
 }
 
+/* The files of a commit, or those that aren't committed yet */
+.changes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+
+.changes summary b {
+  margin-left: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.changes .details-note {
+  margin: 0 0 8px 20px;
+}
+
+.changes-more {
+  padding: 3px 0 3px 20px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.commit-changes {
+  padding: 4px 0 8px 18px;
+}
+
 /* A file name that can be opened reads like the text around it */
 .fold li > button:not(.ui-button, [aria-haspopup]) {
   flex: 0 1 auto;

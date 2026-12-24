@@ -1,12 +1,13 @@
 import { Button, Cell, Details, Group, IconButton, Line, List, Segments } from "@antigravity-agent/ui";
 import { Folder, GitCommitHorizontal, MessageSquareText, Play, SquareTerminal } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { backend, type Commit, isRemote, type Project, type Talk, type Used } from "../backend";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { backend, type Changes as Found, type Commit, isRemote, type Project, type Talk, type Used } from "../backend";
 import { add, all, dayOf, formats, hits, none, price } from "../format";
 import { ago, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { changedAt, plainPath, useTalks } from "../talks";
+import { Changes } from "./Changes";
 import { ContextRing } from "./Context";
 import { HeatMap } from "./HeatMap";
 import { AccountPicker, ProjectNotes, useProjectMenu } from "./project";
@@ -96,6 +97,21 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
   );
 }
 
+/** What a commit changed, below its line. */
+function Commited({ project, id }: { project: Project; id: string }) {
+  const { t } = useI18n();
+  const [changes, setChanges] = useState<Found | null>();
+  useEffect(() => {
+    let current = true;
+    backend.listChanges(project.id, id).then((found) => current && setChanges(found), () => current && setChanges(null));
+    return () => {
+      current = false;
+    };
+  }, [project.id, id]);
+  if (changes === undefined) return <p className="details-note">{t("loading")}</p>;
+  return changes && changes.files.length > 0 ? <Changes changes={changes} /> : <p className="details-note">{t("noChanges")}</p>;
+}
+
 /** Tokens, conversations and commits. */
 function Work({ project, used }: { project: Project; used: Used[] }) {
   const { t, language } = useI18n();
@@ -103,6 +119,10 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
   const { accounts, go } = useShell();
   const { talks } = useTalks();
   const [commits, setCommits] = useState<Commit[] | null>(null);
+  /** What isn't committed yet. */
+  const [open, setOpen] = useState<Found | null>(null);
+  /** The commit that is opened. */
+  const [look, setLook] = useState<string | null>(null);
   const [most, setMost] = useState(STEP);
   const [kind, setKind] = useState<"all" | Event["kind"]>("all");
   const path = plainPath(project.path);
@@ -111,6 +131,7 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
     let current = true;
     const look = () => {
       backend.listCommits(project.id).then((list) => current && setCommits(list), () => current && setCommits([]));
+      backend.listChanges(project.id, null).then((found) => current && setOpen(found), () => current && setOpen(null));
     };
     look();
     // Perhaps back from committing something.
@@ -184,6 +205,11 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
           <HeatMap used={mine} weeks={WEEKS} />
         </Group>
       )}
+      {open && open.files.length > 0 && (
+        <Group title={t("uncommitted")} count={open.files.length + open.more}>
+          <Changes changes={open} />
+        </Group>
+      )}
       {talks && events.length > 0 && (
         <Group title={t("timeline")}>
           {mixed && (
@@ -231,8 +257,10 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
                       );
                     }
                     const { id, subject, author, files, added, removed } = event.commit;
+                    const chosen = look === id;
                     return (
-                      <Line key={id} name={shown(subject)}>
+                      <Fragment key={id}>
+                      <Line name={shown(subject)} chosen={chosen} open={() => setLook(chosen ? null : id)}>
                         <Cell>
                           <GitCommitHorizontal className="line-icon" aria-label={t("commit")} />
                           <span className="two-rows">
@@ -247,6 +275,12 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
                           </span>
                         </Cell>
                       </Line>
+                      {chosen && (
+                        <li className="commit-changes">
+                          <Commited project={project} id={id} />
+                        </li>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </List>

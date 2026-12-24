@@ -441,17 +441,36 @@ async fn export_talk(
 /// The last commits of a project. None without a repository, or on another system.
 #[tauri::command]
 async fn list_commits(app: AppHandle, id: String) -> Result<Option<Vec<commits::Commit>>> {
-    let path = store(&app)
+    Ok(match local_folder(&app, &id)? {
+        Some(folder) => commits::list(&folder).await,
+        None => None,
+    })
+}
+
+/// What a commit of the project changed, or what isn't committed yet.
+#[tauri::command]
+async fn list_changes(
+    app: AppHandle,
+    id: String,
+    commit: Option<String>,
+) -> Result<Option<commits::Changes>> {
+    Ok(match (local_folder(&app, &id)?, commit) {
+        (Some(folder), Some(commit)) => commits::of_commit(&folder, &commit).await,
+        (Some(folder), None) => commits::open(&folder).await,
+        (None, _) => None,
+    })
+}
+
+/// The project's folder, unless it is on another computer.
+fn local_folder(app: &AppHandle, id: &str) -> Result<Option<PathBuf>> {
+    let path = store(app)
         .data()
         .projects
         .iter()
         .find(|p| p.id == id)
         .map(|p| p.path.clone())
         .ok_or_else(|| Problem::new("project_missing"))?;
-    if remote::place(&path).is_some() {
-        return Ok(None);
-    }
-    Ok(commits::list(Path::new(&path)).await)
+    Ok(remote::place(&path).is_none().then(|| PathBuf::from(path)))
 }
 
 /// What an account needs, and whether it has it.
@@ -1015,6 +1034,7 @@ pub fn run() {
             list_talks,
             check_account,
             list_commits,
+            list_changes,
             show_terminal,
             read_talk,
             export_talk,

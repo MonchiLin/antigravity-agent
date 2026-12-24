@@ -207,6 +207,11 @@ export type Tool = {
 export type Block =
   | { kind: "user" | "agent" | "error"; at: string; text: string }
   | { kind: "tools"; at: string; tools: Tool[] };
+/** A changed file with its changed parts as git writes them, which are empty for a binary
+ * or a very long file. */
+export type ChangedFile = { path: string; added: number; removed: number; text: string };
+/** `more` files aren't in the list because there are too many. */
+export type Changes = { files: ChangedFile[]; more: number };
 /** Something agy works on or has worked on since this app was started. */
 export type Task = {
   accountId: string;
@@ -353,6 +358,8 @@ export const backend = {
   saveTable: (path: string, text: string) => invoke<void>("save_table", { path, text }),
   /** None without a repository. */
   listCommits: (id: string) => invoke<Commit[] | null>("list_commits", { id }),
+  /** What a commit changed, or without one what isn't committed yet. */
+  listChanges: (id: string, commit: string | null) => invoke<Changes | null>("list_changes", { id, commit }),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   showTerminal: (accountId: string, id: string) =>
