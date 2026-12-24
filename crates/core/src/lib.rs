@@ -9,6 +9,7 @@ pub mod agy;
 pub mod alerts;
 pub mod alone;
 pub mod arguments;
+pub mod awake;
 pub mod backup;
 pub mod command_rules;
 pub mod commits;

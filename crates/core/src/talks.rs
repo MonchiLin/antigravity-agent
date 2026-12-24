@@ -261,7 +261,7 @@ pub fn works(db: &Connection) -> &'static str {
 /// The conversations of the subagents that are at work for this one, the latest first. Those
 /// that ended together with agy stay "running" in its list for good, so one only counts if it
 /// was started, or did something, since agy was asked last.
-fn at_work(data: &Path, id: &str) -> rusqlite::Result<Vec<String>> {
+pub fn at_work(data: &Path, id: &str) -> rusqlite::Result<Vec<String>> {
     let db = open(&data.join("conversation_summaries.db"))?;
     let mut query = db.prepare(&format!(
         "with recursive helpers(id) as (

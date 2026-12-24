@@ -166,6 +166,8 @@ export type Settings = {
   accountAlerts: boolean;
   /** Notify when agy finishes a task or waits for an answer. */
   taskAlerts: boolean;
+  /** The computer doesn't fall asleep by itself while agy works on a task. */
+  stayAwake: boolean;
   hidePrivate: boolean;
   guideDone: boolean;
   /** Shows or hides the window from anywhere, such as "Control+Alt+KeyG". */
@@ -392,6 +394,8 @@ export type State = {
   installing: boolean;
   /** A problem from outside the window, such as the tray menu, until it is dismissed. */
   unexplained: Problem | null;
+  /** Why the computer can't be kept from falling asleep. */
+  awake: Problem | null;
   /** Set when the saved data was damaged, until it is dismissed. */
   recovery: "restored" | "lost" | null;
   /** This agy can also be used in the browser. */

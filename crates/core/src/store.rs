@@ -55,6 +55,8 @@ pub struct Store {
     pub tasks: Mutex<Vec<Task>>,
     /// Conversations in terminals, and those that can be opened again.
     pub again: Mutex<again::Record>,
+    /// Why the computer can't be kept from falling asleep.
+    pub awake: Mutex<Option<Problem>>,
     /// Set when the saved data was damaged, until the user has seen it.
     pub recovery: Mutex<Option<Recovery>>,
 }
@@ -70,6 +72,7 @@ impl Store {
             listener: Mutex::default(),
             tasks: Mutex::default(),
             again: Mutex::default(),
+            awake: Mutex::default(),
             agy: Mutex::default(),
             agy_alone: Mutex::default(),
             newest_agy: Mutex::default(),
@@ -219,11 +222,13 @@ impl Store {
         let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
         let tasks = store.tasks.lock().unwrap().clone();
         let again = store.again.lock().unwrap().offered();
+        let awake = store.awake.lock().unwrap().clone();
         let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
             .map(|path| path.to_string_lossy().into_owned());
         Snapshot {
             unexplained,
             again,
+            awake,
             tasks,
             missing,
             has_browser,
