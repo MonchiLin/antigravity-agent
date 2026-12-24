@@ -1,6 +1,6 @@
 import type { Used } from "./backend";
 import type { Language } from "./i18n";
-import { cost } from "./prices";
+import { cost, type Prices } from "./prices";
 
 export type Sum = { input: number; cached: number; output: number };
 export const none = (): Sum => ({ input: 0, cached: 0, output: 0 });
@@ -15,11 +15,11 @@ export const hits = (sum: Sum) =>
   sum.input + sum.cached > 0 ? sum.cached / (sum.input + sum.cached) : null;
 
 /** What the tokens would have cost, and whether some of them have no known price. */
-export function price(used: Used[]) {
+export function price(prices: Prices, used: Used[]) {
   let value = 0;
   let partly = false;
   for (const item of used) {
-    const part = cost(item.model, item);
+    const part = cost(prices, item.model, item);
     if (part === null) partly = true;
     else value += part;
   }
@@ -29,8 +29,10 @@ export function price(used: Used[]) {
 /** The start of the day in the user's time zone. */
 export const dayOf = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
-export function formats(language: Language) {
-  const dollars = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
+/** `yuan` for a US dollar, when prices are shown in Chinese yuan. They are always given in
+ * dollars. */
+export function formats(language: Language, yuan?: number | null) {
+  const paid = new Intl.NumberFormat(language, { style: "currency", currency: yuan ? "CNY" : "USD" });
   const short = new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 });
   const exact = new Intl.NumberFormat(language);
   const share = new Intl.NumberFormat(language, { style: "percent" });
@@ -38,8 +40,10 @@ export function formats(language: Language) {
     short: short.format,
     exact: exact.format,
     share: share.format,
-    money: (value: number) =>
+    money: (dollars: number) => {
+      const value = dollars * (yuan || 1);
       // Small amounts would all look like nothing.
-      value > 0 && value < 0.01 ? `< ${dollars.format(0.01)}` : dollars.format(value),
+      return value > 0 && value < 0.01 ? `< ${paid.format(0.01)}` : paid.format(value);
+    },
   };
 }

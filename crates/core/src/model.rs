@@ -378,8 +378,10 @@ pub struct Settings {
     pub zoom: u32,
     /// Names of the groups of models whose quota isn't shown or acted on.
     pub hidden_models: Vec<String>,
-    /// Look for a new version of this app once a day.
+    /// Look for a new version of this app and for new prices once a day.
     pub check_updates: bool,
+    /// Prices are shown in Chinese yuan instead of US dollars.
+    pub yuan: bool,
     /// A version the user doesn't want to hear about again.
     pub skipped_version: Option<String>,
     /// Shows or hides the window from anywhere, such as "Control+Alt+KeyG".
@@ -424,6 +426,7 @@ impl Default for Settings {
             mini_window: false,
             refresh_minutes: 15,
             menu_bar: None,
+            yuan: false,
             quota_alerts: true,
             alert_levels: [25, 10],
             account_alerts: true,

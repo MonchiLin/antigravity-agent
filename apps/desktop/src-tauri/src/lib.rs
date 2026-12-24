@@ -1,5 +1,6 @@
 mod hotkey;
 mod notify;
+mod prices;
 mod shortcut;
 mod store;
 mod tray;
@@ -540,6 +541,12 @@ async fn check_account(app: AppHandle, id: String) -> Result<Vec<health::Check>>
 }
 
 /// The tokens all accounts used, as far as their transcripts go back.
+/// What the models cost, as far as it is known now.
+#[tauri::command]
+async fn list_prices(app: AppHandle) -> antigravity_agent_core::prices::Table {
+    antigravity_agent_core::prices::table(&store(&app).root)
+}
+
 #[tauri::command]
 async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
     let accounts = homes(&app);
@@ -1061,6 +1068,7 @@ pub fn run() {
             hotkey::restore(&handle);
             window::follow_mini(&handle);
             tray::create(&handle)?;
+            tauri::async_runtime::spawn(prices::follow(handle.clone()));
             let args: Vec<String> = std::env::args().collect();
             let quiet = shortcut::follow(&handle, &args);
             if !quiet && !args.iter().any(|arg| arg == IN_TRAY) {
@@ -1140,6 +1148,7 @@ pub fn run() {
             open_in_browser,
             search_conversations,
             token_usage,
+            list_prices,
             show_window,
             fit_mini,
             fit_panel,

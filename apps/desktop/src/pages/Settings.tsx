@@ -1,4 +1,4 @@
-import { Button, Note, Option, Options, Page, Select, Switch, Tabs } from "@antigravity-agent/ui";
+import { Button, Note, Option, Options, Page, Segments, Select, Switch, Tabs } from "@antigravity-agent/ui";
 import { getVersion } from "@tauri-apps/api/app";
 import { open as pickPath, save as pickTarget } from "@tauri-apps/plugin-dialog";
 import { useContext, useEffect, useState } from "react";
@@ -215,6 +215,19 @@ export function Settings({ section = "general" }: { section?: Section }) {
 
           {section === "look" && (
             <>
+              <Options title={t("cost")}>
+                <Option label={t("currency")} hint={t("currencyHint")}>
+                  <Segments
+                    label={t("currency")}
+                    value={settings.yuan ? "yuan" : "dollar"}
+                    options={[
+                      { id: "dollar", label: t("dollar") },
+                      { id: "yuan", label: t("yuan") },
+                    ]}
+                    onChange={(id) => change({ yuan: id === "yuan" })}
+                  />
+                </Option>
+              </Options>
               <Options title={t("look")}>
                 <Option label={t("theme")}>
                   <Select

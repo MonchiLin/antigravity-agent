@@ -20,6 +20,9 @@ tauri-build = { version = "2", features = [] }
 antigravity-agent-cli.workspace = true
 antigravity-agent-core.workspace = true
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+# As the updater has them, so nothing is added to the program.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = ["tray-icon"] }

@@ -30,6 +30,7 @@ import { Settings } from "./pages/Settings";
 import { Talks } from "./pages/Talks";
 import { Tasks } from "./pages/Tasks";
 import { Usage } from "./pages/Usage";
+import { BUILT_IN, PricesContext } from "./prices";
 import { Privacy } from "./privacy";
 import { visibleQuota } from "./quota";
 import { type Page, type Shell, ShellContext, useShell } from "./shell";
@@ -50,6 +51,7 @@ export function App() {
   const [now, setNow] = useState(Date.now);
   const [dropping, setDropping] = useState(false);
   const [editors, setEditors] = useState<Editor[]>([]);
+  const [prices, setPrices] = useState(BUILT_IN);
 
   useEffect(() => {
     const stop = listen<State>("state", (event) => setState(event.payload));
@@ -77,6 +79,15 @@ export function App() {
     look();
     window.addEventListener("focus", look);
     return () => window.removeEventListener("focus", look);
+  }, []);
+
+  useEffect(() => {
+    const look = () => backend.listPrices().then((found) => found && setPrices(found), () => {});
+    const stop = listen("prices", look);
+    stop.then(look);
+    return () => {
+      stop.then((unlisten) => unlisten());
+    };
   }, []);
 
   useEffect(() => {
@@ -266,6 +277,7 @@ export function App() {
     <I18n value={i18n}>
       <Privacy value={state.settings.hidePrivate}>
         <Notify value={setNotice}>
+          <PricesContext value={prices}>
           <ShellContext value={shell}>
             <Keys onSearch={() => setOpen({ kind: "search" })} />
             <Frame sidebar={<Sidebar page={page} onSearch={() => setOpen({ kind: "search" })} />}>
@@ -435,6 +447,7 @@ export function App() {
             {open?.kind === "message" && <MessageDialog project={open.project} onClose={close} />}
             {open?.kind === "search" && <Palette onClose={close} />}
           </ShellContext>
+          </PricesContext>
         </Notify>
       </Privacy>
     </I18n>

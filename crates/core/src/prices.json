@@ -1,5 +1,7 @@
 {
-  "checked": "2026-12-23",
+  "version": 1,
+  "checked": "2026-12-24",
+  "yuan": 6.703,
   "models": [
     { "names": ["gemini-4-carbon"], "input": 4, "cached": 0.2, "output": 20 },
     { "names": ["gemini-4-neon"], "input": 3, "cached": 0.15, "output": 15 },
