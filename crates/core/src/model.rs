@@ -228,6 +228,9 @@ pub struct Project {
     /// Listed before the others.
     #[serde(default)]
     pub pinned: bool,
+    /// To find several projects at once.
+    #[serde(default)]
+    pub tags: Vec<String>,
     /// The model agy starts with. Without one it uses its own default.
     #[serde(default)]
     pub model: Option<Model>,

@@ -92,6 +92,8 @@ export type Project = {
   accountId: string | null;
   lastOpenedAt: number | null;
   pinned: boolean;
+  /** To find several projects at once. */
+  tags: string[];
   /** What agy starts with in this project, or null for its own default. */
   model: Model | null;
   mode: PermissionMode | null;
@@ -344,6 +346,7 @@ export const backend = {
   /** An empty name goes back to the folder's. */
   editProject: (id: string, name: string, pinned: boolean) =>
     invoke<void>("edit_project", { id, name, pinned }),
+  tagProject: (id: string, tags: string[]) => invoke<void>("tag_project", { id, tags }),
   relocateProject: (id: string, path: string) => invoke<void>("relocate_project", { id, path }),
   /** Puts it in the place of `target`. */
   moveProject: (id: string, target: string) => invoke<void>("move_project", { id, target }),

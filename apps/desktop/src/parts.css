@@ -1067,6 +1067,18 @@
   font: 12px/20px var(--ui-mono);
 }
 
+/* The name of a project needs the room more than its tags */
+.project-tag {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-details] .project-tag {
+  display: none;
+}
+
 /* Finds a text in the open conversation, always in sight */
 .find-bar {
   position: sticky;
