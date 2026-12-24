@@ -73,8 +73,8 @@ fn removed_home(root: &Path) -> PathBuf {
     root.join("removed-accounts")
 }
 
-/// Saves what an account used, before it is removed.
-pub fn keep_account(root: &Path, home: &Path) -> io::Result<()> {
+/// What an account used, as it is saved for removed ones.
+pub fn of_account(home: &Path) -> io::Result<String> {
     let mut text = fs::read_to_string(home.join(DELETED)).unwrap_or_default();
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
@@ -88,9 +88,14 @@ pub fn keep_account(root: &Path, home: &Path) -> io::Result<()> {
             .collect();
         text += &numbers(&data, &ids)?;
     }
+    Ok(text)
+}
+
+/// Saves what an account used that is removed now.
+pub fn keep_removed(root: &Path, numbers: &str) -> io::Result<()> {
     let target = removed_home(root);
     fs::create_dir_all(&target)?;
-    append(&target, &text)
+    append(&target, numbers)
 }
 
 /// Deletes the numbers of removed accounts.

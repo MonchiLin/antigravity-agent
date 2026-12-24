@@ -280,6 +280,7 @@ fn unlink_ssh(home: &Path) -> Result<()> {
 pub async fn remove(app: &Core, id: &str, keep: bool) -> Result<()> {
     find(app, id)?;
     let home = app.store().account_home(id);
+    let mut numbers = String::new();
     if home.exists() {
         agy::stop_server(app, &home).await;
         // Renaming fails while a terminal still uses the folder, so nothing is
@@ -295,17 +296,24 @@ pub async fn remove(app: &Core, id: &str, keep: bool) -> Result<()> {
             return Err(problem);
         }
         if keep {
-            let root = app.store().root.clone();
             let from = leaving.clone();
-            let kept = tokio::task::spawn_blocking(move || usage::keep_account(&root, &from)).await;
-            if let Err(e) = kept.map_err(std::io::Error::other).flatten() {
-                let _ = fs::rename(&leaving, &home);
-                return Err(Problem::with("storage", e));
-            }
+            let read = tokio::task::spawn_blocking(move || usage::of_account(&from)).await;
+            numbers = match read.map_err(std::io::Error::other).flatten() {
+                Ok(numbers) => numbers,
+                Err(e) => {
+                    let _ = fs::rename(&leaving, &home);
+                    return Err(Problem::with("storage", e));
+                }
+            };
         }
         // Conversations stay recoverable from the recycle bin.
-        trash::delete(&leaving).map_err(|e| Problem::with("storage", e))?;
+        if recycle(&leaving).is_err() {
+            // Under the other name nobody would find them again.
+            let _ = fs::rename(&leaving, &home);
+            return Err(Problem::with("trash_failed", home.display()));
+        }
     }
+    let kept = usage::keep_removed(&app.store().root, &numbers);
     app.update(|data| {
         data.accounts.retain(|a| a.id != id);
         switch::forget(data, id);
@@ -315,7 +323,21 @@ pub async fn remove(app: &Core, id: &str, keep: bool) -> Result<()> {
             }
         }
         Ok(())
-    })
+    })?;
+    kept.map_err(|e| Problem::with("storage", e))
+}
+
+/// Moves a folder to the recycle bin.
+fn recycle(folder: &Path) -> std::result::Result<(), trash::Error> {
+    #[allow(unused_mut)]
+    let mut bin = trash::TrashContext::default();
+    // Otherwise the Finder does it, and macOS asks whether this app may control it.
+    #[cfg(target_os = "macos")]
+    trash::macos::TrashContextExtMacos::set_delete_method(
+        &mut bin,
+        trash::macos::DeleteMethod::NsFileManager,
+    );
+    bin.delete(folder)
 }
 
 /// Deletes only this home's copy. `agy logout` isn't used, because an imported
