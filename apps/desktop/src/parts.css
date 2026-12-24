@@ -1471,6 +1471,21 @@ p.page-note {
   border-radius: 12px 12px 4px 12px;
 }
 
+/* Below the bubble, in the space between two messages. */
+.said > [data-kind="user"]:has(.used-for) {
+  margin-bottom: 18px;
+}
+
+.used-for {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 4px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .said > [data-kind="error"] {
   padding: 8px 12px;
   color: var(--ui-red);

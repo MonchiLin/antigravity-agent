@@ -23,6 +23,9 @@
 | [Orca](https://github.com/stablyai/orca)、[T3 Code](https://github.com/pingdotgg/t3code) | 2026-12-24 | 完整的 agent 工作台 |
 | [ccusage](https://github.com/ryoppippi/ccusage) | 2026-12-24 | 命令行查看用量 |
 | [Happy](https://github.com/slopus/happy) | 2026-12-24 | 用手机继续任务 |
+| [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-24 | 几十种工具的用量，多台设备同步，订阅是否回本 |
+| [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-24 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
+| [Quotio](https://github.com/nguyenphutrong/quotio) | 2026-12-24 | macOS 菜单栏查看额度，管理本地反代 |
 
 ## 采用的功能
 
@@ -46,6 +49,7 @@
 | 子代理的用量算进启动它的对话、上下文里有什么 | antigravity-usage-monitor | #373、#379 |
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
+| 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -59,9 +63,15 @@
 | 导入导出登录、同步登录到其他软件或电脑 | cockpit-tools、GravityBox、ZeroG | 登录容易泄露，[详细原因](notes/rejected/2026-12-23-accounts-in-other-tools.md) |
 | 内置聊天窗口 | T3 Code、Orca | 官方不支持个人套餐把 `agy` 包装进第三方应用 |
 | 上传用量，和别人比较 | quotanerf | 这个软件不发送用户的数据 |
+| 从网上读取额度重置的公告 | AntigravityManager 用户的提议 | 要依赖一个不是官方的网站 |
+| 缓存快过期时自动压缩对话 | antigravity-usage-monitor | 用户没有操作时发送请求，还会用掉额度 |
 | 创建 worktree 后自动运行命令 | CCManager | 仓库里的配置能让电脑运行任意命令，需要先想好怎么确认 |
 
 ## 还没做的想法
 
 按大致的价值排列。开始做之前先建 issue。
 
+- **移除账号后保留用量**：现在移除账号，它以前的用量也从统计里消失（cockpit-tools 用户的提议）。
+- **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。
+- **订阅是否回本**：用户填写每月费用，和折算的 API 费用比较（Token Monitor）。
+- **别的语言的货币**：现在只有美元和人民币（Token Monitor、agy-powertools）。

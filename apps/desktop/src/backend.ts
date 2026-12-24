@@ -260,7 +260,9 @@ export type Tool = {
   changes: { before: string; after: string }[];
 };
 export type Block =
-  | { kind: "user" | "agent" | "error"; at: string; text: string }
+  /** With what agy used until the next message of the user. */
+  | { kind: "user"; at: string; text: string; used: TalkTokens[] }
+  | { kind: "agent" | "error"; at: string; text: string }
   | { kind: "tools"; at: string; tools: Tool[] };
 /** `also` is another file with rules in the same folder. */
 export type Rules = { name: string; text: string; also: string | null };
@@ -287,11 +289,14 @@ export type Task = {
   doing: Tool | null;
   canceled: boolean;
 };
+export type TalkTokens = { model: string; input: number; cached: number; output: number };
 export type TalkContent = {
   blocks: Block[];
   /** The files agy wrote, and how often. */
   files: [string, number][];
-  tokens: { model: string; input: number; cached: number; output: number }[];
+  tokens: TalkTokens[];
+  /** It started subagents. Their tokens are in conversations of their own. */
+  helpers: boolean;
   /** What the context is made of, the largest first, in agy's own words. */
   parts: { name: string; tokens: number; largest: [string, number][] }[];
 };
