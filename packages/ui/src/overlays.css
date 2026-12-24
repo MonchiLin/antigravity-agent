@@ -33,6 +33,10 @@
   box-shadow: var(--ui-shadow-float);
 }
 
+.ui-dialog[data-wide] {
+  width: min(680px, 100vw - 32px);
+}
+
 .ui-dialog[open] {
   display: flex;
   flex-direction: column;

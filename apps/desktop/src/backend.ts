@@ -216,6 +216,8 @@ export type Tool = {
 export type Block =
   | { kind: "user" | "agent" | "error"; at: string; text: string }
   | { kind: "tools"; at: string; tools: Tool[] };
+/** `also` is another file with rules in the same folder. */
+export type Rules = { name: string; text: string; also: string | null };
 /** A changed file with its changed parts as git writes them, which are empty for a binary
  * or a very long file. */
 export type ChangedFile = { path: string; added: number; removed: number; text: string };
@@ -346,6 +348,11 @@ export const backend = {
   /** An empty name goes back to the folder's. */
   editProject: (id: string, name: string, pinned: boolean) =>
     invoke<void>("edit_project", { id, name, pinned }),
+  /** The rules agy follows in a project, or everywhere with an account. */
+  readRules: (id: string) => invoke<Rules>("read_rules", { id }),
+  /** Fails when they aren't what was `seen` any more. */
+  writeRules: (id: string, name: string, seen: string, text: string) =>
+    invoke<void>("write_rules", { id, name, seen, text }),
   tagProject: (id: string, tags: string[]) => invoke<void>("tag_project", { id, tags }),
   relocateProject: (id: string, path: string) => invoke<void>("relocate_project", { id, path }),
   /** Puts it in the place of `target`. */

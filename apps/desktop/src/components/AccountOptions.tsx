@@ -14,6 +14,7 @@ import { useI18n } from "../i18n";
 import { Privacy, usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { SavedField } from "./SavedField";
+import { RulesDialog } from "./RulesDialog";
 import { allTags, TagField } from "./Tags";
 import { Notify, ProblemNote } from "./ui";
 
@@ -48,6 +49,7 @@ export function AccountOptions({ account }: { account: Account }) {
   const others = accounts.filter((a) => a.id !== account.id);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [rules, setRules] = useState(false);
   const [servers, setServers] = useState<McpServer[]>([]);
   useEffect(() => {
     backend.listMcpServers(account.id).then(setServers, (error) => setProblem(toProblem(error)));
@@ -232,6 +234,13 @@ export function AccountOptions({ account }: { account: Account }) {
           </>
         </Option>
       </Options>
+
+      <Options title={t("rules")}>
+        <Option label="AGENTS.md" hint={t("rulesHint")}>
+          <Button onClick={() => setRules(true)}>{t("rulesEdit")}</Button>
+        </Option>
+      </Options>
+      {rules && <RulesDialog account id={account.id} name={account.name} onClose={() => setRules(false)} />}
 
       <Options title={t("optionsPlaces")}>
         <Option label={t("proxy")} hint={t("proxyHint")}>

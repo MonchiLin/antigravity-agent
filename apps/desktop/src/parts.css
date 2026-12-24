@@ -1067,6 +1067,12 @@
   font: 12px/20px var(--ui-mono);
 }
 
+/* Rules are Markdown, mostly written in other editors */
+.rules-form textarea {
+  min-height: 140px;
+  font: 12px/19px var(--ui-mono);
+}
+
 /* The name of a project needs the room more than its tags */
 .project-tag {
   flex: 0 100 auto;

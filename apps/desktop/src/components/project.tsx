@@ -9,6 +9,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  ScrollText,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import {
 import { useI18n } from "../i18n";
 import { percent, tightest } from "../quota";
 import { useShell } from "../shell";
+import { RulesDialog } from "./RulesDialog";
 import { Notify, ProblemNote } from "./ui";
 
 /** Chooses the project's account, with what each one has left. */
@@ -144,7 +146,7 @@ export function useProjectMenu(project: Project) {
   const { t } = useI18n();
   const notify = useContext(Notify);
   const { accounts, state, editors, ready, run, copy, remove } = useShell();
-  const [window, setWindow] = useState<"start" | "rename" | null>(null);
+  const [window, setWindow] = useState<"start" | "rename" | "rules" | null>(null);
   const account = accounts.find((a) => a.id === project.accountId);
   const missing = state.missing.includes(project.id);
 
@@ -195,6 +197,13 @@ export function useProjectMenu(project: Project) {
       disabled: !account,
       onSelect: () => setWindow("start"),
     },
+    // Those of another computer aren't read from here.
+    !isRemote(project.path) && {
+      label: t("rulesEdit"),
+      icon: <ScrollText />,
+      disabled: state.missing.includes(project.id),
+      onSelect: () => setWindow("rules"),
+    },
     { label: t("rename"), icon: <Pencil />, onSelect: () => setWindow("rename") },
     {
       label: t(project.pinned ? "unpin" : "pin"),
@@ -214,6 +223,7 @@ export function useProjectMenu(project: Project) {
       {window === "start" && account && (
         <StartDialog project={project} accountId={account.id} onClose={close} />
       )}
+      {window === "rules" && <RulesDialog id={project.id} name={project.name} onClose={close} />}
       {window === "rename" && <RenameDialog project={project} run={run} onClose={close} />}
     </>
   );
