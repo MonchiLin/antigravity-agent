@@ -24,6 +24,7 @@ pub mod prices;
 pub mod proxy;
 pub mod remote;
 pub mod report;
+pub mod rules;
 pub mod search;
 pub mod share;
 pub mod signin;

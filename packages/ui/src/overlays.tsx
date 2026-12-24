@@ -35,8 +35,10 @@ function useModal() {
 }
 
 /** Give what should have the focus at first a data-autofocus attribute. */
-export function Dialog({ title, close, busy, actions, onClose, children }: {
+export function Dialog({ title, close, busy, wide, actions, onClose, children }: {
   title: string;
+  /** For long texts. */
+  wide?: boolean;
   /** The name of the button that closes it. */
   close: string;
   /** Keeps it open while something can't be interrupted. */
@@ -52,6 +54,7 @@ export function Dialog({ title, close, busy, actions, onClose, children }: {
     <dialog
       ref={ref}
       className="ui-dialog"
+      data-wide={wide || undefined}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();

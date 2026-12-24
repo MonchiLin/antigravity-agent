@@ -9,7 +9,7 @@ use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
     accounts, agy, alerts, backup, commits, desktop, editors, health, history, lang, launch, local,
-    model, remote, report, search, share, signin, switch, talks, tasks, usage,
+    model, remote, report, rules, search, share, signin, switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -222,6 +222,39 @@ async fn tag_project(app: AppHandle, id: String, tags: Vec<String>) -> Result<()
         project.tags = accounts::valid_tags(tags);
         Ok(())
     })
+}
+
+/// Where the rules of a project or of an account are.
+fn rules_folder(app: &AppHandle, id: &str) -> Result<PathBuf> {
+    let project = store(app).data().projects.iter().any(|p| p.id == id);
+    if !project {
+        let account = accounts::find(core(app), id)?;
+        return Ok(store(app).account_home(&account.id).join(".gemini"));
+    }
+    // Rules on another computer aren't read from here.
+    let folder = local_folder(app, id)?.ok_or_else(|| Problem::new("project_missing"))?;
+    if folder.is_dir() {
+        Ok(folder)
+    } else {
+        Err(Problem::with("folder_missing", folder.display()))
+    }
+}
+
+#[tauri::command]
+async fn read_rules(app: AppHandle, id: String) -> Result<rules::Rules> {
+    rules::read(&rules_folder(&app, &id)?)
+}
+
+/// `seen` is what the user changed, so nobody else's changes are lost.
+#[tauri::command]
+async fn write_rules(
+    app: AppHandle,
+    id: String,
+    name: String,
+    seen: String,
+    text: String,
+) -> Result<()> {
+    rules::write(&rules_folder(&app, &id)?, &name, &seen, &text)
 }
 
 /// How agy starts in this project.
@@ -1093,6 +1126,8 @@ pub fn run() {
             assign_project,
             edit_project,
             tag_project,
+            read_rules,
+            write_rules,
             move_project,
             relocate_project,
             set_project_start,
