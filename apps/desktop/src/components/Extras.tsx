@@ -1,5 +1,5 @@
 import { Button, IconButton, Options, Switch } from "@antigravity-agent/ui";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   type Account,
@@ -23,6 +23,8 @@ export function Extras({ account }: { account: Account }) {
   const [adding, setAdding] = useState<"plugin" | "mcp" | null>(null);
   /** Asked about before it is removed. */
   const [leaving, setLeaving] = useState<string | null>(null);
+  /** The server that is being changed. */
+  const [changing, setChanging] = useState<string | null>(null);
 
   const look = useCallback(
     () => backend.listExtras(account.id).then(setExtras, (error) => setProblem(toProblem(error))),
@@ -49,7 +51,12 @@ export function Extras({ account }: { account: Account }) {
     title: string,
     kind: "plugin" | "mcp",
     list: Extra[],
-    more: { add: ReactNode; ask: (name: string) => string; remove: (name: string) => Promise<void> },
+    more: {
+      add: ReactNode;
+      ask: (name: string) => string;
+      remove: (name: string) => Promise<void>;
+      change?: (name: string) => void;
+    },
   ) => (
     <Options title={title}>
       {list.length === 0 && <p className="details-note">{t("extrasNone")}</p>}
@@ -73,6 +80,16 @@ export function Extras({ account }: { account: Account }) {
               disabled={busy}
               onChange={(on) => act(() => backend.turnExtra(account.id, kind, name, on))}
             />
+            {!shared && more.change && (
+              <IconButton
+                small
+                name={t("changeServer", { name })}
+                disabled={busy}
+                onClick={() => more.change?.(name)}
+              >
+                <Pencil />
+              </IconButton>
+            )}
             {!shared && (
               <IconButton
                 small
@@ -115,6 +132,7 @@ export function Extras({ account }: { account: Account }) {
             ),
             ask: (name) => t("removeServerAsk", { name }),
             remove: (name) => backend.removeMcpServer(account.id, name),
+            change: setChanging,
           })}
           <Options title={`Skills (${extras.skills.length})`} hint={t("skillsHint")}>
             <ul className="skills">
@@ -127,6 +145,17 @@ export function Extras({ account }: { account: Account }) {
             </ul>
           </Options>
         </>
+      )}
+      {changing !== null && (
+        <ServerDialog
+          account={account}
+          name={changing}
+          onClose={() => setChanging(null)}
+          onAdded={() => {
+            setChanging(null);
+            look();
+          }}
+        />
       )}
       {adding && (
         <Adding

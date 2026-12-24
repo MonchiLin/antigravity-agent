@@ -460,6 +460,9 @@ const en = {
   chooseFolder: "Choose folder…",
   pluginNote: "Only for {name}, and used the next time it opens. One with the same name is replaced. Only install plugins you trust: they can run programs with your permissions and change what agy does.",
   removePluginAsk: "Remove the plugin {name}? You can install it again later.",
+  changeServer: "Change {name}",
+  serverHidden: "May hold a key, so it isn't shown. Leave it empty to keep it.",
+  serverNamesHint: ". A name alone keeps its saved value.",
   addServer: "Add MCP server",
   serverTarget: "Program or address",
   serverTargetHint: "Such as npx, or https://example.com/mcp",
@@ -706,6 +709,7 @@ const en = {
   "error.plugin_source": "Choose a folder, or enter an address that starts with https://",
   "error.plugin_failed": "The plugin couldn't be installed",
   "error.server_name": "Use letters, digits, spaces, dots and dashes for the name",
+  "error.server_kind": "A program and an address don't use the same values. Enter them again.",
   "error.server_target": "Enter a program or an address",
   "error.server_values": "Line {detail} of the variables or headers isn't complete",
   "error.server_taken": "This account already has a server called {detail}",
@@ -1264,6 +1268,9 @@ const zhCN: Record<Key, string> = {
   chooseFolder: "选择文件夹…",
   pluginNote: "只给 {name} 使用，下次打开时生效。同名的插件会被替换。请只安装信任的插件，它能以你的权限运行程序，并改变 agy 的行为。",
   removePluginAsk: "移除插件 {name}？以后可以重新安装。",
+  changeServer: "修改 {name}",
+  serverHidden: "可能含有密钥，所以不显示。留空则保持不变。",
+  serverNamesHint: "。只写名称则保留已保存的值。",
   addServer: "添加 MCP 服务",
   serverTarget: "程序或网址",
   serverTargetHint: "例如 npx，或 https://example.com/mcp",
@@ -1510,6 +1517,7 @@ const zhCN: Record<Key, string> = {
   "error.plugin_source": "请选择文件夹，或填写以 https:// 开头的地址",
   "error.plugin_failed": "没能安装这个插件",
   "error.server_name": "名称只能用文字、数字、空格、点和横线",
+  "error.server_kind": "程序和网址用的值不同，请重新填写。",
   "error.server_target": "请填写程序或网址",
   "error.server_values": "环境变量或请求头的第 {detail} 行不完整",
   "error.server_taken": "这个账号已经有名为 {detail} 的服务",
@@ -2066,6 +2074,9 @@ const zhTW: Record<Key, string> = {
   chooseFolder: "選擇資料夾…",
   pluginNote: "只給 {name} 使用，下次開啟時生效。同名的外掛會被取代。請只安裝信任的外掛，它能以你的權限執行程式，並改變 agy 的行為。",
   removePluginAsk: "移除外掛 {name}？以後可以重新安裝。",
+  changeServer: "修改 {name}",
+  serverHidden: "可能含有金鑰，所以不顯示。留空則保持不變。",
+  serverNamesHint: "。只寫名稱則保留已儲存的值。",
   addServer: "新增 MCP 服務",
   serverTarget: "程式或網址",
   serverTargetHint: "例如 npx，或 https://example.com/mcp",
@@ -2312,6 +2323,7 @@ const zhTW: Record<Key, string> = {
   "error.plugin_source": "請選擇資料夾，或填寫以 https:// 開頭的位址",
   "error.plugin_failed": "無法安裝這個外掛",
   "error.server_name": "名稱只能用文字、數字、空格、點和橫線",
+  "error.server_kind": "程式和網址用的值不同，請重新填寫。",
   "error.server_target": "請填寫程式或網址",
   "error.server_values": "環境變數或請求標頭的第 {detail} 行不完整",
   "error.server_taken": "這個帳號已經有名為 {detail} 的服務",
@@ -2438,7 +2450,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;
