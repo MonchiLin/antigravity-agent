@@ -50,6 +50,8 @@ pub struct Task {
     pub canceled: bool,
     /// Why agy gave up, in its own words. Empty when it doesn't say.
     pub failed: Option<String>,
+    /// It has ended, but its terminal is still open.
+    pub open: bool,
 }
 
 pub type Key = (String, Place, String);
@@ -87,6 +89,7 @@ pub fn begin(account: &str, place: Place, seen: &Seen, old: bool) -> Active {
             doing: None,
             canceled: false,
             failed: None,
+            open: false,
         },
         seen: Instant::now(),
         waits: None,
@@ -311,6 +314,13 @@ pub fn watch(app: &Core) {
         let mut once = HashSet::new();
         ended.retain(|task| once.insert(task.id.clone()));
         ended.truncate(KEPT);
+        for task in &mut ended {
+            let home = accounts.iter().find(|(a, _)| a.id == task.account_id);
+            task.open = task.place == Place::Terminal
+                && home.is_some_and(|(_, home)| {
+                    talks::is_open(&home.join(task.place.data()), &task.id)
+                });
+        }
         first = false;
         let working = active
             .keys()
