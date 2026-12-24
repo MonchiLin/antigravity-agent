@@ -1,5 +1,5 @@
 import { Button, Cell, Details, Group, IconButton, Line, List, Segments } from "@antigravity-agent/ui";
-import { Folder, GitCommitHorizontal, MessageSquareText, Play, SquareTerminal } from "lucide-react";
+import { Folder, GitCommitHorizontal, MessageSquarePlus, MessageSquareText, Play, SquareTerminal } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { backend, type Changes as Found, type Commit, isRemote, type Project, type Talk, type Used } from "../backend";
 import { add, all, dayOf, formats, hits, none, price } from "../format";
@@ -25,7 +25,7 @@ const MODES = { plan: "modePlan", "accept-edits": "modeEdits", auto: "modeAuto" 
 export function ProjectDetails({ project, used, onClose }: { project: Project; used: Used[]; onClose: () => void }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
-  const { accounts, state, ready, now, open } = useShell();
+  const { accounts, state, ready, now, open, openWith } = useShell();
   const [opening, setOpening] = useState(false);
   const { change, windows } = useProjectMenu(project);
   const account = accounts.find((a) => a.id === project.accountId);
@@ -51,6 +51,9 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
         <Button kind="main" icon={<SquareTerminal />} disabled={!usable} busy={opening} onClick={() => start()}>
           {t("open")}
         </Button>
+        <IconButton name={t("openWithMessage")} disabled={!usable || opening} onClick={() => openWith(project)}>
+          <MessageSquarePlus />
+        </IconButton>
         {state.resumable.includes(project.id) && (
           <IconButton name={t("resume")} disabled={!usable || opening} onClick={() => start("resume")}>
             <Play />

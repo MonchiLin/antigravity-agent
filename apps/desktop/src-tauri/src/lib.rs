@@ -342,11 +342,20 @@ async fn restore_project(app: AppHandle, removed: RemovedProject) -> Result<()> 
 }
 
 #[tauri::command]
-async fn open_project(app: AppHandle, id: String, account_id: Option<String>) -> Result<bool> {
+async fn open_project(
+    app: AppHandle,
+    id: String,
+    account_id: Option<String>,
+    message: Option<String>,
+) -> Result<bool> {
+    let message = message.as_deref();
     match account_id {
         // Only this time: the project keeps its account.
-        Some(account) => launch::open_as(core(&app), &id, launch::Start::New, Some(&account)).await,
-        None => switch::open_project(core(&app), &id).await,
+        Some(account) => {
+            let start = message.map_or(launch::Start::New, launch::Start::Message);
+            launch::open_as(core(&app), &id, start, Some(&account)).await
+        }
+        None => switch::open_project(core(&app), &id, message).await,
     }
 }
 

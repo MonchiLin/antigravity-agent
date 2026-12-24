@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   MessageSquareText,
   PictureInPicture2,
+  MessageSquarePlus,
   Play,
   RefreshCw,
   Server,
@@ -85,7 +86,7 @@ function useCommands(): Command[] {
   const notify = useContext(Notify);
   const shell = useShell();
   return useMemo(() => {
-    const { state, accounts, editors, ready, go, run, save, signIn, open } = shell;
+    const { state, accounts, editors, ready, go, run, save, signIn, open, openWith } = shell;
     // Many know the English words, whatever language they read.
     const english = language === "en" ? null : translator("en");
     const also = (key: Key) => english?.(key) ?? "";
@@ -116,6 +117,16 @@ function useCommands(): Command[] {
           also: `${path} ${t("openNamedWith", { name, account: own.name })} ${english?.("openNamedAs", { name, account: own.name }) ?? ""}`,
           first: i < 5,
           run: () => open(project),
+        });
+        list.push({
+          id: `tell ${id}`,
+          group: "projects",
+          icon: MessageSquarePlus,
+          title: t("openNamedMessage", { name }),
+          hint: own.name,
+          color: own.color,
+          also: english?.("openNamedMessage", { name }),
+          run: () => openWith(project),
         });
         if (state.resumable.includes(id))
           list.push({
@@ -171,7 +182,7 @@ function useCommands(): Command[] {
     });
 
     // What is done most comes first, for all projects.
-    const kinds = ["open", "resume", "as", "edit", "project"];
+    const kinds = ["open", "resume", "tell", "as", "edit", "project"];
     const kind = ({ id }: Command) => kinds.indexOf(id.split(" ")[0]);
     projects.sort((a, b) => kind(a) - kind(b));
 

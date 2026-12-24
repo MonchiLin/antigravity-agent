@@ -15,6 +15,7 @@ import {
   ZOOMS,
 } from "./backend";
 import type { Step } from "./components/Guide";
+import { MessageDialog } from "./components/MessageDialog";
 import { Palette } from "./components/Palette";
 import { Sidebar } from "./components/Sidebar";
 import { SignInDialog } from "./components/SignInDialog";
@@ -38,6 +39,7 @@ import { useUpdates } from "./updates";
 type Open =
   | { kind: "signIn"; account: Account | null }
   | { kind: "search" | "ssh" }
+  | { kind: "message"; project: Project }
   | null;
 
 export function App() {
@@ -199,6 +201,7 @@ export function App() {
     addProject,
     addSshProject: () => setOpen({ kind: "ssh" }),
     open: openProject,
+    openWith: (project) => setOpen({ kind: "message", project }),
     remove: (project) =>
       run(async () => {
         const removed = await backend.removeProject(project.id);
@@ -429,6 +432,7 @@ export function App() {
                 }}
               />
             )}
+            {open?.kind === "message" && <MessageDialog project={open.project} onClose={close} />}
             {open?.kind === "search" && <Palette onClose={close} />}
           </ShellContext>
         </Notify>
