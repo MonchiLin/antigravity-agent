@@ -360,6 +360,8 @@ export type State = {
   /** Those that wait for the user first, and those that ended last. */
   tasks: Task[];
   again: Again[];
+  /** The ids of conversations that are listed first. */
+  pinnedTalks: string[];
   /** The latest first. */
   switches: Switch[];
 };
@@ -437,6 +439,7 @@ export const backend = {
   listPrices: () => invoke<Prices>("list_prices"),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
+  pinTalk: (id: string, pinned: boolean) => invoke<void>("pin_talk", { id, pinned }),
   dismissAgain: () => invoke<void>("dismiss_again"),
   showTerminal: (accountId: string, id: string) =>
     invoke<void>("show_terminal", { accountId, id }),

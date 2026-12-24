@@ -29,6 +29,8 @@ import {
   ListChecks,
   LoaderCircle,
   MessageSquareText,
+  Pin,
+  PinOff,
   Play,
   Search,
   Trash2,
@@ -131,7 +133,10 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
     [talks, accounts, state.projects, account, place, when, today, folder, wanted, found],
   );
   const chosen = list.find((talk) => talk.id === id);
-  const visible = list.slice(0, Math.max(most, list.findIndex((talk) => talk === chosen) + 1));
+  const pins = state.pinnedTalks;
+  const pinned = pins.flatMap((pin) => list.find((talk) => talk.id === pin) ?? []);
+  const rest = list.filter((talk) => !pins.includes(talk.id));
+  const visible = rest.slice(0, Math.max(most, rest.findIndex((talk) => talk === chosen) + 1));
 
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -152,7 +157,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   }, [id, ready]);
 
   const mixed = new Set((talks ?? []).map((talk) => talk.place)).size > 1;
-  const groups: { title: string; talks: Talk[] }[] = [];
+  const groups: { title: string; talks: Talk[] }[] = pinned.length > 0 ? [{ title: t("pinned"), talks: pinned }] : [];
   for (const talk of visible) {
     const title = span(t, language, changedAt(talk), now);
     if (groups.at(-1)?.title !== title) groups.push({ title, talks: [] });
@@ -274,7 +279,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               </List>
             </Group>
           ))}
-          {visible.length < list.length && <div ref={end} className="page-end" />}
+          {visible.length < rest.length && <div ref={end} className="page-end" />}
         </div>
       )}
     </Page>
@@ -467,11 +472,17 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
       notify({ text: t("exported") });
     });
 
+  const isPinned = state.pinnedTalks.includes(talk.id);
   const items: (MenuItem | false)[] = [
     !!project && {
       label: t("showProject"),
       icon: <Folder />,
       onSelect: () => go({ name: "projects", id: project.id }),
+    },
+    {
+      label: t(isPinned ? "unpin" : "pin"),
+      icon: isPinned ? <PinOff /> : <Pin />,
+      onSelect: () => run(() => backend.pinTalk(talk.id, !isPinned)),
     },
     { label: `${t("findInTalk")} (${shortcut("Mod+Shift+F")})`, icon: <Search />, onSelect: search },
     { label: t("exportMarkdown"), icon: <Download />, onSelect: exportText },
