@@ -21,11 +21,13 @@ import { AccountList } from "../components/AccountList";
 import { editOf } from "../components/AccountOptions";
 import { allTags } from "../components/Tags";
 import { Notify } from "../components/ui";
+import { ShowAll, useFilters } from "../filters";
 import { moment, useI18n } from "../i18n";
 import { byQuota, type Health, health, percent } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 
+const NONE = { search: "", group: "all" as Health | "all", tag: "" };
 /** With fewer accounts than this, everything is visible anyway. */
 const MANY = 5;
 
@@ -43,9 +45,7 @@ export function matches(text: string, ...fields: (string | null | undefined)[]) 
 export function Accounts({ from }: { from?: string }) {
   const { t } = useI18n();
   const { accounts, state, ready, run, save, signIn } = useShell();
-  const [search, setSearch] = useState("");
-  const [group, setGroup] = useState<Health | "all">("all");
-  const [tag, setTag] = useState("");
+  const [{ search, group, tag }, choose] = useFilters("accounts", NONE);
   const [open, setOpen] = useState<string | null>(from ?? null);
   const field = useRef<HTMLInputElement>(null);
   const [chosenIds, setChosen] = useState<Set<string> | null>(null);
@@ -152,11 +152,11 @@ export function Accounts({ from }: { from?: string }) {
               title={`${t("searchAccounts")} (${shortcut("Mod+F")})`}
               clear={t("clearSearch")}
               value={search}
-              onChange={setSearch}
+              onChange={(search) => choose({ search })}
             />
           )}
           {tags.length > 0 && (
-            <Select hideLabel label={t("tags")} value={only} onChange={(event) => setTag(event.target.value)}>
+            <Select hideLabel label={t("tags")} value={only} onChange={(event) => choose({ tag: event.target.value })}>
               <option value="">{t("allTags")}</option>
               {tags.map((name) => (
                 <option key={name} value={name}>
@@ -173,9 +173,10 @@ export function Accounts({ from }: { from?: string }) {
                 { id: "all", label: t("allOf", { n: accounts.length }) },
                 ...groups.map(([id, label]) => ({ id, label })),
               ]}
-              onChange={setGroup}
+              onChange={(group) => choose({ group })}
             />
           )}
+          {(wanted || only || chosen !== "all") && <ShowAll onClick={() => choose(NONE)} />}
         </div>
       )}
       {accounts.length === 0 ? (
