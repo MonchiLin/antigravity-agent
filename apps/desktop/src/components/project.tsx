@@ -250,6 +250,8 @@ function StartDialog({
   const [mode, setMode] = useState(project.mode);
   const [effort, setEffort] = useState(project.effort);
   const [remoteControl, setRemoteControl] = useState(project.remoteControl);
+  const [agents, setAgents] = useState<{ name: string; about: string }[] | null>(null);
+  const [agent, setAgent] = useState(project.agent);
   const [sandbox, setSandbox] = useState(project.sandbox);
   const [moreFolders, setMoreFolders] = useState(project.moreFolders);
   const [args, setArgs] = useState(project.args);
@@ -260,6 +262,9 @@ function StartDialog({
   useEffect(() => {
     backend.listModels(accountId).then(setModels, (error) => setProblem(toProblem(error)));
   }, [accountId]);
+  useEffect(() => {
+    backend.listAgents(project.id).then(setAgents, () => setAgents([]));
+  }, [project.id]);
   // Chosen for another account, or gone since.
   const missing = model && models && !models.some((m) => m.id === model.id);
   const addFolder = async () => {
@@ -274,6 +279,7 @@ function StartDialog({
         mode,
         effort: model ? null : effort,
         remoteControl,
+        agent,
         sandbox,
         moreFolders,
         args,
@@ -342,6 +348,24 @@ function StartDialog({
           <option value="accept-edits">{t("modeEdits")}</option>
           <option value="auto">{t("modeAuto")}</option>
         </Select>
+        {agents && (agents.length > 0 || agent) && (
+          <Select
+            label={t("agent")}
+            hint={agents.find((a) => a.name === agent)?.about ?? t("agentHint")}
+            value={agent ?? ""}
+            onChange={(event) => setAgent(event.target.value || null)}
+          >
+            <option value="">{t("modelDefault")}</option>
+            {agent && !agents.some((a) => a.name === agent) && (
+              <option value={agent}>{t("agentMissing", { name: agent })}</option>
+            )}
+            {agents.map(({ name }) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        )}
         <Switch label={t("sandbox")} hint={t("sandboxHint")} checked={sandbox} onChange={setSandbox} />
         {/* Those of another computer can't be chosen here, only removed. */}
         {(!isRemote(project.path) || moreFolders.length > 0) && (

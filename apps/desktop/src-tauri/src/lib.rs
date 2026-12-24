@@ -9,9 +9,9 @@ mod window;
 use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
-    accounts, agy, alerts, backup, commits, copies, desktop, editors, health, history, lang,
-    launch, local, model, permissions, remote, report, rules, search, share, signin, switch, talks,
-    tasks, usage,
+    accounts, agents, agy, alerts, backup, commits, copies, desktop, editors, health, history,
+    lang, launch, local, model, permissions, remote, report, rules, search, share, signin, switch,
+    talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -155,6 +155,7 @@ fn save_project(app: &AppHandle, path: String) -> Result<String> {
             mode: None,
             effort: None,
             remote_control: false,
+            agent: None,
             sandbox: false,
             more_folders: Vec::new(),
             args: String::new(),
@@ -298,9 +299,26 @@ struct ProjectStart {
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
     remote_control: bool,
+    agent: Option<String>,
     sandbox: bool,
     more_folders: Vec<String>,
     args: String,
+}
+
+/// The custom agents of a project and its account.
+#[tauri::command]
+async fn list_agents(app: AppHandle, id: String) -> Result<Vec<agents::Agent>> {
+    let Some(folder) = local_folder(&app, &id)? else {
+        return Ok(Vec::new());
+    };
+    let store = store(&app);
+    let account = {
+        let data = store.data();
+        let project = data.projects.iter().find(|p| p.id == id);
+        project.and_then(|p| p.account_id.clone())
+    };
+    let home = account.map(|id| store.account_home(&id));
+    Ok(agents::list(&folder, home.as_deref()))
 }
 
 #[tauri::command]
@@ -310,6 +328,7 @@ async fn set_project_start(app: AppHandle, id: String, start: ProjectStart) -> R
         mode,
         effort,
         remote_control,
+        agent,
         sandbox,
         mut more_folders,
         args,
@@ -335,6 +354,7 @@ async fn set_project_start(app: AppHandle, id: String, start: ProjectStart) -> R
         // A chosen model has its effort in its name.
         project.effort = effort.filter(|_| model.is_none());
         project.remote_control = remote_control;
+        project.agent = agent.filter(|agent| !agent.is_empty());
         project.sandbox = sandbox;
         project.more_folders = more_folders;
         (project.model, project.mode, project.args) = (model, mode, args);
@@ -1306,6 +1326,7 @@ pub fn run() {
             relocate_project,
             set_project_start,
             list_models,
+            list_agents,
             remove_project,
             restore_project,
             open_project,

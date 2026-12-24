@@ -254,6 +254,8 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                 mode: copy.mode,
                 effort: copy.effort,
                 remote_control: false,
+                // Belongs to files that may not be there.
+                agent: None,
                 sandbox: copy.sandbox,
                 more_folders: Vec::new(),
                 // Could make agy do more than the user expects from a list of names.
