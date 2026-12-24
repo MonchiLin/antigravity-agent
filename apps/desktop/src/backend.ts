@@ -523,6 +523,8 @@ export const backend = {
   copyPicture: ({ data, width }: ImageData) =>
     invoke<void>("copy_picture", new Uint8Array(data.buffer), { headers: { width: String(width) } }),
   /** Takes the ID of a project or an account. */
+  /** In bytes. */
+  copySize: (id: string, path: string) => invoke<number>("copy_size", { id, path }),
   /** A terminal without agy, in the folder of the project or of a copy. */
   openShell: (id: string, copy?: string) => invoke<void>("open_shell", { id, copy: copy ?? null }),
   openFolder: (id: string) => invoke<void>("open_folder", { id }),

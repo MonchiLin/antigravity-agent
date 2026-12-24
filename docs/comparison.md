@@ -51,6 +51,7 @@
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
+| 一次移除多个工作副本 | Vibe Kanban 用户的提议 | #424 |
 | 每个问题改了哪些文件 | Emdash 用户的提议 | #418 |
 | 桌面 App 的对话在终端里继续 | `agy` 用户的提议 | #414 |
 | 每周额度和匀速使用比较 | ZeroG、agy-powertools | #412 |

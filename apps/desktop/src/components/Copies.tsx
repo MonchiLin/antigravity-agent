@@ -1,7 +1,8 @@
-import { Button, Dialog, Group, IconButton, Note, TextArea, TextField } from "@antigravity-agent/ui";
+import { Button, Checkbox, Dialog, Group, IconButton, Note, TextArea, TextField } from "@antigravity-agent/ui";
 import { ChevronRight, FolderOpen, SquareTerminal, Trash2 } from "lucide-react";
 import { type FormEvent, Fragment, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { backend, type Changes as Found, type Copy, type Problem, type Project, toProblem } from "../backend";
+import { sizeText } from "../format";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
@@ -22,6 +23,7 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
   /** None without a repository. */
   const [copies, setCopies] = useState<Copy[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [tidying, setTidying] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
   /** The one whose changes are shown. */
   const [opening, setOpening] = useState<string | null>(null);
@@ -57,23 +59,33 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
     });
 
   if (!copies) return null;
+  const inUse = (copy: Copy) =>
+    state.tasks.some(
+      (task) => task.state !== "idle" && task.folder !== null && plainPath(task.folder) === plainPath(copy.path),
+    );
+  const spare = copies.filter((copy) => copy.open === 0 && copy.ahead === 0 && !inUse(copy));
   return (
     <Group
       title={t("copies")}
       count={copies.length || undefined}
       action={
-        <Button small kind="quiet" disabled={!usable} onClick={() => setAdding(true)}>
-          {t("copyNew")}
-        </Button>
+        <>
+          {spare.length > 1 && (
+            <Button small kind="quiet" disabled={busy !== null} onClick={() => setTidying(true)}>
+              {t("copyTidy")}
+            </Button>
+          )}
+          <Button small kind="quiet" disabled={!usable} onClick={() => setAdding(true)}>
+            {t("copyNew")}
+          </Button>
+        </>
       }
     >
       {copies.length === 0 && <p className="details-note">{t("copiesHint")}</p>}
       {copies.map((copy) => {
         const name = nameOf(copy.path);
         const safe = copy.open === 0 && copy.ahead === 0;
-        const works = state.tasks.some(
-          (task) => task.state !== "idle" && task.folder !== null && plainPath(task.folder) === plainPath(copy.path),
-        );
+        const works = inUse(copy);
         const work = [
           works && t("copyWorking"),
           copy.branch !== name && (copy.branch === null ? t("copyNoBranch") : shown(copy.branch)),
@@ -161,6 +173,7 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
           </Fragment>
         );
       })}
+      {tidying && <TidyDialog project={project} copies={spare} onRemoved={look} onClose={() => setTidying(false)} />}
       {adding && (
         <CopyDialog
           project={project}
@@ -170,6 +183,102 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
         />
       )}
     </Group>
+  );
+}
+
+/** Removes several copies that have no work of their own. The core checks each again. */
+function TidyDialog({ project, copies: given, onRemoved, onClose }: {
+  project: Project;
+  copies: Copy[];
+  onRemoved: () => Promise<unknown>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const shown = usePrivate();
+  // What was offered stays, even if the list changes behind the dialog.
+  const [copies, setCopies] = useState(given);
+  const [left, setLeft] = useState<Set<string>>(new Set());
+  const [sizes, setSizes] = useState<Map<string, number>>(new Map());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  // biome-ignore lint: only for those that were there at first
+  useEffect(() => {
+    let current = true;
+    (async () => {
+      // One after another, because each reads a lot from the disk.
+      for (const { path } of given) {
+        const size = await backend.copySize(project.id, path).catch(() => null);
+        if (!current) return;
+        if (size !== null) setSizes((sizes) => new Map(sizes).set(path, size));
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, []);
+  const chosen = copies.filter(({ path }) => !left.has(path));
+  const known = chosen.every(({ path }) => sizes.has(path));
+  const remove = async () => {
+    setBusy(true);
+    setProblem(null);
+    const stayed = new Set<string>();
+    let first: Problem | null = null;
+    for (const { path } of chosen) {
+      try {
+        await backend.removeCopy(project.id, path, false);
+      } catch (error) {
+        stayed.add(path);
+        first ??= toProblem(error);
+      }
+    }
+    await onRemoved();
+    setBusy(false);
+    if (!first) return onClose();
+    setProblem(first);
+    setCopies(copies.filter(({ path }) => left.has(path) || stayed.has(path)));
+  };
+  return (
+    <Dialog
+      title={t("copyTidyTitle")}
+      close={t("close")}
+      busy={busy}
+      onClose={onClose}
+      actions={
+        <>
+          <Button data-autofocus="" disabled={busy} onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button kind="danger" busy={busy} disabled={chosen.length === 0} onClick={remove}>
+            {t("copyTidyDo", { n: chosen.length })}
+          </Button>
+        </>
+      }
+    >
+      {problem && <ProblemNote problem={problem} />}
+      <p>{t("copyTidyHint")}</p>
+      <div className="tidy">
+        {copies.map(({ path }) => (
+          <Checkbox
+            key={path}
+            label={shown(nameOf(path))}
+            hint={sizes.has(path) ? sizeText(sizes.get(path) ?? 0) : t("copySizing")}
+            checked={!left.has(path)}
+            disabled={busy}
+            onChange={(on) =>
+              setLeft((left) => {
+                const next = new Set(left);
+                if (on) next.delete(path);
+                else next.add(path);
+                return next;
+              })
+            }
+          />
+        ))}
+      </div>
+      {known && chosen.length > 1 && (
+        <p>{t("copyTidySum", { size: sizeText(chosen.reduce((sum, { path }) => sum + (sizes.get(path) ?? 0), 0)) })}</p>
+      )}
+    </Dialog>
   );
 }
 

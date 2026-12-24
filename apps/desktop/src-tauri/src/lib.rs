@@ -703,6 +703,12 @@ async fn show_copy(app: AppHandle, id: String, path: String) -> Result<()> {
         .map_err(|e| Problem::with("folder_failed", e))
 }
 
+/// How much space a copy takes.
+#[tauri::command]
+async fn copy_size(app: AppHandle, id: String, path: String) -> Result<u64> {
+    copies::size(&repository(&app, &id)?, &path).await
+}
+
 /// Opens a terminal in the folder of the project, or in that of a copy.
 #[tauri::command]
 async fn open_shell(app: AppHandle, id: String, copy: Option<String>) -> Result<()> {
@@ -1482,6 +1488,7 @@ pub fn run() {
             make_copy,
             open_copy,
             show_copy,
+            copy_size,
             open_shell,
             copy_changes,
             remove_copy,

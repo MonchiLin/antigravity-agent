@@ -7,21 +7,12 @@ import {
   type Problem,
   toProblem,
 } from "../backend";
+import { sizeText } from "../format";
 import { useI18n } from "../i18n";
 import { useShell } from "../shell";
 import { Notify, ProblemNote } from "./ui";
 
 const AGES = [7, 30, 90];
-
-function sizeText(bytes: number): string {
-  const [value, unit] =
-    bytes >= 1024 ** 3
-      ? [bytes / 1024 ** 3, "GB"]
-      : bytes >= 1024 ** 2
-        ? [bytes / 1024 ** 2, "MB"]
-        : [bytes / 1024, "KB"];
-  return `${value.toFixed(1)} ${unit}`;
-}
 
 /** The account's conversations in the terminal, with the space they take. */
 export function Conversations({ account }: { account: Account }) {
