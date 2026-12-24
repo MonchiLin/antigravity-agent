@@ -55,6 +55,16 @@ pub struct Context {
     pub limit: u64,
 }
 
+/// One kind of what is in the context, as agy sorts it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Part {
+    /// agy's own name for it, such as "Tools".
+    pub name: String,
+    pub tokens: u64,
+    /// The largest single ones, such as one tool. Those of the messages have no useful name.
+    pub largest: Vec<(String, u64)>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Talk {
@@ -212,17 +222,82 @@ fn is_locked(file: &File) -> bool {
 
 /// From the notes agy keeps about its last answer.
 fn context(db: &Connection) -> Option<Context> {
-    let data: Vec<u8> = db
-        .query_row(
-            "select data from gen_metadata order by idx desc limit 1",
-            [],
-            |row| row.get(0),
-        )
-        .ok()?;
+    let data = last_notes(db)?;
     let notes = part(part(part(&data, 1)?, 9)?, 10)?;
     let (used, limit) = (number(notes, 1)?, number(notes, 4)?);
     // Anything else means that agy now keeps something different there.
     (limit >= 1000 && used <= limit * 2).then_some(Context { used, limit })
+}
+
+fn last_notes(db: &Connection) -> Option<Vec<u8>> {
+    db.query_row(
+        "select data from gen_metadata order by idx desc limit 1",
+        [],
+        |row| row.get(0),
+    )
+    .ok()
+}
+
+/// What the context is made of, the largest part first. Empty when agy keeps something
+/// different there.
+fn parts(db: &Connection) -> Vec<Part> {
+    const LARGEST: usize = 8;
+    let read = || -> Option<Vec<Part>> {
+        let data = last_notes(db)?;
+        let notes = part(part(part(&data, 1)?, 9)?, 10)?;
+        let used = number(notes, 1)?;
+        let mut found = Vec::new();
+        for kind in all(part(notes, 3)?, 1)? {
+            let name = label(part(kind, 1)?)?;
+            // What was said has parts of the text as names.
+            let messages = number(kind, 2) == Some(MESSAGES);
+            let mut largest = Vec::new();
+            for one in if messages { Vec::new() } else { all(kind, 5)? } {
+                if let (Some(name), Some(tokens)) = (part(one, 1).and_then(label), number(one, 3)) {
+                    largest.push((name, tokens));
+                }
+            }
+            largest.sort_by_key(|(_, tokens)| std::cmp::Reverse(*tokens));
+            largest.truncate(LARGEST);
+            found.push(Part {
+                name,
+                tokens: number(kind, 4).unwrap_or(0),
+                largest,
+            });
+        }
+        // They have to add up, or these numbers mean something else by now.
+        let sum: u64 = found.iter().map(|part| part.tokens).sum();
+        if sum.abs_diff(used) * 20 > used {
+            return None;
+        }
+        found.retain(|part| part.tokens > 0);
+        found.sort_by_key(|part| std::cmp::Reverse(part.tokens));
+        Some(found)
+    };
+    read().unwrap_or_default()
+}
+
+/// agy's number for the part with the messages.
+const MESSAGES: u64 = 7;
+
+/// A short name, not a text.
+fn label(bytes: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(bytes).ok()?.trim();
+    let short = !text.is_empty() && text.chars().count() <= 100;
+    (short && !text.contains(char::is_control)).then(|| text.to_owned())
+}
+
+/// All fields with this number. Nothing when the message can't be read.
+fn all(mut data: &[u8], wanted: u64) -> Option<Vec<&[u8]>> {
+    let mut found = Vec::new();
+    while !data.is_empty() {
+        let (key, value, rest) = field(data)?;
+        if let (true, Some(Value::Bytes(bytes))) = (key == wanted, value) {
+            found.push(bytes);
+        }
+        data = rest;
+    }
+    Some(found)
 }
 
 enum Value<'a> {
@@ -340,6 +415,8 @@ pub struct Content {
     /// The files agy wrote, and how often.
     pub files: Vec<(String, u32)>,
     pub tokens: Vec<Tokens>,
+    /// What the context is made of.
+    pub parts: Vec<Part>,
 }
 
 #[derive(Deserialize)]
@@ -595,6 +672,13 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
         blocks,
         files,
         tokens: tokens.into_values().collect(),
+        parts: open(
+            &home
+                .join(place.data())
+                .join(format!("conversations/{id}.db")),
+        )
+        .map(|db| parts(&db))
+        .unwrap_or_default(),
     })
 }
 
