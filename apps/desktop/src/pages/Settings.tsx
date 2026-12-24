@@ -34,6 +34,12 @@ const KEYS = [
   ["Mod+0", "zoomReset"],
 ] as const;
 
+/** What can be chosen for the first and the last notification about quota, in percent. */
+const LEVELS = [
+  [50, 40, 30, 25, 20, 15],
+  [20, 15, 10, 5, 3],
+];
+
 export function Settings({ section = "general" }: { section?: Section }) {
   const { t } = useI18n();
   const shown = usePrivate();
@@ -278,6 +284,35 @@ export function Settings({ section = "general" }: { section?: Section }) {
                   checked={settings.quotaAlerts}
                   onChange={(quotaAlerts) => change({ quotaAlerts })}
                 />
+                {([0, 1] as const).map((i) => {
+                  const level = settings.alertLevels[i];
+                  // One that was chosen elsewhere is kept.
+                  const all = [...new Set([...LEVELS[i], level])].filter(Boolean).sort((a, b) => b - a);
+                  const [first, last] = settings.alertLevels;
+                  const label = t(i === 0 ? "alertFirst" : "alertLast");
+                  return (
+                    <Option key={i} label={label} hint={i === 0 ? t("alertFirstHint") : undefined}>
+                      <Select
+                        hideLabel
+                        label={label}
+                        value={level}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          change({ alertLevels: i === 0 ? [next, last] : [first, next] });
+                        }}
+                      >
+                        {all
+                          .filter((n) => n === level || (i === 0 ? n > last : n < first))
+                          .map((n) => (
+                            <option key={n} value={n}>
+                              {t("left", { percent: n })}
+                            </option>
+                          ))}
+                        {i === 1 && <option value={0}>{t("alertOff")}</option>}
+                      </Select>
+                    </Option>
+                  );
+                })}
                 <Switch
                   label={t("accountAlerts")}
                   hint={t("accountAlertsHint")}

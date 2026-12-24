@@ -364,12 +364,13 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
         let wanted = data.settings.quota_alerts;
         let concerned = data.settings.account_alerts;
         let hidden = data.settings.hidden_models.clone();
+        let levels = data.settings.levels();
         let account = find_mut(data, id)?;
         match result {
             Ok(quota) => {
                 // Kept up to date while turned off, so turning it on again
                 // doesn't bring up old news.
-                let all = alerts::update(&mut account.alerts, &quota.without(&hidden));
+                let all = alerts::update(&mut account.alerts, &quota.without(&hidden), levels);
                 if wanted {
                     news = all;
                 }

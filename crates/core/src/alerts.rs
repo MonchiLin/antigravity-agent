@@ -9,8 +9,6 @@ use crate::core::{Core, Goal};
 use crate::lang::pick;
 use crate::model::{Account, Quota, QuotaBucket};
 
-/// Remaining shares that are worth a notification, from the first to the last.
-pub const LEVELS: [f64; 2] = [0.25, 0.10];
 /// The shortest limit lasts five hours, so a reset moves its time by more than
 /// this. Smaller changes are the same period reported slightly differently.
 const SAME_PERIOD: i64 = 2 * 60 * 60;
@@ -53,7 +51,9 @@ fn runs_out_early(bucket: &QuotaBucket) -> Option<u64> {
 }
 
 /// Compares the new quota with what the user already knows.
-pub fn update(alerts: &mut Vec<Alert>, quota: &Quota) -> Vec<News> {
+/// Finds what is new since the last notifications. The levels are remaining shares, from
+/// the first to the last.
+pub fn update(alerts: &mut Vec<Alert>, quota: &Quota, levels: [f64; 2]) -> Vec<News> {
     let mut news = Vec::new();
     // Limits that are gone or no longer shown shouldn't come back as news.
     alerts.retain(|alert| {
@@ -65,7 +65,7 @@ pub fn update(alerts: &mut Vec<Alert>, quota: &Quota) -> Vec<News> {
     });
     for group in &quota.groups {
         for bucket in &group.buckets {
-            let level = LEVELS.iter().filter(|l| bucket.remaining < **l).count();
+            let level = levels.iter().filter(|l| bucket.remaining < **l).count();
             let known = alerts.iter().position(|a| a.bucket == bucket.id);
             let told = known.map(|i| alerts.remove(i));
             let current = told.as_ref().filter(|alert| {
