@@ -839,15 +839,56 @@ pub async fn stop_server(app: &Core, home: &Path) {
     let _ = run(app, home, &["server", "stop"], 15).await;
 }
 
-/// The models this account can use. Asked at most once a day, because it takes a
-/// few seconds.
-pub async fn models(app: &Core, id: &str, home: &Path) -> Result<Vec<Model>> {
-    const DAY: u64 = 24 * 60 * 60;
-    let known = app.store().models.lock().unwrap().get(id).cloned();
-    if let Some((at, models)) = known {
-        if now().saturating_sub(at) < DAY {
-            return Ok(models);
-        }
+const DAY: u64 = 24 * 60 * 60;
+
+/// What agy said about the models of an account.
+#[derive(Serialize, Deserialize)]
+struct Models {
+    /// When it was asked, in seconds since 1970.
+    at: u64,
+    list: Vec<Model>,
+}
+
+impl Models {
+    /// In the account's folder, so it goes away together with the account.
+    const FILE: &str = "models.json";
+
+    /// Nothing when the list is older than this many seconds.
+    fn saved(home: &Path, age: u64) -> Option<Vec<Model>> {
+        let text = fs::read(home.join(Self::FILE)).ok()?;
+        let known: Self = serde_json::from_slice(&text).ok()?;
+        // A time to come was saved while the clock was wrong.
+        (now().checked_sub(known.at)? < age).then_some(known.list)
+    }
+
+    fn save(home: &Path, list: &[Model]) -> io::Result<()> {
+        let known = Self {
+            at: now(),
+            list: list.to_vec(),
+        };
+        let part = home.join("models.json.tmp");
+        fs::write(&part, serde_json::to_vec(&known)?)?;
+        fs::rename(part, home.join(Self::FILE))
+    }
+}
+
+/// Another plan or another Google account can have other models.
+pub fn forget_models(home: &Path) {
+    let _ = fs::remove_file(home.join(Models::FILE));
+}
+
+/// Whether the account can use the model with this id. Models seldom go away, so a list of
+/// the last days is enough for a yes, and nobody has to wait for agy.
+pub async fn has_model(app: &Core, home: &Path, id: &str) -> bool {
+    let has = |list: Vec<Model>| list.iter().any(|model| model.id == id);
+    Models::saved(home, 7 * DAY).is_some_and(has) || models(app, home).await.is_ok_and(has)
+}
+
+/// The models this account can use. Asked at most once a day, because it takes about ten
+/// seconds.
+pub async fn models(app: &Core, home: &Path) -> Result<Vec<Model>> {
+    if let Some(known) = Models::saved(home, DAY) {
+        return Ok(known);
     }
     let output = run(app, home, &["models"], 60).await?;
     let models: Vec<Model> = String::from_utf8_lossy(&output.stdout)
@@ -863,12 +904,8 @@ pub async fn models(app: &Core, id: &str, home: &Path) -> Result<Vec<Model>> {
     if !output.success || models.is_empty() {
         return Err(classify(&output.text));
     }
-    app.store()
-        .models
-        .lock()
-        .unwrap()
-        .insert(id.to_owned(), (now(), models.clone()));
-    // An old name is no reason to do without the list.
+    // Neither is a reason to do without the list.
+    let _ = Models::save(home, &models);
     let _ = rename(app, &models);
     Ok(models)
 }

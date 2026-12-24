@@ -232,6 +232,7 @@ async fn complete(app: &Core, session: &mut Session, code: &str) -> Result<Strin
                 account.problem = None;
                 account.told_problem = None;
                 account.quota = None;
+                agy::forget_models(&home);
                 app.store().plan_checks.lock().unwrap().remove(&id);
                 Ok(())
             })?
