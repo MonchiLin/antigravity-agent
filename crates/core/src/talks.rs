@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::Problem;
 use crate::search::{folder, written};
-use crate::tasks::{last_step, open, WAITING};
+use crate::tasks::{failure, last_step, open, WAITING};
 
 /// Longer messages are cut. Nobody reads more than that in a list.
 const LONGEST: usize = 20_000;
@@ -623,15 +623,17 @@ pub fn doing(data: &Path, id: &str) -> Option<Tool> {
         .map(Tool::from)
 }
 
-/// Reads a conversation from its transcript. None when there is none.
+/// Reads a conversation from its transcript. None when there is no such conversation.
 pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
     uuid::Uuid::parse_str(id).ok()?;
     let logs = home
         .join(place.data())
         .join(format!("brain/{id}/.system_generated/logs"));
-    let file = File::open(logs.join("transcript_full.jsonl"))
+    let Ok(file) = File::open(logs.join("transcript_full.jsonl"))
         .or_else(|_| File::open(logs.join("transcript.jsonl")))
-        .ok()?;
+    else {
+        return without_transcript(&home.join(place.data()), id);
+    };
     let mut blocks: Vec<Block> = Vec::new();
     let mut files: Vec<(String, u32)> = Vec::new();
     let mut tokens: Vec<Tokens> = Vec::new();
@@ -748,6 +750,25 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
         )
         .map(|db| parts(&db))
         .unwrap_or_default(),
+    })
+}
+
+/// agy writes no transcript when it fails right at the start, but it saves why.
+fn without_transcript(data: &Path, id: &str) -> Option<Content> {
+    if !data.join(format!("conversations/{id}.db")).is_file() {
+        return None;
+    }
+    let reason = failure(data, id).filter(|reason| !reason.is_empty());
+    let error = reason.map(|text| Block::Error {
+        at: String::new(),
+        text,
+    });
+    Some(Content {
+        blocks: error.into_iter().collect(),
+        files: Vec::new(),
+        tokens: Vec::new(),
+        parts: Vec::new(),
+        helpers: false,
     })
 }
 
