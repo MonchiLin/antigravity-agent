@@ -554,6 +554,11 @@ fn pin_talk(app: AppHandle, id: String, pinned: bool) -> Result<()> {
     update(&app, |data| talks::pin(&mut data.pinned_talks, &id, pinned))
 }
 
+#[tauri::command]
+fn tag_talk(app: AppHandle, id: String, tags: Vec<String>) -> Result<()> {
+    update(&app, |data| talks::tag(&mut data.talk_tags, &id, tags))
+}
+
 /// Takes conversations out of the list until they go on, or lists them again.
 #[tauri::command]
 fn put_away(app: AppHandle, talks: Vec<talks::Away>, away: bool) -> Result<()> {
@@ -1386,6 +1391,7 @@ pub fn run() {
             list_talks,
             pin_talk,
             put_away,
+            tag_talk,
             check_account,
             list_commits,
             list_changes,

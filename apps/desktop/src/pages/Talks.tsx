@@ -35,6 +35,7 @@ import {
   PinOff,
   Play,
   Search,
+  Tag,
   Trash2,
   Users,
 } from "lucide-react";
@@ -53,6 +54,7 @@ import { Diff } from "../components/Diff";
 import { FindBar } from "../components/FindBar";
 import { ContextParts, ContextRing } from "../components/Context";
 import { CopyButton, Markdown } from "../components/Markdown";
+import { allTags, TagField } from "../components/Tags";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
@@ -103,6 +105,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
   const [place, setPlace] = useState("");
   const [when, setWhen] = useState("");
+  const [tag, setTag] = useState("");
   const [most, setMost] = useState(STEP);
   const wanted = text.trim();
   const { found, problem: broken } = useFound(wanted);
@@ -124,6 +127,13 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
     const times = new Map(state.away.map(({ id, changed }) => [id, changed]));
     return new Set((talks ?? []).filter((talk) => times.get(talk.id) === talk.changed).map((talk) => talk.id));
   }, [talks, state.away]);
+  // Only those of conversations that are still there.
+  const tags = useMemo(
+    () => allTags((talks ?? []).map(({ id }) => ({ tags: state.talkTags[id] ?? [] }))),
+    [talks, state.talkTags],
+  );
+  // The last conversation with the chosen tag may have lost it.
+  const tagged = tags.includes(tag) ? tag : "";
   const list = useMemo(
     () =>
       (talks ?? []).filter(
@@ -134,13 +144,14 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
           (!account || talk.accountId === account) &&
           (!place || place === "away" || talk.place === place) &&
           inTime(when, changedAt(talk), today) &&
+          (!tagged || state.talkTags[talk.id]?.includes(tagged)) &&
           (!folder ||
             (folder === "none"
               ? talk.folder === null
               : talk.folder !== null && placeOf(state.projects, talk.folder) === folder)) &&
           (!wanted || found?.has(talk.id)),
       ),
-    [talks, accounts, state.projects, account, place, when, today, folder, wanted, found, away, id],
+    [talks, accounts, state.projects, account, place, when, today, folder, wanted, found, away, id, tagged, state.talkTags],
   );
   const chosen = list.find((talk) => talk.id === id);
   const pins = state.pinnedTalks;
@@ -229,6 +240,16 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
                 ...(away.size > 0 || place === "away" ? [{ id: "away", label: t("awayTalks", { n: away.size }) }] : []),
               ]}
               onChange={setPlace}
+            />
+          )}
+          {tags.length > 0 && (
+            <Filter
+              small={!!chosen}
+              icon={<Tag />}
+              label={t("tags")}
+              value={tagged}
+              options={[{ id: "", label: t("allTags") }, ...tags.map((one) => ({ id: one, label: one }))]}
+              onChange={setTag}
             />
           )}
           <Filter
@@ -365,6 +386,11 @@ function TalkLine({ talk, snippet, away, chosen, onOpen }: {
           <span>
             <strong title={title}>{title}</strong>
             {away && <small className="tag-small">{t("awayTalk")}</small>}
+            {(state.talkTags[talk.id] ?? []).slice(0, 2).map((one) => (
+              <small key={one} className="tag-small project-tag">
+                {one}
+              </small>
+            ))}
           </span>
           <span>
             {snippet ? (
@@ -648,6 +674,11 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             </ul>
           </details>
         )}
+        <TagField
+          value={state.talkTags[talk.id] ?? []}
+          known={allTags(Object.values(state.talkTags).map((tags) => ({ tags })))}
+          onChange={(tags) => run(() => backend.tagTalk(talk.id, tags))}
+        />
         {content && <ContextParts context={talk.context} parts={content.parts} />}
         {hidden > 0 && (
           <Button small onClick={() => setWhole(true)}>

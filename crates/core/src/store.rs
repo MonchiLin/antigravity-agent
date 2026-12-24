@@ -230,6 +230,7 @@ impl Store {
             switches: data.switches,
             pinned_talks: data.pinned_talks,
             away: data.away,
+            talk_tags: data.talk_tags,
             messages: data.messages,
             agy,
             app,
