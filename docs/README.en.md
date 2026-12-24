@@ -87,11 +87,22 @@ This project isn't affiliated with Google. It has no proxy or account pool. Foll
 
 ## Upgrading from 1.x
 
-Version 2.0 runs each account separately. After upgrading:
+Version 2.0 no longer replaces the sign-in on your computer. It runs each account separately, so **you have to add your accounts again**. Accounts and exported files from 1.x can't be imported.
 
-- Sign in to your accounts again. Data from 1.x isn't imported or deleted. It is in the `.antigravity-agent` folder in your user folder and contains sign-ins, so delete it once you no longer need it.
-- It no longer replaces the sign-in on your computer. It opens a separate Antigravity for each account. The editor extension is gone.
-- 1.x is no longer maintained. Upgrade once 2.0 is released.
+1. Install 2.0:
+
+   | How you installed 1.x | How to upgrade |
+   |---|---|
+   | Windows installer, macOS | Update from within 1.x, or install the new download over it |
+   | Windows portable | There is no portable 2.0. Use the installer, then delete the old exe |
+   | Linux deb | The update in 1.x can't install it. Download and install the new deb |
+   | Linux Flatpak | There is no Flatpak of 2.0. Uninstall it, then use the deb or the AppImage |
+
+2. Install `agy` and add your accounts as described in [Get started](#get-started).
+3. If you used the editor extension, install the new `.vsix` from [Releases](https://github.com/MonchiLin/antigravity-agent/releases). It replaces the old one, which can't connect to 2.0.
+4. Once you no longer need 1.x, delete the `.antigravity-agent` folder in your user folder. It holds the accounts of 1.x including their sign-ins. Version 2.0 neither reads nor deletes it.
+
+Your usual Antigravity keeps the account it is signed in with now, its settings and its conversations. 1.x is no longer maintained, so please upgrade soon.
 
 ## Development
 

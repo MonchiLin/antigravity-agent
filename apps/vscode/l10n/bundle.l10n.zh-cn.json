@@ -16,7 +16,7 @@
   "Accounts": "账号",
   "{0} now uses {1}": "{0} 已改用 {1}",
   "The account wasn't changed. Antigravity Agent may say why.": "账号没有更换，原因可以在 Antigravity Agent 里查看。",
-  "Antigravity Agent wasn't found. Install version 2.1 or later, or set its path.": "没有找到 Antigravity Agent。请安装 2.1 或更高版本，或设置它的路径。",
+  "Antigravity Agent wasn't found. Install version 2.0 or later, or set its path.": "没有找到 Antigravity Agent。请安装 2.0 或更高版本，或设置它的路径。",
   "Download": "下载",
   "Set Path": "设置路径",
   "No accounts yet. Add one in Antigravity Agent.": "还没有账号，请先在 Antigravity Agent 里添加。",
