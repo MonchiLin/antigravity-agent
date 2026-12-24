@@ -172,11 +172,17 @@ pub async fn open_as(
     let more = arguments(&project.args)?;
     // agy refuses these for its web page. Leaving them out without a word could
     // give it more freedom than the user chose for this project.
-    if matches!(start, Start::Browser) && (project.mode.is_some() || !more.is_empty()) {
+    if matches!(start, Start::Browser)
+        && (project.mode.is_some() || project.effort.is_some() || !more.is_empty())
+    {
         return Err(Problem::new("browser_options"));
     }
     if let Some(mode) = project.mode {
         args.extend(["--mode", mode.flag()]);
+    }
+    // Next to a model agy refuses it. One the user typed comes later and wins.
+    if let (None, Some(effort)) = (&project.model, project.effort) {
+        args.extend(["--effort", effort.flag()]);
     }
     args.extend(more.iter().map(String::as_str));
     match place {

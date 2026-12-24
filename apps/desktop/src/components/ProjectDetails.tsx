@@ -10,7 +10,7 @@ import { changedAt, plainPath, useTalks } from "../talks";
 import { Changes } from "./Changes";
 import { ContextRing } from "./Context";
 import { HeatMap } from "./HeatMap";
-import { AccountPicker, ProjectNotes, useProjectMenu } from "./project";
+import { AccountPicker, EFFORT, ProjectNotes, useProjectMenu } from "./project";
 
 const WEEKS = 20;
 const STEP = 20;
@@ -80,6 +80,12 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
           <dd>{project.lastOpenedAt ? ago(language, project.lastOpenedAt, now) : t("neverOpened")}</dd>
           <dt>{t("model")}</dt>
           <dd>{project.model?.name ?? t("modelDefault")}</dd>
+          {project.effort && (
+            <>
+              <dt>{t("effort")}</dt>
+              <dd>{t(EFFORT[project.effort])}</dd>
+            </>
+          )}
           <dt>{t("permissionMode")}</dt>
           <dd>{project.mode ? t(MODES[project.mode]) : t("modelDefault")}</dd>
           {project.args && (

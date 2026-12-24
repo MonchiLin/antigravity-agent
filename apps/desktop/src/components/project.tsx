@@ -16,6 +16,7 @@ import { type FormEvent, useContext, useEffect, useId, useState } from "react";
 import {
   backend,
   isRemote,
+  type Effort,
   type Model,
   onSsh,
   type PermissionMode,
@@ -219,6 +220,9 @@ export function useProjectMenu(project: Project) {
   return { items, windows, change: () => setWindow("start") };
 }
 
+const EFFORTS: Effort[] = ["low", "medium", "high"];
+export const EFFORT = { low: "effortLow", medium: "effortMedium", high: "effortHigh" } as const;
+
 function StartDialog({
   project,
   accountId,
@@ -232,6 +236,7 @@ function StartDialog({
   const [models, setModels] = useState<Model[] | null>(null);
   const [model, setModel] = useState(project.model);
   const [mode, setMode] = useState(project.mode);
+  const [effort, setEffort] = useState(project.effort);
   const [args, setArgs] = useState(project.args);
   const notify = useContext(Notify);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -244,7 +249,7 @@ function StartDialog({
   const save = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await backend.setProjectStart(project.id, { model, mode, args });
+      await backend.setProjectStart(project.id, { model, mode, effort: model ? null : effort, args });
       onClose();
       notify({ text: t("saved") });
     } catch (error) {
@@ -284,6 +289,21 @@ function StartDialog({
             </option>
           ))}
         </Select>
+        {!model && (
+          <Select
+            label={t("effort")}
+            hint={t("effortHint")}
+            value={effort ?? ""}
+            onChange={(event) => setEffort((event.target.value || null) as Effort | null)}
+          >
+            <option value="">{t("modelDefault")}</option>
+            {EFFORTS.map((id) => (
+              <option key={id} value={id}>
+                {t(EFFORT[id])}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select
           label={t("permissionMode")}
           value={mode ?? ""}

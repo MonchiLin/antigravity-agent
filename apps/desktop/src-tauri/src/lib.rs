@@ -21,7 +21,7 @@ use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
 use antigravity_agent_core::model::{
-    AccountEdit, Model, PermissionMode, Problem, Project, RemovedProject, Result, Settings,
+    AccountEdit, Effort, Model, PermissionMode, Problem, Project, RemovedProject, Result, Settings,
     Snapshot,
 };
 use store::{core, publish, shell, snapshot, store, update};
@@ -150,6 +150,7 @@ fn save_project(app: &AppHandle, path: String) -> Result<String> {
             pinned: false,
             model: None,
             mode: None,
+            effort: None,
             args: String::new(),
         };
         let id = project.id.clone();
@@ -216,6 +217,7 @@ async fn set_project_start(
     id: String,
     model: Option<Model>,
     mode: Option<PermissionMode>,
+    effort: Option<Effort>,
     args: String,
 ) -> Result<()> {
     let args = args.trim().to_owned();
@@ -227,6 +229,8 @@ async fn set_project_start(
             .iter_mut()
             .find(|p| p.id == id)
             .ok_or_else(|| Problem::new("project_missing"))?;
+        // A chosen model has its effort in its name.
+        project.effort = effort.filter(|_| model.is_none());
         (project.model, project.mode, project.args) = (model, mode, args);
         Ok(())
     })
