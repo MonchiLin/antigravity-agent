@@ -45,6 +45,7 @@
 | 每 1% 额度能做多少事 | quotanerf、GravityBox | #371 |
 | 子代理的用量算进启动它的对话、上下文里有什么 | antigravity-usage-monitor | #373、#379 |
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
+| 把一段时间的用量生成图片 | GravityBox | #393 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -64,4 +65,3 @@
 
 按大致的价值排列。开始做之前先建 issue。
 
-- **用量回顾**：一段时间里用得最多的模型、项目和时间段，可以存成图片（GravityBox）。

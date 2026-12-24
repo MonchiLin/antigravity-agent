@@ -446,6 +446,7 @@ export const backend = {
   closePanel: () => invoke<void>("close_panel"),
   quotaHistory: (accountId: string) => invoke<QuotaPoint[]>("quota_history", { accountId }),
   saveTable: (path: string, text: string) => invoke<void>("save_table", { path, text }),
+  savePicture: (path: string, png: Uint8Array) => invoke<void>("save_picture", { path, png: [...png] }),
   /** None without a repository. */
   listCommits: (id: string) => invoke<Commit[] | null>("list_commits", { id }),
   /** What a commit changed, or without one what isn't committed yet. */
@@ -500,6 +501,9 @@ export const backend = {
   listEditors: () => invoke<Editor[]>("list_editors"),
   openInEditor: (id: string, editor: string) => invoke<void>("open_in_editor", { id, editor }),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
+  /** Too large to be sent as text. */
+  copyPicture: ({ data, width }: ImageData) =>
+    invoke<void>("copy_picture", new Uint8Array(data.buffer), { headers: { width: String(width) } }),
   /** Takes the ID of a project or an account. */
   openFolder: (id: string) => invoke<void>("open_folder", { id }),
   createShortcut: (accountId: string) => invoke<void>("create_shortcut", { accountId }),
