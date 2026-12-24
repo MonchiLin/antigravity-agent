@@ -17,8 +17,8 @@ use crate::tasks::{failure, last_step, open, stamps, Stamp, WAITING};
 
 /// Longer messages are cut. Nobody reads more than that in a list.
 const LONGEST: usize = 20_000;
-/// How agy calls a conversation it is at work in.
-pub const RUNNING: &str = "CASCADE_RUN_STATUS_RUNNING";
+/// The state agy gives a step that goes on, also in the background.
+const GOES_ON: i64 = 2;
 /// Files agy writes for itself, not for the user.
 const OWN: &str = "/.gemini/";
 
@@ -171,23 +171,24 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
     let data = home.join(place.data());
     let db = open(&data.join("conversation_summaries.db"))?;
     // Conversations agents have with each other can't be opened.
-    let mut query = db.prepare(
+    let mut query = db.prepare(&format!(
         "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris,
-                last_modified_time, status
+                last_modified_time, {}
          from conversation_summaries where nesting_depth = 0",
-    )?;
+        works(&db)
+    ))?;
     let rows = query.query_map([], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, Option<String>>(1)?.unwrap_or_default(),
             row.get::<_, Option<String>>(2)?.unwrap_or_default(),
             row.get::<_, String>(3)?,
-            row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+            row.get::<_, bool>(4)?,
         ))
     })?;
     Ok(rows
         .flatten()
-        .filter_map(|(id, title, folders, changed, status)| {
+        .filter_map(|(id, title, folders, changed, works)| {
             // The app also lists those of the terminal, and those that were deleted.
             // The ID becomes part of a path.
             if uuid::Uuid::parse_str(&id).is_err() {
@@ -197,9 +198,9 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
             if !file.is_file() {
                 return None;
             }
-            let state = if status != RUNNING || (place == Place::Terminal && !is_open(&data, &id)) {
+            let state = if !works || (place == Place::Terminal && !is_open(&data, &id)) {
                 State::Idle
-            } else if last_step(&data, &id) == Some(WAITING) {
+            } else if asking(&data, &id).is_some() {
                 State::Waiting
             } else {
                 State::Working
@@ -239,6 +240,82 @@ pub fn ids(data: &Path) -> rusqlite::Result<Vec<String>> {
     let mut query = db.prepare("select conversation_id from conversation_summaries")?;
     let rows = query.query_map([], |row| row.get(0))?;
     rows.collect()
+}
+
+/// Whether agy is at work on a conversation, as a condition for its list of them. After its
+/// answer it can go on in the background, with commands, timers and subagents, and answers
+/// again when they are done. It leaves out what is meant to stay, such as a dev server.
+pub fn works(db: &Connection) -> &'static str {
+    // An account that wasn't opened for long can have a list without it.
+    let list = "conversation_summaries";
+    if db
+        .column_exists(None, list, "not_fully_idle")
+        .unwrap_or(false)
+    {
+        "(status = 'CASCADE_RUN_STATUS_RUNNING' or not_fully_idle)"
+    } else {
+        "(status = 'CASCADE_RUN_STATUS_RUNNING')"
+    }
+}
+
+/// The conversations of the subagents that are at work for this one, the latest first. Those
+/// that ended together with agy stay "running" in its list for good, so one only counts if it
+/// was started, or did something, since agy was asked last.
+fn at_work(data: &Path, id: &str) -> rusqlite::Result<Vec<String>> {
+    let db = open(&data.join("conversation_summaries.db"))?;
+    let mut query = db.prepare(&format!(
+        "with recursive helpers(id) as (
+             select ?1
+             union
+             select conversation_id from conversation_summaries
+             join helpers on parent_conversation_id = id
+         )
+         select conversation_id, last_modified_time >= asked,
+                coalesce(cast(strftime('%s', asked) as integer), 0)
+         from conversation_summaries join helpers on conversation_id = id
+         join (select last_user_input_time as asked from conversation_summaries
+               where conversation_id = ?1)
+         where id <> ?1 and {}
+         order by last_modified_time desc",
+        works(&db)
+    ))?;
+    let rows = query.query_map([id], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, bool>(1)?,
+            row.get::<_, i64>(2)?.cast_unsigned(),
+        ))
+    })?;
+    Ok(rows
+        .flatten()
+        // It becomes part of a path.
+        .filter(|(id, ..)| uuid::Uuid::parse_str(id).is_ok())
+        // Before its first answer the list has no time for it.
+        .filter(|(id, changed, asked)| *changed || started(data, id) >= Some(*asked))
+        .map(|(id, ..)| id)
+        .collect())
+}
+
+/// What agy saves about a conversation as a whole.
+fn about(data: &Path, id: &str) -> Option<Vec<u8>> {
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
+    db.query_row("select data from trajectory_metadata_blob", [], |row| {
+        row.get(0)
+    })
+    .ok()
+}
+
+/// When a conversation began, in seconds since 1970.
+fn started(data: &Path, id: &str) -> Option<u64> {
+    number(part(&about(data, id)?, 2)?, 1)
+}
+
+/// The conversation in which agy waits for the user: this one, or that of a subagent.
+pub fn asking(data: &Path, id: &str) -> Option<String> {
+    let waits = |id: &String| last_step(data, id) == Some(WAITING);
+    Some(id.to_owned())
+        .filter(waits)
+        .or_else(|| at_work(data, id).ok()?.into_iter().find(waits))
 }
 
 /// Which conversation started each helper. Older versions of agy don't say.
@@ -602,6 +679,8 @@ impl Call {
             "query",
             "Url",
             "ToolName",
+            "Role",
+            "Prompt",
             "toolSummary",
         ]);
         cut(text.unwrap_or_default().lines().next().unwrap_or(""), 300)
@@ -649,8 +728,65 @@ fn last_steps(data: &Path, id: &str) -> Vec<Step> {
         .collect()
 }
 
-/// The tool agy used last in a conversation, or asks about.
+/// What agy does in a conversation right now, or asks about. After its answer that is what
+/// goes on in the background: a command, a timer or a subagent.
 pub fn doing(data: &Path, id: &str) -> Option<Tool> {
+    last_tool(data, id)
+        .or_else(|| behind(data, id).ok()?)
+        .or_else(|| {
+            let helpers = at_work(data, id).ok()?;
+            helpers.iter().find_map(|helper| subagent(data, helper))
+        })
+}
+
+/// The start of a subagent as its starter asked for it, from what agy saves with it.
+fn subagent(data: &Path, id: &str) -> Option<Tool> {
+    let about = about(data, id)?;
+    let wanted = part(&about, 8)?;
+    let text = |field| {
+        let text = std::str::from_utf8(part(wanted, field)?).ok()?;
+        Some(serde_json::Value::from(text)).filter(|text| text != "")
+    };
+    let args = [("Role", 2), ("Prompt", 3)].map(|(name, field)| (name.to_owned(), text(field)));
+    Some(Tool::from(&Call {
+        name: "invoke_subagent".to_owned(),
+        args: args
+            .into_iter()
+            .filter_map(|(name, text)| Some((name, text?)))
+            .collect(),
+    }))
+}
+
+/// The command or the timer that was started last and still goes on in the background.
+fn behind(data: &Path, id: &str) -> rusqlite::Result<Option<Tool>> {
+    /// Set for what is meant to stay, such as a dev server.
+    const STAYS: u64 = 6;
+    let db = open(&data.join(format!("conversations/{id}.db")))?;
+    let mut query = db.prepare(
+        "select metadata, task_details from steps
+         where status = ?1 and length(task_details) > 0 order by idx desc",
+    )?;
+    let mut rows = query.query([GOES_ON])?;
+    while let Some(row) = rows.next()? {
+        let (step, details): (Vec<u8>, Vec<u8>) = (row.get(0)?, row.get(1)?);
+        if number(&details, STAYS).unwrap_or(0) == 0 {
+            return Ok(called(&step));
+        }
+    }
+    Ok(None)
+}
+
+/// The tool that a step was made for, from what agy saves about the step.
+fn called(step: &[u8]) -> Option<Tool> {
+    let call = part(step, 4)?;
+    Some(Tool::from(&Call {
+        name: std::str::from_utf8(part(call, 2)?).ok()?.to_owned(),
+        args: serde_json::from_slice(part(call, 3)?).ok()?,
+    }))
+}
+
+/// The last tool of agy's last answer.
+fn last_tool(data: &Path, id: &str) -> Option<Tool> {
     last_steps(data, id)
         .iter()
         // What came before the user's last message is over.

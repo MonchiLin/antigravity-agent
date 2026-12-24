@@ -101,12 +101,13 @@ pub fn begin(account: &str, place: Place, seen: &Seen, old: bool) -> Active {
 
 pub fn follow(active: &mut Active, data: &Path, seen: Seen) {
     let step = last_step(data, &seen.id);
+    let asking = talks::asking(data, &seen.id);
     let task = &mut active.task;
-    task.doing = talks::doing(data, &seen.id);
+    task.doing = talks::doing(data, asking.as_ref().unwrap_or(&seen.id));
     task.title = seen.title;
     task.folder = seen.folder;
     task.since = seen.asked;
-    if step == Some(WAITING) {
+    if asking.is_some() {
         if active.waits.is_none() {
             active.waits = Some(Instant::now());
             task.changed = Some(now());
@@ -128,14 +129,14 @@ pub fn follow(active: &mut Active, data: &Path, seen: Seen) {
 /// The conversations agy used last. Those of its helpers aren't the user's concern.
 pub fn list(data: &Path) -> rusqlite::Result<Vec<Seen>> {
     let db = open(&data.join("conversation_summaries.db"))?;
-    let mut query = db.prepare(
-        "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris, status,
+    let mut query = db.prepare(&format!(
+        "select conversation_id, coalesce(nullif(title, ''), preview), workspace_uris, {},
                 last_user_input_time
          from conversation_summaries where nesting_depth = 0
          order by last_modified_time desc limit 20",
-    )?;
+        talks::works(&db)
+    ))?;
     let rows = query.query_map([], |row| {
-        let status: String = row.get::<_, Option<String>>(3)?.unwrap_or_default();
         let asked: String = row.get::<_, Option<String>>(4)?.unwrap_or_default();
         Ok(Seen {
             id: row.get(0)?,
@@ -143,7 +144,7 @@ pub fn list(data: &Path) -> rusqlite::Result<Vec<Seen>> {
             folder: folder(&row.get::<_, Option<String>>(2)?.unwrap_or_default()),
             asked: OffsetDateTime::parse(&asked.replacen(' ', "T", 1), &Rfc3339)
                 .map_or_else(|_| now(), |at| at.unix_timestamp().max(0).cast_unsigned()),
-            working: status == talks::RUNNING,
+            working: row.get(3)?,
         })
     })?;
     Ok(rows
