@@ -223,7 +223,9 @@ async fn changed(folder: &Path) -> Result<u32> {
         .await
         .ok_or_else(|| Problem::new("copy_git"))?;
     let mut ask = commits::git(folder, &filters);
+    // The user can have set Git to leave out new files.
     ask.args(["status", "--porcelain=v1", "-z", "--no-renames"])
+        .arg("--untracked-files=normal")
         .env("GIT_OPTIONAL_LOCKS", "0");
     let count = run(&mut ask)
         .await?
