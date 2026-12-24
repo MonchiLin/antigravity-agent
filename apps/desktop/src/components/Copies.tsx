@@ -1,5 +1,5 @@
 import { Button, Dialog, Group, IconButton, Note, TextArea, TextField } from "@antigravity-agent/ui";
-import { ChevronRight, FolderOpen, Trash2 } from "lucide-react";
+import { ChevronRight, FolderOpen, SquareTerminal, Trash2 } from "lucide-react";
 import { type FormEvent, Fragment, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { backend, type Changes as Found, type Copy, type Problem, type Project, toProblem } from "../backend";
 import { useI18n } from "../i18n";
@@ -120,6 +120,13 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
                 <small title={work.join(" · ")}>{work.join(" · ")}</small>
               </span>
             </button>
+            <IconButton
+              small
+              name={`${t("openShell")}: ${shown(name)}`}
+              onClick={() => run(() => backend.openShell(project.id, copy.path))}
+            >
+              <SquareTerminal />
+            </IconButton>
             <IconButton
               small
               name={`${t("openInFiles")}: ${shown(name)}`}

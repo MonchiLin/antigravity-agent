@@ -14,6 +14,8 @@ use crate::{agy, proxy};
 
 const GLOBAL: &str = "GIT_CONFIG_GLOBAL";
 const FILE: &str = "account.gitconfig";
+/// The same for the user's own terminals.
+const TERMINAL_FILE: &str = "terminal.gitconfig";
 const KNOWN_HOSTS: &str = "account.known_hosts";
 
 /// The environment for everything opened with this account.
@@ -24,14 +26,8 @@ pub fn environment(
 ) -> Result<Vec<(&'static str, OsString)>> {
     let mut env = agy::environment(home, real_home, account.share_dev_config);
     env.extend(proxy::environment(&account.proxy));
-    if account.git_name.is_empty() && account.git_email.is_empty() && account.ssh_key.is_none() {
+    if !has_own(account)? {
         return Ok(env);
-    }
-    if let Some(key) = &account.ssh_key {
-        // Falling back to another key would push as somebody else.
-        if !Path::new(key).is_file() {
-            return Err(Problem::with("ssh_key_missing", key));
-        }
     }
     let shared = if account.share_dev_config {
         shared(&env, real_home)
@@ -46,13 +42,45 @@ pub fn environment(
     Ok(env)
 }
 
-/// The user's own configuration, in the order Git reads it.
+/// What a terminal of the user needs to commit and push as this account. The user's own
+/// configuration is always loaded there, because it is the user who works in it.
+pub fn terminal(
+    home: &Path,
+    real_home: &Path,
+    account: &Account,
+) -> Result<Vec<(&'static str, OsString)>> {
+    if !has_own(account)? {
+        return Ok(Vec::new());
+    }
+    let file = home.join(TERMINAL_FILE);
+    write(&file, &config(home, real_home, account, &own(real_home)))
+        .map_err(|e| Problem::with("storage", e))?;
+    Ok(vec![(GLOBAL, file.into())])
+}
+
+/// Whether the account has its own identity or key.
+fn has_own(account: &Account) -> Result<bool> {
+    if let Some(key) = &account.ssh_key {
+        // Falling back to another key would push as somebody else.
+        if !Path::new(key).is_file() {
+            return Err(Problem::with("ssh_key_missing", key));
+        }
+    }
+    Ok(!account.git_name.is_empty() || !account.git_email.is_empty() || account.ssh_key.is_some())
+}
+
+/// The user's configuration, as far as the account may use it.
 fn shared(env: &[(&'static str, OsString)], real_home: &Path) -> Vec<PathBuf> {
+    if std::env::var_os(GLOBAL).is_none() && !env.iter().any(|(key, _)| *key == GLOBAL) {
+        return Vec::new();
+    }
+    own(real_home)
+}
+
+/// The user's own configuration, in the order Git reads it.
+fn own(real_home: &Path) -> Vec<PathBuf> {
     if let Some(file) = std::env::var_os(GLOBAL) {
         return vec![file.into()];
-    }
-    if !env.iter().any(|(key, _)| *key == GLOBAL) {
-        return Vec::new();
     }
     [".config/git/config", ".gitconfig"]
         .iter()
