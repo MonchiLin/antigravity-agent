@@ -1,7 +1,9 @@
 import { Button, Dialog, Note, TextArea } from "@antigravity-agent/ui";
-import { type FormEvent, useCallback, useContext, useEffect, useId, useState } from "react";
+import { type FormEvent, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { backend, type Problem, type Rules, toProblem } from "../backend";
+import { sizeText } from "../format";
 import { useI18n } from "../i18n";
+import { leftOut } from "../rules";
 import { Notify, ProblemNote } from "./ui";
 
 /** The rules of a project or an account. Nothing is written before the user saves. */
@@ -21,6 +23,7 @@ export function RulesDialog({ id, name, account, onClose }: {
   /** Asked before what was typed is thrown away. */
   const [leaving, setLeaving] = useState(false);
   const form = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
   const plain = (value: string) => value.replace(/\r\n/g, "\n");
 
   const load = useCallback(
@@ -40,6 +43,19 @@ export function RulesDialog({ id, name, account, onClose }: {
   }, [load]);
 
   const changed = rules !== null && text !== plain(rules.text);
+  const windows = rules?.text.includes("\r\n") ?? false;
+  const out = useMemo(() => leftOut(text, windows), [text, windows]);
+  /** Selects what agy leaves out, which also scrolls there. */
+  const show = () => {
+    const area = field.current;
+    if (!area || !out) return;
+    area.focus();
+    // Only a changed selection scrolls, and only its end is brought into view.
+    area.setSelectionRange(out.from, out.from);
+    area.blur();
+    area.focus();
+    area.setSelectionRange(out.from, text.length, "backward");
+  };
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!rules || !changed) return;
@@ -97,7 +113,20 @@ export function RulesDialog({ id, name, account, onClose }: {
       {!rules && !problem && <p className="details-note">{t("loading")}</p>}
       {rules && (
         <form id={form} className="dialog-form rules-form" onSubmit={save}>
+          {out && (
+            <Note
+              kind="care"
+              action={
+                <Button small onClick={show}>
+                  {t("rulesOutShow")}
+                </Button>
+              }
+            >
+              {t("rulesOut", { size: sizeText(out.bytes) })}
+            </Note>
+          )}
           <TextArea
+            ref={field}
             data-autofocus=""
             label={rules.name}
             hint={rules.also ? t("rulesAlso", { name: rules.also }) : undefined}

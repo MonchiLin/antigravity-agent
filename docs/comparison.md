@@ -54,6 +54,7 @@
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
 | 一次移除多个工作副本 | Vibe Kanban 用户的提议 | #424 |
 | 继续对话时沿用原来的模型 | `agy` 用户的提议 | #428 |
+| 规则太长、`agy` 读不完时提醒 | `agy` 用户的提议 | #434 |
 | 每个问题改了哪些文件 | Emdash 用户的提议 | #418 |
 | 桌面 App 的对话在终端里继续 | `agy` 用户的提议 | #414 |
 | 每周额度和匀速使用比较 | ZeroG、agy-powertools | #412 |
@@ -85,7 +86,6 @@
 
 按大致的价值排列。开始做之前先建 issue。
 
-- **规则太长时提醒**：单个规则文件超过 24,000 字节的部分会被 `agy` 截掉（[官方说明](https://antigravity.google/docs/rules)，1.6.4 实测 29,000 字节的文件少了最后约 5,000 字节），现在编辑时没有提示（`agy` 用户的提议）。
 - **Orchestrator 的费用**：规划和执行用不同的模型，记录里每次回答都写了模型名，但价格表里没有 `gemini-pro-orchestrator-neon`、`gemini-flash-worker-agy` 这类名字，所以没有折算费用（antigravity-usage-monitor）。名字来自官方仓库的 issue，还没有用真实账号核对。
 - **从已有的分支建工作副本**：现在只能从当前提交新建分支（Supacode、Orca 用户的提议）。
 - **有任务在运行时不让电脑睡眠**：桌面 App 有这个设置，`agy` 里没找到（T3 Code、Orca）。
