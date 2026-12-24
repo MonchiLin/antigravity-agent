@@ -302,6 +302,8 @@ export type Extra = {
   shared: boolean;
 };
 /** An MCP server as the user describes it. Arguments and values have a line each. */
+/** An MCP server without its keys. None for what may hold one. */
+export type KnownServer = { remote: boolean; target: string | null; args: string | null; names: string[] };
 export type NewServer = { name: string; target: string; args: string; values: string };
 export type Extras = { skills: Extra[]; plugins: Extra[]; servers: Extra[] };
 
@@ -478,6 +480,9 @@ export const backend = {
   installPlugin: (id: string, source: string) => invoke<void>("install_plugin", { id, source }),
   removePlugin: (id: string, name: string) => invoke<void>("remove_plugin", { id, name }),
   addMcpServer: (id: string, server: NewServer) => invoke<void>("add_mcp_server", { id, server }),
+  knownMcpServer: (id: string, name: string) => invoke<KnownServer>("known_mcp_server", { id, name }),
+  /** What wasn't known and is still empty stays, and so does a name alone on its line. */
+  changeMcpServer: (id: string, server: NewServer) => invoke<void>("change_mcp_server", { id, server }),
   removeMcpServer: (id: string, name: string) => invoke<void>("remove_mcp_server", { id, name }),
   listConversations: (id: string) => invoke<Conversation[]>("list_conversations", { id }),
   deleteConversations: (id: string, ids: string[]) =>

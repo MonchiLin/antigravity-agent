@@ -127,18 +127,20 @@ fn servers(root: &Map<String, Value>) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
+/// Whether an argument or an address may hold a key.
+fn suspicious(text: &str) -> bool {
+    let text = text.to_lowercase();
+    ["key", "token", "secret", "password", "auth", "?", "@"]
+        .iter()
+        .any(|hint| text.contains(hint))
+}
+
 /// Keys are normally in these places. Arguments and addresses can hold them too.
 fn may_have_secrets(server: &Value) -> bool {
     let filled = |key: &str| {
         server[key]
             .as_object()
             .is_some_and(|values| !values.is_empty())
-    };
-    let suspicious = |text: &str| {
-        let text = text.to_lowercase();
-        ["key", "token", "secret", "password", "auth", "?", "@"]
-            .iter()
-            .any(|hint| text.contains(hint))
     };
     filled("env")
         || filled("headers")
@@ -223,7 +225,7 @@ pub struct NewServer {
 
 /// The server in agy's own format. The problem names the line, but not what is in it,
 /// because it can be a key.
-fn describe(new: &NewServer) -> Result<Value> {
+fn describe(new: &NewServer) -> Result<Map<String, Value>> {
     let target = new.target.trim();
     if target.is_empty() || target.chars().any(char::is_control) {
         return Err(Problem::new("server_target"));
@@ -265,7 +267,134 @@ fn describe(new: &NewServer) -> Result<Value> {
     if !values.is_empty() {
         server.insert(if remote { "headers" } else { "env" }.into(), values.into());
     }
-    Ok(Value::Object(server))
+    Ok(server)
+}
+
+/// What the window may know about a server to change it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Known {
+    pub remote: bool,
+    /// Nothing when it may hold a key.
+    pub target: Option<String>,
+    /// One for each line. Nothing when they may hold a key or don't fit into lines.
+    pub args: Option<String>,
+    /// The names of its variables or headers. Their values stay here.
+    pub names: Vec<String>,
+}
+
+/// Where the address is, which older setups call differently.
+fn address(server: &Map<String, Value>) -> Option<&'static str> {
+    ["serverUrl", "url"]
+        .into_iter()
+        .find(|key| server.contains_key(*key))
+}
+
+fn values(server: &Map<String, Value>) -> Map<String, Value> {
+    let key = if address(server).is_some() {
+        "headers"
+    } else {
+        "env"
+    };
+    let values = server.get(key).and_then(Value::as_object);
+    values.cloned().unwrap_or_default()
+}
+
+fn own_server(home: &Path, name: &str) -> Result<Map<String, Value>> {
+    let root = read(&home.join(MCP)).map_err(|e| Problem::with("mcp_failed", e))?;
+    servers(&root)
+        .remove(name)
+        .and_then(|server| server.as_object().cloned())
+        .ok_or_else(|| Problem::new("extra_missing"))
+}
+
+pub fn known_server(home: &Path, name: &str) -> Result<Known> {
+    let server = own_server(home, name)?;
+    let target = server.get(address(&server).unwrap_or("command"));
+    let args = server.get("args").and_then(Value::as_array);
+    // An argument that wouldn't be the same again after it was typed on a line.
+    let fits = |arg: &str| !arg.is_empty() && arg.trim() == arg && !arg.contains(['\n', '\r']);
+    let lines: Option<Vec<&str>> = args.map_or(Some(Vec::new()), |args| {
+        args.iter()
+            .map(|arg| arg.as_str().filter(|arg| fits(arg) && !suspicious(arg)))
+            .collect()
+    });
+    Ok(Known {
+        remote: address(&server).is_some(),
+        target: target
+            .and_then(Value::as_str)
+            .filter(|target| !suspicious(target))
+            .map(str::to_owned),
+        args: lines.map(|lines| lines.join("\n")),
+        names: values(&server).keys().cloned().collect(),
+    })
+}
+
+/// Changes a server of the account. A target or arguments that the window didn't get and
+/// that are still empty stay, and so does the value of a name that stands alone on its line.
+/// Everything else in it isn't touched.
+pub fn change_server(home: &Path, new: &NewServer) -> Result<()> {
+    let known = known_server(home, &new.name)?;
+    let mut server = own_server(home, &new.name)?;
+    let saved = values(&server);
+    let place = address(&server);
+    let text = |key: &str| server.get(key).and_then(Value::as_str).map(str::to_owned);
+    let mut lines = Vec::new();
+    let mut kept = Vec::new();
+    for line in new.values.lines() {
+        if saved.contains_key(line.trim()) {
+            kept.push(line.trim());
+            // Keeps the numbers of the lines right for a problem in another one.
+            lines.push("");
+        } else {
+            lines.push(line);
+        }
+    }
+    let target = match (new.target.trim(), &known.target) {
+        ("", None) => text(place.unwrap_or("command")).unwrap_or_default(),
+        (target, _) => target.to_owned(),
+    };
+    let mut wanted = describe(&NewServer {
+        name: new.name.clone(),
+        target,
+        args: new.args.clone(),
+        values: lines.join("\n"),
+    })?;
+    let remote = wanted.contains_key("serverUrl");
+    if remote != place.is_some() && !kept.is_empty() {
+        // A variable of a program isn't a header.
+        return Err(Problem::new("server_kind"));
+    }
+    if !remote && place.is_none() && known.args.is_none() && new.args.trim().is_empty() {
+        if let Some(args) = server.get("args") {
+            wanted.insert("args".into(), args.clone());
+        }
+    }
+    if !kept.is_empty() {
+        let key = if remote { "headers" } else { "env" };
+        let all = wanted.entry(key).or_insert_with(|| Map::new().into());
+        if let Some(all) = all.as_object_mut() {
+            for name in kept {
+                // One that was typed anew on another line wins.
+                all.entry(name).or_insert_with(|| saved[name].clone());
+            }
+        }
+    }
+    if place == Some("url") {
+        if let Some(address) = wanted.remove("serverUrl") {
+            wanted.insert("url".into(), address);
+        }
+    }
+    for key in ["command", "args", "env", "serverUrl", "url", "headers"] {
+        server.remove(key);
+    }
+    server.extend(wanted);
+    let failed = |e| Problem::with("mcp_failed", e);
+    let file = home.join(MCP);
+    let mut root = read(&file).map_err(failed)?;
+    let mut own = servers(&root);
+    own.insert(new.name.clone(), server.into());
+    root.insert(SERVERS.into(), own.into());
+    write(&file, &root).map_err(failed)
 }
 
 /// Adds a server to the account. Written here instead of with `agy mcp add`, because every
@@ -284,7 +413,7 @@ pub fn add_server(home: &Path, new: &NewServer) -> Result<()> {
     if own.contains_key(name) {
         return Err(Problem::with("server_taken", name));
     }
-    own.insert(name.to_owned(), server);
+    own.insert(name.to_owned(), server.into());
     root.insert(SERVERS.into(), own.into());
     fs::create_dir_all(home.join(".gemini/config")).map_err(failed)?;
     write(&file, &root).map_err(failed)

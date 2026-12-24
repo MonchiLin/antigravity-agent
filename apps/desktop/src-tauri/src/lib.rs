@@ -1038,6 +1038,25 @@ async fn add_mcp_server(app: AppHandle, id: String, server: share::NewServer) ->
     share::add_server(&store(&app).account_home(&account.id), &server)
 }
 
+/// The account's own server, without its keys. A shared one is changed where it is from.
+fn own_server(app: &AppHandle, id: &str, name: &str) -> Result<PathBuf> {
+    let account = accounts::find(core(app), id)?;
+    if account.shared_mcp.iter().any(|shared| shared == name) {
+        return Err(Problem::new("extra_missing"));
+    }
+    Ok(store(app).account_home(&account.id))
+}
+
+#[tauri::command]
+async fn known_mcp_server(app: AppHandle, id: String, name: String) -> Result<share::Known> {
+    share::known_server(&own_server(&app, &id, &name)?, &name)
+}
+
+#[tauri::command]
+async fn change_mcp_server(app: AppHandle, id: String, server: share::NewServer) -> Result<()> {
+    share::change_server(&own_server(&app, &id, &server.name)?, &server)
+}
+
 #[tauri::command]
 async fn install_plugin(app: AppHandle, id: String, source: String) -> Result<()> {
     let account = accounts::find(core(&app), &id)?;
@@ -1373,6 +1392,8 @@ pub fn run() {
             install_plugin,
             remove_plugin,
             add_mcp_server,
+            known_mcp_server,
+            change_mcp_server,
             remove_mcp_server,
             delete_conversations,
             shrink_conversations,
