@@ -1,8 +1,9 @@
-import { Copy, ExternalLink, Globe, Monitor } from "lucide-react";
-import { type FormEvent, useContext, useState } from "react";
+import { Button, Dialog, Spinner, TextField } from "@antigravity-agent/ui";
+import { ChevronRight, Copy, ExternalLink, Globe, Monitor } from "lucide-react";
+import { type FormEvent, useContext, useId, useState } from "react";
 import { type Account, backend, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
-import { Dialog, HelpLink, Notify, ProblemNote } from "./ui";
+import { HelpLink, Notify, ProblemNote } from "./ui";
 
 export function SignInDialog({
   account,
@@ -20,6 +21,8 @@ export function SignInDialog({
   const [busy, setBusy] = useState<"local" | "google" | "finish" | null>(null);
   const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+
+  const form = useId();
 
   const useLocal = async () => {
     setBusy("local");
@@ -71,73 +74,84 @@ export function SignInDialog({
     onClose();
   };
 
+  const nameless = !account && !name.trim();
   return (
-    <Dialog title={account ? t("signInAgain") : t("addAccount")} busy={busy !== null} onClose={cancel}>
+    <Dialog
+      title={account ? t("signInAgain") : t("addAccount")}
+      close={t("close")}
+      busy={busy !== null}
+      onClose={cancel}
+      actions={
+        // Without a session, each way to add an account is a button of its own.
+        (session || account) && (
+          <>
+            <Button disabled={busy !== null} onClick={cancel}>
+              {t("cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form={form}
+              kind="main"
+              busy={busy !== null}
+              disabled={session !== null && !code.trim()}
+            >
+              {session ? t(busy ? "finishing" : "finish") : t(busy ? "preparing" : "getLink")}
+            </Button>
+          </>
+        )
+      }
+    >
       {problem && <ProblemNote problem={problem} />}
       <HelpLink problem={problem} accountId={null} onProblem={setProblem} />
       {!session ? (
-        <form onSubmit={start}>
+        <form id={form} className="dialog-form" onSubmit={start}>
           <p>{account ? t("signInAgainIntro", { name: account.name }) : t("signInIntro")}</p>
           {!account && (
-            <label className="field">
-              {t("name")}
-              <input
-                data-autofocus
+            <>
+              <TextField
+                data-autofocus=""
                 required
+                label={t("name")}
                 maxLength={40}
                 value={name}
                 placeholder={t("namePlaceholder")}
                 onChange={(event) => setName(event.target.value)}
               />
-            </label>
-          )}
-          {account ? (
-            <footer>
-              <button type="button" className="button" disabled={busy !== null} onClick={cancel}>
-                {t("cancel")}
-              </button>
-              <button className="button primary" disabled={busy !== null}>
-                {busy ? t("preparing") : t("getLink")}
-              </button>
-            </footer>
-          ) : (
-            <div className="choices">
-              <button disabled={busy !== null || !name.trim()}>
-                <Globe />
-                <span>
-                  {busy === "google" ? t("preparing") : t("useGoogle")}
-                  <small>{t("useGoogleHint")}</small>
-                </span>
-              </button>
-              <button type="button" disabled={busy !== null || !name.trim()} onClick={useLocal}>
-                <Monitor />
-                <span>
-                  {busy === "local" ? t("copying") : t("useLocal")}
-                  <small>{t("useLocalHint")}</small>
-                </span>
-              </button>
-            </div>
+              <div className="ways">
+                <button type="submit" disabled={busy !== null || nameless}>
+                  <Globe />
+                  <span>
+                    {t(busy === "google" ? "preparing" : "useGoogle")}
+                    <small>{t("useGoogleHint")}</small>
+                  </span>
+                  {busy === "google" ? <Spinner /> : <ChevronRight />}
+                </button>
+                <button type="button" disabled={busy !== null || nameless} onClick={useLocal}>
+                  <Monitor />
+                  <span>
+                    {t(busy === "local" ? "copying" : "useLocal")}
+                    <small>{t("useLocalHint")}</small>
+                  </span>
+                  {busy === "local" ? <Spinner /> : <ChevronRight />}
+                </button>
+              </div>
+            </>
           )}
         </form>
       ) : (
-        <form onSubmit={finish}>
-          <ol>
+        <form id={form} className="dialog-form" onSubmit={finish}>
+          <ol className="steps">
             <li>
-              {t("step1")}
-              <div className="actions">
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() =>
-                    backend.openSignInPage().catch((error) => setProblem(toProblem(error)))
-                  }
+              <p>{t("step1")}</p>
+              <div>
+                <Button
+                  icon={<ExternalLink />}
+                  onClick={() => backend.openSignInPage().catch((error) => setProblem(toProblem(error)))}
                 >
-                  <ExternalLink />
                   {t("openGoogle")}
-                </button>
-                <button
-                  type="button"
-                  className="button"
+                </Button>
+                <Button
+                  icon={<Copy />}
                   onClick={() =>
                     backend.copyText(session.url).then(
                       () => setCopied(true),
@@ -145,32 +159,22 @@ export function SignInDialog({
                     )
                   }
                 >
-                  <Copy />
-                  {copied ? t("copied") : t("copyLink")}
-                </button>
+                  {t(copied ? "copied" : "copyLink")}
+                </Button>
               </div>
             </li>
-            <li>{t("step2")}</li>
+            <li>
+              <p>{t("step2")}</p>
+              <TextField
+                // The dialog is open already when this appears.
+                autoFocus
+                required
+                label={t("code")}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </li>
           </ol>
-          <label className="field">
-            {t("code")}
-            <input
-              data-autofocus
-              required
-              autoComplete="off"
-              spellCheck={false}
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </label>
-          <footer>
-            <button type="button" className="button" disabled={busy !== null} onClick={cancel}>
-              {t("cancel")}
-            </button>
-            <button className="button primary" disabled={busy !== null || !code.trim()}>
-              {busy ? t("finishing") : t("finish")}
-            </button>
-          </footer>
         </form>
       )}
     </Dialog>

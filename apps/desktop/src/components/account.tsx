@@ -1,4 +1,4 @@
-import { Button, Note } from "@antigravity-agent/ui";
+import { Button, type MenuItem, Note } from "@antigravity-agent/ui";
 import {
   Copy,
   FileText,
@@ -14,7 +14,7 @@ import { type Account, backend } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
-import { HelpLink, type MenuItem, Notify } from "./ui";
+import { HelpLink, Notify } from "./ui";
 
 /** The account's colour and name. */
 export function Who({ account }: { account: Account }) {

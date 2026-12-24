@@ -1,8 +1,9 @@
+import { Button, Note, Option, Options, Page, Select, Switch, Tabs } from "@antigravity-agent/ui";
 import { getVersion } from "@tauri-apps/api/app";
 import { open as pickPath, save as pickTarget } from "@tauri-apps/plugin-dialog";
 import { useContext, useEffect, useState } from "react";
 import { backend, type Problem, type Settings as Values, toProblem, ZOOMS } from "../backend";
-import { Notify, Page, ProblemNote, Setting, Toggle } from "../components/ui";
+import { Notify, ProblemNote } from "../components/ui";
 import { type Key, languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { SECTIONS, type Section, useShell } from "../shell";
@@ -114,185 +115,182 @@ export function Settings({ section = "general" }: { section?: Section }) {
 
   const path = (key: "agyPath" | "appPath") => (
     <>
-      {settings[key] && (
-        <button className="button" onClick={() => change({ [key]: null })}>
-          {t("automatic")}
-        </button>
-      )}
-      <button className="button" onClick={() => choose(key)}>
-        {t("choose")}
-      </button>
+      {settings[key] && <Button onClick={() => change({ [key]: null })}>{t("automatic")}</Button>}
+      <Button onClick={() => choose(key)}>{t("choose")}</Button>
     </>
   );
 
   return (
-    <Page title={t("settings")} whole>
-      <div className="split settings">
-        <nav className="index" aria-label={t("settings")}>
-          {SECTIONS.map((id) => (
-            <button
-              key={id}
-              aria-current={id === section ? "true" : undefined}
-              onClick={() => go({ name: "settings", section: id })}
-            >
-              {t(names[id])}
-            </button>
-          ))}
-        </nav>
-        <div className="pane" data-scroll="" key={section}>
-          <h2>{t(names[section])}</h2>
+    <Page title={t("settings")}>
+      <div className="settings-page">
+        <Tabs
+          label={t("settings")}
+          value={section}
+          tabs={SECTIONS.map((id) => ({ id, label: t(names[id]) }))}
+          onChange={(section) => {
+            setProblem(null);
+            go({ name: "settings", section });
+          }}
+        >
           {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
 
           {section === "general" && (
             <>
-              <Setting label={t("language")}>
-                <select
-                  aria-label={t("language")}
-                  value={settings.language ?? ""}
-                  onChange={(event) => change({ language: event.target.value || null })}
-                >
-                  <option value="">{t("systemLanguage")}</option>
-                  {languages.map(({ id, label }) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </Setting>
-              <Setting label={t("terminal")}>
-                <select
-                  aria-label={t("terminal")}
-                  value={settings.terminal ?? terminals[0]?.id}
-                  onChange={(event) => change({ terminal: event.target.value })}
-                >
-                  {terminals.map(({ id, label }) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </Setting>
-              <Toggle
-                label={t("startAtLogin")}
-                hint={t("startAtLoginHint")}
-                checked={atLogin === true}
-                disabled={atLogin === null}
-                onChange={changeAtLogin}
-              />
-              <Toggle
-                label={t("closeToTray")}
-                checked={settings.closeToTray}
-                onChange={(closeToTray) => change({ closeToTray })}
-              />
-              <Setting
-                label={t("hotkey")}
-                hint={settings.hotkey ? readable(settings.hotkey) : t("hotkeyNone")}
-              >
-                <span className="actions">
+              <Options title={t("setLanguage")}>
+                <Option label={t("language")}>
+                  <Select
+                    hideLabel
+                    label={t("language")}
+                    value={settings.language ?? ""}
+                    onChange={(event) => change({ language: event.target.value || null })}
+                  >
+                    <option value="">{t("systemLanguage")}</option>
+                    {languages.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </Option>
+                <Option label={t("terminal")}>
+                  <Select
+                    hideLabel
+                    label={t("terminal")}
+                    value={settings.terminal ?? terminals[0]?.id}
+                    onChange={(event) => change({ terminal: event.target.value })}
+                  >
+                    {terminals.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </Option>
+              </Options>
+              <Options title={t("setBackground")}>
+                <Switch
+                  label={t("startAtLogin")}
+                  hint={t("startAtLoginHint")}
+                  checked={atLogin === true}
+                  disabled={atLogin === null}
+                  onChange={changeAtLogin}
+                />
+                <Switch
+                  label={t("closeToTray")}
+                  checked={settings.closeToTray}
+                  onChange={(closeToTray) => change({ closeToTray })}
+                />
+                <Option label={t("hotkey")} hint={settings.hotkey ? readable(settings.hotkey) : t("hotkeyNone")}>
                   {settings.hotkey && !recording && (
-                    <button className="button" onClick={() => change({ hotkey: null })}>
-                      {t("clear")}
-                    </button>
+                    <Button onClick={() => change({ hotkey: null })}>{t("clear")}</Button>
                   )}
-                <button
-                  className="button"
-                  aria-pressed={recording}
-                  onClick={() => setRecording(true)}
-                  onBlur={() => setRecording(false)}
-                  onKeyDown={(event) => {
-                    if (!recording) return;
-                    // Also keeps Escape from closing the settings.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (event.key === "Escape") return setRecording(false);
-                    const keys = pressed(event);
-                    if (!keys) return;
-                    setRecording(false);
-                    change({ hotkey: keys });
-                  }}
-                >
-                  {t(recording ? "hotkeyPress" : "hotkeyRecord")}
-                </button>
-                </span>
-              </Setting>
+                  <Button
+                    aria-pressed={recording}
+                    onClick={() => setRecording(true)}
+                    onBlur={() => setRecording(false)}
+                    onKeyDown={(event) => {
+                      if (!recording) return;
+                      // Also keeps Escape and the shortcuts of the app from doing something.
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (event.key === "Escape") return setRecording(false);
+                      const keys = pressed(event);
+                      if (!keys) return;
+                      setRecording(false);
+                      change({ hotkey: keys });
+                    }}
+                  >
+                    {t(recording ? "hotkeyPress" : "hotkeyRecord")}
+                  </Button>
+                </Option>
+              </Options>
             </>
           )}
 
           {section === "look" && (
             <>
-              <Setting label={t("theme")}>
-                <select
-                  aria-label={t("theme")}
-                  value={settings.theme}
-                  onChange={(event) => change({ theme: event.target.value as Values["theme"] })}
-                >
-                  <option value="system">{t("themeSystem")}</option>
-                  <option value="light">{t("themeLight")}</option>
-                  <option value="dark">{t("themeDark")}</option>
-                </select>
-              </Setting>
-              <Setting label={t("zoom")}>
-                <select
-                  aria-label={t("zoom")}
-                  value={settings.zoom}
-                  onChange={(event) => change({ zoom: Number(event.target.value) })}
-                >
-                  {ZOOMS.map((zoom) => (
-                    <option key={zoom} value={zoom}>
-                      {zoom}%
-                    </option>
-                  ))}
-                </select>
-              </Setting>
-              <Toggle
-                label={t("hidePrivate")}
-                hint={t("hidePrivateHint")}
-                checked={settings.hidePrivate}
-                onChange={(hidePrivate) => change({ hidePrivate })}
-              />
-              <Toggle
-                label={t("miniWindow")}
-                hint={t("miniWindowHint")}
-                checked={settings.miniWindow}
-                onChange={(miniWindow) => change({ miniWindow })}
-              />
+              <Options title={t("look")}>
+                <Option label={t("theme")}>
+                  <Select
+                    hideLabel
+                    label={t("theme")}
+                    value={settings.theme}
+                    onChange={(event) => change({ theme: event.target.value as Values["theme"] })}
+                  >
+                    <option value="system">{t("themeSystem")}</option>
+                    <option value="light">{t("themeLight")}</option>
+                    <option value="dark">{t("themeDark")}</option>
+                  </Select>
+                </Option>
+                <Option label={t("zoom")}>
+                  <Select
+                    hideLabel
+                    label={t("zoom")}
+                    value={settings.zoom}
+                    onChange={(event) => change({ zoom: Number(event.target.value) })}
+                  >
+                    {ZOOMS.map((zoom) => (
+                      <option key={zoom} value={zoom}>
+                        {zoom}%
+                      </option>
+                    ))}
+                  </Select>
+                </Option>
+                <Switch
+                  label={t("miniWindow")}
+                  hint={t("miniWindowHint")}
+                  checked={settings.miniWindow}
+                  onChange={(miniWindow) => change({ miniWindow })}
+                />
+              </Options>
+              <Options title={t("privacy")}>
+                <Switch
+                  label={t("hidePrivate")}
+                  hint={t("hidePrivateHint")}
+                  checked={settings.hidePrivate}
+                  onChange={(hidePrivate) => change({ hidePrivate })}
+                />
+              </Options>
             </>
           )}
 
           {section === "quota" && (
             <>
-              <Setting label={t("refreshEvery")}>
-                <select
-                  aria-label={t("refreshEvery")}
-                  value={settings.refreshMinutes}
-                  onChange={(event) => change({ refreshMinutes: Number(event.target.value) })}
-                >
-                  <option value={15}>{t("everyMinutes", { n: 15 })}</option>
-                  <option value={30}>{t("everyMinutes", { n: 30 })}</option>
-                  <option value={60}>{t("everyHour")}</option>
-                  <option value={0}>{t("never")}</option>
-                </select>
-              </Setting>
-              <Toggle
-                label={t("quotaAlerts")}
-                hint={t("quotaAlertsHint")}
-                checked={settings.quotaAlerts}
-                onChange={(quotaAlerts) => change({ quotaAlerts })}
-              />
-              <Toggle
-                label={t("taskAlerts")}
-                hint={t("taskAlertsHint")}
-                checked={settings.taskAlerts}
-                onChange={(taskAlerts) => change({ taskAlerts })}
-              />
+              <Options title={t("tabQuota")}>
+                <Option label={t("refreshEvery")}>
+                  <Select
+                    hideLabel
+                    label={t("refreshEvery")}
+                    value={settings.refreshMinutes}
+                    onChange={(event) => change({ refreshMinutes: Number(event.target.value) })}
+                  >
+                    <option value={15}>{t("everyMinutes", { n: 15 })}</option>
+                    <option value={30}>{t("everyMinutes", { n: 30 })}</option>
+                    <option value={60}>{t("everyHour")}</option>
+                    <option value={0}>{t("never")}</option>
+                  </Select>
+                </Option>
+              </Options>
+              <Options title={t("alerts")}>
+                <Switch
+                  label={t("quotaAlerts")}
+                  hint={t("quotaAlertsHint")}
+                  checked={settings.quotaAlerts}
+                  onChange={(quotaAlerts) => change({ quotaAlerts })}
+                />
+                <Switch
+                  label={t("taskAlerts")}
+                  hint={t("taskAlertsHint")}
+                  checked={settings.taskAlerts}
+                  onChange={(taskAlerts) => change({ taskAlerts })}
+                />
+              </Options>
               {models.length > 1 && (
-                <fieldset>
-                  <legend>{t("shownModels")}</legend>
-                  <p className="muted">{t("shownModelsHint")}</p>
+                <Options title={t("shownModels")} hint={t("shownModelsHint")}>
                   {models.map((name) => {
                     const on = !settings.hiddenModels.includes(name);
                     return (
-                      <Toggle
+                      <Switch
                         key={name}
                         label={name}
                         checked={on}
@@ -308,33 +306,32 @@ export function Settings({ section = "general" }: { section?: Section }) {
                       />
                     );
                   })}
-                </fieldset>
+                </Options>
               )}
             </>
           )}
 
           {section === "switching" && (
             <>
-              <Setting label={t("switchMode")}>
-                <select
-                  aria-label={t("switchMode")}
-                  value={settings.switchMode}
-                  onChange={(event) =>
-                    change({ switchMode: event.target.value as Values["switchMode"] })
-                  }
-                >
-                  <option value="off">{t("switchOff")}</option>
-                  <option value="ask">{t("switchAsk")}</option>
-                  <option value="auto">{t("switchAuto")}</option>
-                </select>
-              </Setting>
-              <p className="caution">{t("switchRisk")}</p>
+              <Note kind="care">{t("switchRisk")}</Note>
+              <Options label={t("setSwitching")}>
+                <Option label={t("switchMode")}>
+                  <Select
+                    hideLabel
+                    label={t("switchMode")}
+                    value={settings.switchMode}
+                    onChange={(event) => change({ switchMode: event.target.value as Values["switchMode"] })}
+                  >
+                    <option value="off">{t("switchOff")}</option>
+                    <option value="ask">{t("switchAsk")}</option>
+                    <option value="auto">{t("switchAuto")}</option>
+                  </Select>
+                </Option>
+              </Options>
               {settings.switchMode !== "off" && (
-                <fieldset>
-                  <legend>{t("switchAccounts")}</legend>
-                  <p className="muted">{t("switchAccountsHint")}</p>
+                <Options title={t("switchAccounts")} hint={t("switchAccountsHint")}>
                   {state.accounts.map(({ id, name }) => (
-                    <Toggle
+                    <Switch
                       key={id}
                       label={name}
                       checked={settings.switchAccounts.includes(id)}
@@ -347,14 +344,14 @@ export function Settings({ section = "general" }: { section?: Section }) {
                       }
                     />
                   ))}
-                </fieldset>
+                </Options>
               )}
             </>
           )}
 
           {section === "programs" && (
-            <>
-              <Setting
+            <Options label={t("setPrograms")}>
+              <Option
                 label={t("agyLocation")}
                 hint={
                   <>
@@ -363,62 +360,56 @@ export function Settings({ section = "general" }: { section?: Section }) {
                   </>
                 }
               >
-                <span className="actions">
-                  <button className="button" disabled={state.installing} onClick={installAgy}>
-                    {state.installing
-                      ? t(agy ? "updatingAgy" : "installingAgy")
-                      : t(agy ? "updateAgy" : "installAgy")}
-                  </button>
-                  {path("agyPath")}
-                </span>
-              </Setting>
-              <Setting label="Antigravity" hint={app ? shown(app) : t("notFound")}>
-                <span className="actions">{path("appPath")}</span>
-              </Setting>
-            </>
+                <Button busy={state.installing} onClick={installAgy}>
+                  {state.installing
+                    ? t(agy ? "updatingAgy" : "installingAgy")
+                    : t(agy ? "updateAgy" : "installAgy")}
+                </Button>
+                {path("agyPath")}
+              </Option>
+              <Option label="Antigravity" hint={app ? shown(app) : t("notFound")}>
+                {path("appPath")}
+              </Option>
+            </Options>
           )}
 
           {section === "maintenance" && (
             <>
-              <UpdateRow {...updates} />
-              <Toggle
-                label={t("checkDaily")}
-                checked={settings.checkUpdates}
-                onChange={(checkUpdates) => change({ checkUpdates })}
-              />
-              <Setting label={t("backup")} hint={t("backupHint")}>
-                <span className="actions">
-                  <button className="button" onClick={saveBackup}>
-                    {t("backupSave")}
-                  </button>
-                  <button className="button" onClick={restoreBackup}>
-                    {t("backupRestore")}
-                  </button>
-                </span>
-              </Setting>
-              <Diagnostics onProblem={setProblem} />
+              <Options title={t("updates")}>
+                <UpdateRow {...updates} />
+                <Switch
+                  label={t("checkDaily")}
+                  checked={settings.checkUpdates}
+                  onChange={(checkUpdates) => change({ checkUpdates })}
+                />
+              </Options>
+              <Options title={t("backup")}>
+                <Option label={t("backupFile")} hint={t("backupHint")}>
+                  <Button onClick={saveBackup}>{t("backupSave")}</Button>
+                  <Button onClick={restoreBackup}>{t("backupRestore")}</Button>
+                </Option>
+              </Options>
+              <Options title={t("diagnostics")}>
+                <Diagnostics onProblem={setProblem} />
+              </Options>
             </>
           )}
 
           {section === "keys" && (
-            <dl className="shortcuts">
+            <Options label={t("shortcuts")}>
               {KEYS.map(([keys, label]) => (
-                <div key={keys}>
-                  <dt>{t(label)}</dt>
-                  <dd>
-                    <kbd>{shortcut(keys)}</kbd>
-                    {keys === "Mod+1" && (
-                      <>
-                        {" "}
-                        – <kbd>9</kbd>
-                      </>
-                    )}
-                  </dd>
-                </div>
+                <Option key={keys} label={t(label)}>
+                  <kbd className="key">{shortcut(keys)}</kbd>
+                  {keys === "Mod+1" && (
+                    <>
+                      – <kbd className="key">9</kbd>
+                    </>
+                  )}
+                </Option>
               ))}
-            </dl>
+            </Options>
           )}
-        </div>
+        </Tabs>
       </div>
     </Page>
   );
@@ -428,33 +419,30 @@ function Diagnostics({ onProblem }: { onProblem: (problem: Problem) => void }) {
   const { t } = useI18n();
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
+  const look = () => {
+    setCopied(false);
+    if (text) return setText("");
+    backend.report().then(setText, (error) => onProblem(toProblem(error)));
+  };
+  const copy = () =>
+    backend.copyText(text).then(
+      () => setCopied(true),
+      (error) => onProblem(toProblem(error)),
+    );
   return (
-    <details
-      className="more"
-      onToggle={(event) => {
-        if (!event.currentTarget.open) return;
-        setCopied(false);
-        backend.report().then(setText, (error) => onProblem(toProblem(error)));
-      }}
-    >
-      <summary>{t("diagnostics")}</summary>
-      <div className="diagnostics">
-        <small>{t("diagnosticsHint")}</small>
-        <pre tabIndex={0}>{text}</pre>
-        <button
-          className="button"
-          disabled={!text}
-          onClick={() =>
-            backend.copyText(text).then(
-              () => setCopied(true),
-              (error) => onProblem(toProblem(error)),
-            )
-          }
-        >
-          {copied ? t("copied") : t("copy")}
-        </button>
-      </div>
-    </details>
+    <>
+      <Option label={t("diagnosticsFor")} hint={t("diagnosticsHint")}>
+        {text && <Button onClick={copy}>{t(copied ? "copied" : "copy")}</Button>}
+        <Button aria-expanded={!!text} onClick={look}>
+          {t(text ? "hide" : "show")}
+        </Button>
+      </Option>
+      {text && (
+        <pre className="report" tabIndex={0}>
+          {text}
+        </pre>
+      )}
+    </>
   );
 }
 
@@ -470,27 +458,18 @@ function UpdateRow({ state, look, install }: Updates) {
       ? t("updateBroken")
       : { current: t("upToDate"), failed: t("updateFailed") }[state.kind as string];
   return (
-    <Setting
-      label={t("updates")}
-      hint={<span aria-live="polite">{note ? `${version} · ${note}` : version}</span>}
-    >
+    <Option label={t("version")} hint={<span aria-live="polite">{note ? `${version} · ${note}` : version}</span>}>
       {state.kind === "available" ? (
-        <button className="button primary" onClick={() => install(state.update)}>
+        <Button kind="main" onClick={() => install(state.update)}>
           {t("installUpdate", { version: state.update.version })}
-        </button>
+        </Button>
       ) : (
-        <button
-          className="button"
-          disabled={state.kind === "checking" || state.kind === "installing"}
-          onClick={look}
-        >
-          {state.kind === "checking"
-            ? t("checkingUpdates")
-            : state.kind === "installing"
-              ? t("installing")
-              : t("checkUpdates")}
-        </button>
+        <Button busy={state.kind === "checking" || state.kind === "installing"} onClick={look}>
+          {t(
+            state.kind === "checking" ? "checkingUpdates" : state.kind === "installing" ? "installing" : "checkUpdates",
+          )}
+        </Button>
       )}
-    </Setting>
+    </Option>
   );
 }
