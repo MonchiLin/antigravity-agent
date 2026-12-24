@@ -1,4 +1,4 @@
-import type { QuotaPoint, Used } from "./backend";
+import type { Account, QuotaPoint, Used } from "./backend";
 
 /** The same as in the core: a reset that moves less is the same period. */
 const SAME_PERIOD = 2 * 60 * 60;
@@ -22,6 +22,25 @@ export type Week = {
 /** Models and groups of the quota with this name belong together, and so do all others. The
  * order of the groups says nothing, because the user can hide one. */
 export const isGemini = (name: string) => /^gemini/i.test(name);
+
+const WEEK = 7 * 86_400_000;
+
+/** When the current week of a weekly quota began, and what was left of it at the last check.
+ * Google begins it with the first use and resets it seven days later. Nothing when the
+ * account has none, or when its last check says nothing about this week. */
+export function currentWeek({ quota }: Account, gemini: boolean, now: number) {
+  const group = quota?.groups.find(({ name }) => isGemini(name) === gemini);
+  const week = group?.buckets.find(({ window }) => window === "weekly");
+  if (!quota || !week) return null;
+  const reset = week.resetsAt === null ? null : Date.parse(week.resetsAt);
+  const over = reset !== null && reset <= now;
+  // Without a reset nothing had been used of it, so it can only have begun since then.
+  const start = reset === null ? quota.updatedAt * 1000 : over ? reset : reset - WEEK;
+  return start > now - WEEK ? { start, left: over ? null : week.remaining } : null;
+}
+
+/** Whether it was used in a week that began at this time. */
+export const isSince = (used: Used, start: number) => (used.at + QUARTER) * 1000 > start;
 
 /** What was done with each weekly quota of an account, the latest first. Only the time
  * between two checks counts, because only then both numbers are known. */

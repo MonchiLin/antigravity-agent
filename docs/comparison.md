@@ -8,23 +8,23 @@
 
 | 软件 | 查看时间 | 擅长什么 |
 |---|---|---|
-| [cockpit-tools](https://github.com/jlcodes99/cockpit-tools) | 2026-12-24 | 管理多种 AI 编程工具的账号，切号规则细 |
+| [cockpit-tools](https://github.com/jlcodes99/cockpit-tools) | 2026-12-25 | 管理多种 AI 编程工具的账号，切号规则细 |
 | [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) | 2026-12-24 | Antigravity 账号切换和反代 |
 | [AntigravityManager](https://github.com/Draculabo/AntigravityManager) | 2026-12-24 | Antigravity 账号和额度，按重置周期统计用量 |
-| [antigravity-usage-monitor](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 2026-12-24 | 生成速度、首字延迟、上下文构成和子代理的细分 |
+| [antigravity-usage-monitor](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 2026-12-25 | 生成速度、首字延迟、上下文构成和子代理的细分 |
 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 2026-12-24 | 在 Antigravity 窗口里显示用量，用量回顾 |
 | [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 2026-12-24 | 用量、任务、提示词模板和界面增强 |
 | [quotanerf](https://github.com/Microck/quotanerf) | 2026-12-24 | 比较每 1% 额度能做多少事 |
-| [CodexBar](https://github.com/steipete/CodexBar) | 2026-12-24 | 菜单栏查看几十种服务的额度，按速度预警 |
-| [CC Switch](https://github.com/farion1231/cc-switch) | 2026-12-24 | 供应商、MCP、插件和规则的管理 |
+| [CodexBar](https://github.com/steipete/CodexBar) | 2026-12-25 | 菜单栏查看几十种服务的额度，按速度预警 |
+| [CC Switch](https://github.com/farion1231/cc-switch) | 2026-12-25 | 供应商、MCP、插件和规则的管理 |
 | [CCManager](https://github.com/kbwo/ccmanager) | 2026-12-24 | 终端里的多会话和 worktree |
 | [Claude Squad](https://github.com/smtg-ai/claude-squad) | 2026-12-24 | 多个任务各用一个 worktree，查看改动 |
 | [claude-code-viewer](https://github.com/d-kimuson/claude-code-viewer) | 2026-12-24 | 阅读对话记录，已停止维护 |
-| [Orca](https://github.com/stablyai/orca)、[T3 Code](https://github.com/pingdotgg/t3code) | 2026-12-24 | 完整的 agent 工作台 |
+| [Orca](https://github.com/stablyai/orca)、[T3 Code](https://github.com/pingdotgg/t3code) | 2026-12-25 | 完整的 agent 工作台 |
 | [ccusage](https://github.com/ryoppippi/ccusage) | 2026-12-24 | 命令行查看用量 |
 | [Happy](https://github.com/slopus/happy) | 2026-12-24 | 用手机继续任务 |
-| [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-24 | 几十种工具的用量，多台设备同步，订阅是否回本 |
-| [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-24 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
+| [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-25 | 几十种工具的用量，多台设备同步，订阅是否回本 |
+| [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-25 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
 | [Quotio](https://github.com/nguyenphutrong/quotio) | 2026-12-24 | macOS 菜单栏查看额度，管理本地反代 |
 | [Supacode](https://github.com/supabitapp/supacode)、[agent-manager](https://github.com/wainmann/agent-manager)、[agentbox](https://github.com/savannahfeder/agentbox) | 2026-12-24 | 每个任务一个 worktree，只看了 issue |
@@ -64,6 +64,10 @@
 | 在项目和工作副本里打开终端 | CCManager 用户的提议 | #402 |
 | 订阅费用和用量比较 | Token Monitor、cockpit-tools 用户的提议 | #400 |
 | 移除账号后保留用量 | cockpit-tools 用户的提议、Token Monitor | #397 |
+| 本周额度用在了哪里 | agy-powertools、antigravity-usage-monitor | #472 |
+| 断网时不误报“已退出登录” | antigravity-usage-monitor 用户的反馈 | #460 |
+| 添加账号时就能填代理 | cockpit-tools 用户的反馈 | #464 |
+| 额度都用完时，按恢复时间排列账号 | 本软件用户的提议（#38） | #466 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -83,12 +87,14 @@
 | 缓存快过期时自动压缩对话 | antigravity-usage-monitor | 用户没有操作时发送请求，还会用掉额度 |
 | 从某条回复分出新对话 | agy-powertools | `agy` 1.6.4 只能在对话里用 `/fork`，命令行没有对应的参数，直接改它的数据库可能损坏对话 |
 | 创建 worktree 后自动运行命令 | CCManager | 仓库里的配置能让电脑运行任意命令，需要先想好怎么确认 |
+| 额度和时间赛跑的动画 | Token Monitor 用户的提议 | 额度曲线里已经有匀速线，也写了比匀速多还是少 |
+| 登录前查看出口 IP 和地区 | cockpit-tools 用户的提议 | 要把请求发给第三方网站。健康检查会说明代理有没有响应 |
 
 ## 还没做的想法
 
 按大致的价值排列。开始做之前先建 issue。
 
-- **有任务在运行时不让电脑睡眠**：桌面 App 有这个设置，`agy` 里没找到（T3 Code、Orca）。
-- **用 PowerShell 7 打开终端**：Windows 上现在总是用自带的 5.1（CC Switch 用户的提议）。
+- **在 Ghostty 等终端里打开**：macOS 上现在只有“终端”和 iTerm（CodexBar、Emdash 用户的提议）。每种终端接收命令的方式不同，CC Switch 用户就遇到过只打开空白窗口，所以要先有办法逐个实测。
+- **和上一段时间比较**：用量比上周多还是少（agy-powertools）。
 - **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。
 - **别的语言的货币**：现在只有美元和人民币（Token Monitor、agy-powertools）。

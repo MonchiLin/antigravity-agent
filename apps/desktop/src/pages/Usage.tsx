@@ -20,12 +20,14 @@ import { HeatMap } from "../components/HeatMap";
 import { Review } from "../components/Review";
 import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
-import { useI18n } from "../i18n";
+import { moment, useI18n } from "../i18n";
 import { cost, usePrices } from "../prices";
 import { isOther, ownersOf, REMOVED } from "../owners";
 import { usePrivate } from "../privacy";
+import { percent } from "../quota";
 import { useShell } from "../shell";
 import { folderName, placeOf, plainPath, projectOf, useTalks } from "../talks";
+import { currentWeek, isGemini, isSince } from "../worth";
 
 /** In days, or 0 for everything. */
 const RANGES = [1, 7, 30, 90, 0];
@@ -56,12 +58,12 @@ function field(value: string | number): string {
 /** How many tokens the accounts used, and what they would have cost. */
 export function Usage({ folder: inside }: { folder?: string }) {
   const { t, language } = useI18n();
-  const { accounts, state, go, save } = useShell();
+  const { accounts, state, now, go, save } = useShell();
   const shown = usePrivate();
   const notify = useContext(Notify);
   const [used, setUsed] = useState<Used[] | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [range, setRange] = useState<number | "dates">(30);
+  const [chosenRange, setRange] = useState<number | "week" | "dates">(30);
   /** As they are in the fields, also while they are being typed. */
   const [dates, setDates] = useState({ from: "", to: "" });
   const [account, setAccount] = useState("");
@@ -88,6 +90,37 @@ export function Usage({ folder: inside }: { folder?: string }) {
   // Only those that were used are worth a choice.
   const active = owners.filter(({ id }) => !isOther(id) || used?.some((u) => u.accountId === id));
 
+  /** The current week of each weekly quota, by account and group of models. The hidden
+   * groups count as well, because their usage is shown here. */
+  const found = JSON.stringify(
+    state.accounts.flatMap((a) =>
+      [true, false].flatMap((gemini) => {
+        const week = currentWeek(a, gemini, now);
+        return week ? [[`${a.id} ${gemini}`, week]] : [];
+      }),
+    ),
+  );
+  // Only when one of them changes, because everything on the page is counted again then.
+  const weeks = useMemo(() => new Map<string, { start: number; left: number | null }>(JSON.parse(found)), [found]);
+  const range = chosenRange === "week" && weeks.size === 0 ? 7 : chosenRange;
+  /** Such as "39% used · since Dec 22 4:33 PM", for each of the account's quotas that were used. */
+  const weekOf = (id: string, used: Used[]) => {
+    const own = [true, false].flatMap((gemini) => {
+      const week = weeks.get(`${id} ${gemini}`);
+      return week && used.some((u) => isGemini(u.model) === gemini) ? [{ ...week, gemini }] : [];
+    });
+    return own.map(({ start, left, gemini }) =>
+      [
+        own.length > 1 && (gemini ? "Gemini" : "Claude"),
+        // Adds up with what is shown as left elsewhere.
+        left !== null && t("quotaWeekUsed", { percent: 100 - percent(left) }),
+        t("quotaWeekSince", { at: moment(language, start, now) }),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  };
+
   const today = dayOf(Date.now());
   const [from, to] = useMemo(() => {
     const oldest = Math.min(today, used?.[0] ? dayOf(used[0].at * 1000) : today);
@@ -97,8 +130,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
       // The wrong way round it is still clear what is meant.
       return first <= last ? [first, last] : [last, first];
     }
+    if (range === "week") {
+      const chosen = [...weeks].filter(([key]) => !account || key.startsWith(`${account} `));
+      return [dayOf(Math.min(Date.now(), ...chosen.map(([, { start }]) => start))), today];
+    }
     return [range ? later(today, 1 - range) : oldest, today];
-  }, [range, dates, used, today]);
+  }, [range, dates, used, today, weeks, account]);
 
   const view = useMemo(() => {
     const { list, step, end, place } = periods(from, to);
@@ -108,9 +145,13 @@ export function Usage({ folder: inside }: { folder?: string }) {
         (!model || u.model === model) &&
         (!folder || folderKey(u) === folder),
     );
-    const inside = wanted.filter((u) => u.at * 1000 >= from && u.at * 1000 < end);
+    const inWeek = (u: Used) => {
+      const week = weeks.get(`${u.accountId} ${isGemini(u.model)}`);
+      return week !== undefined && isSince(u, week.start);
+    };
+    const inside = wanted.filter(range === "week" ? inWeek : (u) => u.at * 1000 >= from && u.at * 1000 < end);
     return { list, step, wanted, inside, bars: grouped(inside, (u) => place(u.at * 1000)) };
-  }, [used, from, to, account, model, folder, folderKey]);
+  }, [used, range, weeks, from, to, account, model, folder, folderKey]);
 
   const prices = usePrices();
   const inYuan = state.settings.yuan;
@@ -121,7 +162,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const rate = hits(total);
   const models = [...new Set((used ?? []).map((u) => u.model))].sort();
   const byAccount = [...grouped(view.inside, (u) => u.accountId)]
-    .map(([id, list]) => ({ id, sum: sumOf(list), price: price(prices, list) }))
+    .map(([id, list]) => ({
+      id,
+      sum: sumOf(list),
+      price: price(prices, list),
+      since: range === "week" ? weekOf(id, list) : [],
+    }))
     .sort((a, b) => all(b.sum) - all(a.sum));
   const byModel = [...grouped(view.inside, (u) => u.model)]
     .map(([id, list]) => ({ id, sum: sumOf(list), price: cost(prices, id, sumOf(list)) }))
@@ -245,10 +291,10 @@ export function Usage({ folder: inside }: { folder?: string }) {
           label={t("period")}
           value={range}
           options={[
-            ...RANGES.map((n) => ({
-              id: n,
-              label: n === 1 ? t("todayShort") : n ? t("days", { n }) : t("allTime"),
-            })),
+            ...RANGES.flatMap((n) => [
+              { id: n, label: n === 1 ? t("todayShort") : n ? t("days", { n }) : t("allTime") },
+              ...(n === 1 && weeks.size > 0 ? [{ id: "week" as const, label: t("quotaWeek") }] : []),
+            ]),
             { id: "dates" as const, label: t("chooseDates") },
           ]}
           onChange={(next) => {
@@ -309,11 +355,13 @@ export function Usage({ folder: inside }: { folder?: string }) {
           </Select>
         )}
       </div>
+      {range === "week" && <p className="page-note">{t("quotaWeekHint")}</p>}
       {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
       {review && all(total) > 0 && (
         <Review
           used={view.inside}
           period={[
+            range === "week" && t("quotaWeek"),
             day.formatRange(from, to),
             // Whose they are stays a secret, but not that something is left out.
             known && t("reviewOneAccount"),
@@ -419,14 +467,17 @@ export function Usage({ folder: inside }: { folder?: string }) {
             >
               <Table
                 head={t("account")}
-                rows={byAccount.map(({ id, sum, price }) => {
+                rows={byAccount.map(({ id, sum, price, since }) => {
                   const one = owners.find((a) => a.id === id);
                   return {
                     id,
                     name: one ? (
                       <span className="page-name">
                         {one.color === undefined ? <AppWindow className="line-icon" /> : <Letter name={one.name} hue={one.color} />}
-                        <span>{one.name}</span>
+                        <span title={[one.name, ...since].join("\n")}>
+                          {one.name}
+                          {since.length > 0 && <small> · {since.join(" · ")}</small>}
+                        </span>
                       </span>
                     ) : (
                       t("accountGone")
