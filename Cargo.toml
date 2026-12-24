@@ -14,7 +14,7 @@ antigravity-agent-core = { path = "crates/core" }
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-time = { version = "0.3", features = ["parsing"] }
+time = { version = "0.3", features = ["local-offset", "parsing"] }
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 uuid = { version = "1", features = ["v4"] }
 

@@ -1,6 +1,6 @@
 # 命令行
 
-安装后会带上 `antigravity-agent-cli`，可以在脚本或状态栏里使用。它只读取本软件保存的数据，不联网，也不输出登录信息。
+安装后会带上 `antigravity-agent-cli`，可以在脚本或状态栏里使用。它只读取本软件保存的数据和对话记录，不联网，也不输出登录信息。
 
 ## 位置
 
@@ -56,6 +56,31 @@ JSON 的格式：
 - 以后可能增加字段。已有字段的含义改变时，`version` 会加一。
 
 账号还有 `id`，改名后也不变，可以用来区分重名的账号。
+
+## 查看用量
+
+```sh
+antigravity-agent-cli usage
+antigravity-agent-cli usage 7
+antigravity-agent-cli usage 30 --json
+```
+
+不写天数时是今天，`7` 是包含今天在内的最近 7 天。数字来自这台电脑上的对话记录，和软件里的用量页相同，费用按 API 价格折算，单位是美元。遇到夏令时换钟的日期，一天的起点可能相差一小时。
+
+JSON 里的 `total` 是合计，`lines` 按账号和模型分开，每项都有：
+
+- `input`、`cached`、`output`：token 数，`input` 不含缓存部分。
+- `cost`：折算的费用，没有已知价格时是 `null`。`partly` 为 `true` 表示其中有的模型不知道价格，费用偏低。
+- `lines` 里还有 `account`、`accountId` 和 `model`。账号已移除时 `account` 是 `null`。
+
+## 查看任务
+
+```sh
+antigravity-agent-cli tasks
+antigravity-agent-cli tasks --json
+```
+
+列出 `agy` 正在做的事，等你确认的排在前面，软件没有运行时也能用。已结束的不列出。JSON 里 `waiting` 表示在等你，`place` 是 `terminal` 或 `app`，`since` 是你提出要求的时间（1970 年以来的秒数）。
 
 ## 文件夹使用的账号
 

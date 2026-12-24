@@ -144,6 +144,31 @@ pub fn list(data: &Path) -> rusqlite::Result<Vec<Seen>> {
         .collect())
 }
 
+/// What agy does right now, read once. The desktop app only counts while it is open.
+pub fn current(accounts: &[(String, PathBuf)], apps: &HashSet<String>) -> Vec<Task> {
+    let mut all = Vec::new();
+    for (account, home) in accounts {
+        for place in Place::ALL {
+            let data = home.join(place.data());
+            for seen in list(&data).unwrap_or_default() {
+                let open = match place {
+                    Place::Terminal => talks::is_open(&data, &seen.id),
+                    Place::App => apps.contains(account),
+                };
+                if seen.working && open {
+                    let mut active = begin(account, place, &seen, true);
+                    follow(&mut active, &data, seen);
+                    // Nobody has watched it, so it isn't known since when it waits.
+                    active.task.changed = None;
+                    all.push(active.task);
+                }
+            }
+        }
+    }
+    all.sort_by_key(|task| (task.state != State::Waiting, task.since));
+    all
+}
+
 /// The state of the last step, or that it waits if any of the latest does.
 pub fn last_step(data: &Path, id: &str) -> Option<i64> {
     let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
