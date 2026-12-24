@@ -214,6 +214,14 @@ pub fn folders(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
         .collect())
 }
 
+/// All that agy lists, helpers included.
+pub fn ids(data: &Path) -> rusqlite::Result<Vec<String>> {
+    let db = open(&data.join("conversation_summaries.db"))?;
+    let mut query = db.prepare("select conversation_id from conversation_summaries")?;
+    let rows = query.query_map([], |row| row.get(0))?;
+    rows.collect()
+}
+
 /// Which conversation started each helper. Older versions of agy don't say.
 pub fn starters(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
     let db = open(&data.join("conversation_summaries.db"))?;

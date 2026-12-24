@@ -103,6 +103,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `crates/cli` | 命令行程序：只读取保存的额度，并用 `usage.rs` 和 `tasks.rs` 读取用量和任务；打开项目时把编号交给主程序，由它检查和打开 |
 | `rules.rs` | 读写规则文件：项目文件夹里的 `AGENTS.md`，或账号自己的 `.gemini/AGENTS.md`，没有时用已有的 `GEMINI.md`。保存前比对内容，被别人改过就不覆盖 |
 | `agents.rs` | 列出项目和账号里的自定义 agent，只读文件开头的名称和说明。规则和 `agy` 一致：从项目文件夹找到仓库根目录，再找账号的 `.gemini` |
+| `leftovers.rs` | `agy` 删除对话时只删数据库，`brain` 里的完整记录和文件会留下，由这里删除。删除前把 token 数写进账号文件夹的 `usage-of-deleted.jsonl`，不含标题和内容，这样用量不会变。以前留下的只有在列表里没有、数据库和压缩前的原件都不在、没有打开、一天内没有改动时才算，用户确认后才删 |
 | `messages.rs` | 用户保存的第一句话，全部项目通用或只属于一个项目，也写进备份。只填进对话框，从不自动发送 |
 | `permissions.rs` | 账号在终端里的权限规则：读写账号自己的 `.gemini/antigravity-cli/settings.json` 里的 `permissions`。每次改动前重新读取，其他设置和不认识的规则原样保留，读不懂的文件不覆盖 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |

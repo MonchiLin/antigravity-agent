@@ -512,6 +512,9 @@ export const backend = {
     invoke<{ count: number; freed: number }>("shrink_conversations", { id, ids }),
   unshrinkConversation: (id: string, conversation: string) =>
     invoke<void>("unshrink_conversation", { id, conversation }),
+  /** Transcripts of conversations that were deleted without them. */
+  countLeftovers: (id: string) => invoke<{ count: number; bytes: number }>("count_leftovers", { id }),
+  deleteLeftovers: (id: string) => invoke<void>("delete_leftovers", { id }),
   deleteOriginals: (id: string) => invoke<void>("delete_originals", { id }),
   /** Facts for a bug report, without anything private. */
   report: () => invoke<string>("report"),
