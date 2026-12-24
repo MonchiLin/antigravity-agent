@@ -1192,6 +1192,8 @@
 
 /* A choice below what a page shows */
 .page-switch {
+  display: grid;
+  gap: 12px;
   margin: 12px 12px 0;
   padding: 12px 0;
   border-top: 1px solid var(--ui-line);

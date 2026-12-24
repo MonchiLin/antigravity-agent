@@ -13,6 +13,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::again::{self, Which};
+use crate::awake::Awake;
 use crate::copies;
 use crate::core::{Core, Goal};
 use crate::lang::pick;
@@ -254,6 +255,7 @@ const PAUSE: Duration = Duration::from_secs(3);
 pub fn watch(app: &Core) {
     let mut active: HashMap<Key, Active> = HashMap::new();
     let mut ended: Vec<Task> = Vec::new();
+    let mut awake = Awake::default();
     let mut first = true;
     loop {
         let (accounts, apps, alerts) = {
@@ -355,12 +357,13 @@ pub fn watch(app: &Core) {
         // Those that wait first, and of them the one that has waited longest.
         all.sort_by_key(|t| (t.state != State::Waiting, t.changed, t.since));
         all.extend(ended.iter().cloned());
+        let told = awake.follow(app, &all);
         let changed = {
             let store = app.store();
             let mut shown = store.tasks.lock().unwrap();
             let changed = *shown != all;
             *shown = all;
-            changed || again
+            changed || again || told
         };
         if changed {
             app.publish();

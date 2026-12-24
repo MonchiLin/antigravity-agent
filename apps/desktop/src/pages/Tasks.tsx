@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { type Again, backend, type Task } from "../backend";
+import { ProblemNote } from "../components/ui";
 import { ago, duration, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
@@ -57,6 +58,13 @@ export function Tasks() {
           checked={settings.taskAlerts}
           onChange={(taskAlerts) => save({ taskAlerts })}
         />
+        <Switch
+          label={t("stayAwake")}
+          hint={t("stayAwakeHint")}
+          checked={settings.stayAwake}
+          onChange={(stayAwake) => save({ stayAwake })}
+        />
+        {settings.stayAwake && state.awake && <ProblemNote problem={state.awake} />}
       </div>
     </Page>
   );
