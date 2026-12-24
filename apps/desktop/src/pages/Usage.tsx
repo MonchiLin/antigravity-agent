@@ -127,7 +127,13 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const { talks } = useTalks();
   const [most, setMost] = useState(TALKS);
   const byTalk = [...grouped(view.inside, (u) => u.conversationId)]
-    .map(([id, list]) => ({ id, account: list[0].accountId, sum: sumOf(list), price: price(prices, list) }))
+    .map(([id, list]) => ({
+      id,
+      account: list[0].accountId,
+      sum: sumOf(list),
+      helpers: all(sumOf(list.filter((u) => u.helper))),
+      price: price(prices, list),
+    }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
   const nameOf = (key: string, path: string | null) =>
@@ -362,7 +368,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
               <Table
                 head={t("conversation")}
                 open
-                rows={byTalk.slice(0, most).map(({ id, account, sum, price }) => {
+                rows={byTalk.slice(0, most).map(({ id, account, sum, helpers, price }) => {
                   const talk = talks?.find((x) => x.id === id);
                   const owner = accounts.find((a) => a.id === account);
                   return {
@@ -377,6 +383,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                             : isOther(account)
                               ? t("talkIn", { name: owners.find((o) => o.id === account)?.name ?? "" })
                               : t("talkDeleted")}
+                          {helpers > 0 && <small> · {t("byHelpers", { part: share(helpers / all(sum)) })}</small>}
                         </span>
                       </span>
                     ),
