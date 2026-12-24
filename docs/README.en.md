@@ -15,6 +15,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Your configuration**: new accounts can use the Skills, plugins and MCP servers you already have, chosen one by one. Each account can also have its own Git identity, SSH key and network proxy.
 
 - **Many accounts**: give accounts tags and filter by them, and refresh, open or pause several at once. A health check lists what is wrong with an account and how to fix it.
+- **Permissions, rules and tools**: set for each account what `agy` may do without asking and what it never does, edit `AGENTS.md`, and add, change or remove MCP servers and plugins.
 
 **Quota and usage**
 
@@ -26,11 +27,11 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 **Projects**
 
-- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model and permissions, or have the account chosen by folder.
+- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model, permissions, the sandbox, more folders and a custom agent, or have the account chosen by folder.
 - **Project details**: the conversations and Git commits of a project on one timeline, with the tokens and cost.
-- **Working copies**: when several tasks change a project at the same time, each gets a Git worktree with a folder and branch of its own. Before one is removed, it is checked for work that is nowhere else.
+- **Working copies**: when several tasks change a project at the same time, each gets a Git worktree with a folder and branch of its own, and you can see what changed in it. Before one is removed, it is checked for work that is nowhere else.
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
-- **Conversations**: read and search those of all accounts in one place, continue them with the account they belong to, or export them as Markdown. You see when the context is nearly full.
+- **Conversations**: read and search those of all accounts in one place, continue them with the account they belong to, copy code from them, or export them as Markdown. You see when the context is nearly full. Old ones that take a lot of space can be shrunk without losing anything.
 - **Tasks**: see what runs, waits for you or has ended, for all accounts, and go to its terminal with one click. Waiting tasks also appear in the overview and the panel of the tray icon, and notifications can be turned on.
 
 **Quick actions**
