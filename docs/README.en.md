@@ -38,7 +38,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 **Elsewhere**
 
-- **VS Code extension**: see the quota and change a folder's account in the editor. See its [description](../vscode/README.md).
+- **VS Code extension**: see the quota and change a folder's account in the editor. See its [description](../apps/vscode/README.md).
 - **Command line**: read the quota in scripts or status bars, or open projects. See [how to use it](command-line.md) (in Chinese); `antigravity-agent-cli --help` is in English.
 
 ## Get started
