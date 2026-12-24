@@ -283,6 +283,8 @@ export type TalkContent = {
   /** The files agy wrote, and how often. */
   files: [string, number][];
   tokens: { model: string; input: number; cached: number; output: number }[];
+  /** What the context is made of, the largest first, in agy's own words. */
+  parts: { name: string; tokens: number; largest: [string, number][] }[];
 };
 
 export type Found = {
