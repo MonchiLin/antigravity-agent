@@ -1067,6 +1067,71 @@
   font: 12px/20px var(--ui-mono);
 }
 
+.fold b {
+  flex: none;
+  font-weight: 500;
+}
+
+/* A step with something to open takes the whole width */
+.fold li[data-opens] {
+  display: block;
+}
+
+.fold li[data-opens] summary {
+  gap: 8px;
+  padding: 0;
+  margin-left: -20px;
+}
+
+.fold li[data-opens] summary > :is(code, span:last-of-type) {
+  flex: 0 1 auto;
+}
+
+.fold :is(.step-why, .diff pre) {
+  max-height: 320px;
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  overflow: auto;
+  font: 12px/18px var(--ui-mono);
+  color: var(--ui-mid);
+  background: var(--ui-panel);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--ui-line);
+  user-select: text;
+}
+
+.fold .step-why {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff pre > span {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+
+.diff i {
+  display: inline-block;
+  width: 2ch;
+  font-style: normal;
+  user-select: none;
+}
+
+.diff [data-kind="new"] {
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-teal) 14%, transparent);
+}
+
+.diff [data-kind="gone"] {
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-red) 12%, transparent);
+}
+
+.diff > button {
+  margin-bottom: 8px;
+}
+
 .wrote {
   padding: 5px 12px;
   background: var(--ui-panel);

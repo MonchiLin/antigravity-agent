@@ -194,7 +194,16 @@ export type Talk = {
   /** Tokens the model has in mind, out of what it can. */
   context: { used: number; limit: number } | null;
 };
-export type Tool = { name: string; about: string };
+export type Tool = {
+  name: string;
+  about: string;
+  /** Why it didn't work. Empty when agy doesn't say why. */
+  failed: string | null;
+  /** The user stopped it or didn't allow it. */
+  stopped: boolean;
+  /** The parts of a file it replaced. */
+  changes: { before: string; after: string }[];
+};
 export type Block =
   | { kind: "user" | "agent" | "error"; at: string; text: string }
   | { kind: "tools"; at: string; tools: Tool[] };

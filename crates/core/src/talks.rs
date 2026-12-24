@@ -1,7 +1,7 @@
 //! The conversations of all accounts, in the terminal and in the desktop app, and what
 //! is in one of them. Only reads, and nothing leaves this computer.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
@@ -282,6 +282,19 @@ pub struct Tool {
     pub name: String,
     /// The file, the command or the search it was used with.
     pub about: String,
+    /// Why it didn't do what it should. Empty when agy doesn't say why.
+    pub failed: Option<String>,
+    /// The user stopped it or didn't allow it.
+    pub stopped: bool,
+    /// The parts of the file it replaced.
+    pub changes: Vec<Change>,
+}
+
+/// Text that was replaced. Nothing before means that it was only written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Change {
+    pub before: String,
+    pub after: String,
 }
 
 /// What one conversation used of one model.
@@ -309,6 +322,9 @@ struct Step {
     created_at: String,
     content: Option<String>,
     error: Option<String>,
+    #[serde(default)]
+    status: String,
+    exit_code: Option<i64>,
     #[serde(default)]
     model: String,
     input_tokens: Option<u64>,
@@ -352,6 +368,39 @@ impl Call {
             .filter(|path| !path.replace('\\', "/").contains(OWN))
     }
 
+    /// What it wrote, as far as agy's own tools say it.
+    fn changes(&self) -> Vec<Change> {
+        if self.wrote().is_none() {
+            return Vec::new();
+        }
+        let part = |args: &serde_json::Map<String, serde_json::Value>| {
+            let text = |keys: &[&str]| keys.iter().find_map(|key| args.get(*key)?.as_str());
+            let before = text(&["Target", "TargetContent"]);
+            let after = text(&[
+                "Replacement",
+                "ReplacementContent",
+                "Content",
+                "CodeContent",
+            ]);
+            (before.is_some() || after.is_some()).then(|| Change {
+                before: cut(before.unwrap_or_default(), LONGEST),
+                after: cut(after.unwrap_or_default(), LONGEST),
+            })
+        };
+        // Several at once come as a list, in some versions of agy as its text.
+        let chunks = self
+            .args
+            .get("ReplacementChunks")
+            .and_then(|chunks| match chunks {
+                serde_json::Value::String(text) => serde_json::from_str(text).ok(),
+                other => other.as_array().cloned(),
+            });
+        match chunks {
+            Some(chunks) => chunks.iter().filter_map(|c| part(c.as_object()?)).collect(),
+            None => part(&self.args).into_iter().collect(),
+        }
+    }
+
     fn about(&self) -> String {
         let text = self.text(&[
             "CommandLine",
@@ -381,6 +430,9 @@ impl From<&Call> for Tool {
         Self {
             name: call.name.clone(),
             about: call.about(),
+            failed: None,
+            stopped: false,
+            changes: Vec::new(),
         }
     }
 }
@@ -420,6 +472,8 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
     let mut blocks: Vec<Block> = Vec::new();
     let mut files: Vec<(String, u32)> = Vec::new();
     let mut tokens: BTreeMap<String, Tokens> = BTreeMap::new();
+    // Tools whose answer is still to come. The answers have the order of the calls.
+    let mut waiting: VecDeque<usize> = VecDeque::new();
     for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
         let Ok(step) = serde_json::from_slice::<Step>(&line) else {
             continue;
@@ -429,7 +483,28 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
             text.map(|text| cut(text.trim(), LONGEST))
                 .filter(|text| !text.is_empty())
         };
+        if step.kind != "GENERIC" {
+            waiting.clear();
+        }
         match step.kind.as_str() {
+            "GENERIC" => {
+                let (Some(i), Some(Block::Tools { tools, .. })) =
+                    (waiting.pop_front(), blocks.last_mut())
+                else {
+                    continue;
+                };
+                let Some(tool) = tools.get_mut(i) else {
+                    continue;
+                };
+                tool.stopped = step.status == "CANCELED";
+                if step.status == "ERROR" || step.exit_code.is_some_and(|code| code != 0) {
+                    tool.failed = Some(
+                        text(step.error)
+                            .or_else(|| text(step.content))
+                            .unwrap_or_default(),
+                    );
+                }
+            }
             "USER_INPUT" => {
                 let text = step.content.as_deref().map(|text| written(text).to_owned());
                 if let Some(text) = text.map(|t| cut(&t, LONGEST)).filter(|t| !t.is_empty()) {
@@ -457,13 +532,22 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
                             None => files.push((path.to_owned(), 1)),
                         }
                     }
-                    let tool = Tool::from(call);
+                    let tool = Tool {
+                        changes: call.changes(),
+                        ..Tool::from(call)
+                    };
                     match blocks.last_mut() {
-                        Some(Block::Tools { tools, .. }) => tools.push(tool),
-                        _ => blocks.push(Block::Tools {
-                            at: at.clone(),
-                            tools: vec![tool],
-                        }),
+                        Some(Block::Tools { tools, .. }) => {
+                            waiting.push_back(tools.len());
+                            tools.push(tool);
+                        }
+                        _ => {
+                            waiting.push_back(0);
+                            blocks.push(Block::Tools {
+                                at: at.clone(),
+                                tools: vec![tool],
+                            });
+                        }
                     }
                 }
             }
