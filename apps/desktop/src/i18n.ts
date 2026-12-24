@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Problem } from "./backend";
+import { dayOf } from "./format";
 
 const en = {
   accounts: "Accounts",
@@ -2912,13 +2913,15 @@ export function duration(language: Language, milliseconds: number): string {
     .join(" ");
 }
 
+/** How many days of the calendar a time is away, negative for one that is over. Rounded,
+ * because days are an hour longer or shorter when the clocks change. */
+export const daysTo = (time: number, now: number) => Math.round((dayOf(time) - dayOf(now)) / 86_400_000);
+
 /** A time, such as "tomorrow 09:30", "Tue 09:30" or "Dec 3 09:30". A weekday is always
  * one to come. The short form has the weekday for tomorrow, too, because that word is long
  * in some languages. */
 export function moment(language: Language, time: number, now: number, short = false): string {
-  const day = (value: number) => new Date(value).setHours(0, 0, 0, 0);
-  // Rounded, because days are an hour longer or shorter when the clocks change.
-  const days = Math.round((day(time) - day(now)) / 86_400_000);
+  const days = daysTo(time, now);
   const clock = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(time);
   if (days === 0) return clock;
   const date =
@@ -2931,12 +2934,15 @@ export function moment(language: Language, time: number, now: number, short = fa
   return `${date} ${clock}`;
 }
 
+/** Such as "5 hours ago" for the last 24 hours, and "yesterday" before that. */
 export function ago(language: Language, seconds: number, now: number): string {
   const minutes = Math.round((now / 1000 - seconds) / 60);
   const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   if (minutes < 60) return format.format(-Math.max(0, minutes), "minute");
   if (minutes < 1440) return format.format(-Math.round(minutes / 60), "hour");
-  return format.format(-Math.round(minutes / 1440), "day");
+  // Words such as "yesterday" are about the calendar. A day with 25 hours has no yesterday
+  // that is 24 hours ago.
+  return format.format(Math.min(-1, daysTo(seconds * 1000, now)), "day");
 }
 
 export const I18n = createContext<{ t: Translate; language: Language }>({

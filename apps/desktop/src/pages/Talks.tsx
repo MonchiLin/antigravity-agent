@@ -60,14 +60,13 @@ import { CopyButton, Markdown } from "../components/Markdown";
 import { allTags, TagField } from "../components/Tags";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
-import { ago, type Language, type Translate, useI18n } from "../i18n";
+import { ago, daysTo, type Language, type Translate, useI18n } from "../i18n";
 import { cost, type Prices, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 import { changedAt, folderName, placeOf, plainPath, projectOf, useTalks } from "../talks";
 
-const DAY = 86_400_000;
 /** More are added when the end of the list comes into sight. */
 const STEP = 60;
 /** The end of a conversation matters most; the rest is one click away. */
@@ -77,7 +76,7 @@ const key = (talk: Talk) => `${talk.accountId} ${talk.place} ${talk.id}`;
 
 /** What the list calls the time a conversation was used. */
 function span(t: Translate, language: Language, time: number, now: number): string {
-  const days = Math.round((dayOf(now) - dayOf(time)) / DAY);
+  const days = -daysTo(time, now);
   if (days <= 1) {
     const text = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(-Math.max(0, days), "day");
     return text[0].toUpperCase() + text.slice(1);
