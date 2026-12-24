@@ -228,6 +228,7 @@ impl Store {
             projects: data.projects,
             settings: data.settings,
             switches: data.switches,
+            pinned_talks: data.pinned_talks,
             agy,
             app,
             terminals: terminals::terminals(),
