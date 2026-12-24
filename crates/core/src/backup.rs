@@ -86,6 +86,7 @@ struct SettingsCopy {
     zoom: Option<u32>,
     hidden_models: Option<Vec<String>>,
     check_updates: Option<bool>,
+    usage_everywhere: Option<bool>,
     yuan: Option<bool>,
     quota_alerts: Option<bool>,
     alert_levels: Option<[u8; 2]>,
@@ -145,6 +146,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
             zoom: Some(settings.zoom),
             hidden_models: Some(settings.hidden_models),
             check_updates: Some(settings.check_updates),
+            usage_everywhere: Some(settings.usage_everywhere),
             yuan: Some(settings.yuan),
             quota_alerts: Some(settings.quota_alerts),
             alert_levels: Some(settings.alert_levels),
@@ -267,6 +269,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
             .clone()
             .unwrap_or(old.hidden_models.clone());
         old.check_updates = new.check_updates.unwrap_or(old.check_updates);
+        old.usage_everywhere = new.usage_everywhere.unwrap_or(old.usage_everywhere);
         old.yuan = new.yuan.unwrap_or(old.yuan);
         old.quota_alerts = new.quota_alerts.unwrap_or(old.quota_alerts);
         old.alert_levels = new.alert_levels.unwrap_or(old.alert_levels);

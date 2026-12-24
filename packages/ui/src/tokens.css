@@ -42,6 +42,8 @@
   --ui-chart-3: light-dark(#842e56, #b9596e);
   --ui-chart-4: light-dark(#557106, #506e02);
   --ui-chart-5: light-dark(#7d8fe2, #698cdb);
+  /* Everything that isn't one of them: no hue, and far from all of them in lightness */
+  --ui-chart-rest: light-dark(#272c2b, #cbd0cf);
 
   --ui-font: "Geist Variable", "PingFang SC", "PingFang TC", "Microsoft YaHei UI",
     "Microsoft JhengHei UI", "Noto Sans CJK SC", sans-serif;

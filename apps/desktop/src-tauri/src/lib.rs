@@ -550,9 +550,17 @@ async fn list_prices(app: AppHandle) -> antigravity_agent_core::prices::Table {
 #[tauri::command]
 async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
     let accounts = homes(&app);
-    tauri::async_runtime::spawn_blocking(move || usage::usage(&accounts))
-        .await
-        .map_err(|e| Problem::with("unknown", e))
+    let everywhere = {
+        let store = store(&app);
+        let wanted = store.data().settings.usage_everywhere;
+        wanted.then(|| store.real_home.clone())
+    };
+    tauri::async_runtime::spawn_blocking(move || match everywhere {
+        Some(real_home) => usage::usage_everywhere(&accounts, &real_home),
+        None => usage::usage(&accounts),
+    })
+    .await
+    .map_err(|e| Problem::with("unknown", e))
 }
 
 /// What the quota checks of the last 30 days said.

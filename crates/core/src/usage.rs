@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use memchr::memmem;
 use serde::{Deserialize, Serialize};
@@ -52,58 +53,152 @@ struct Answer {
 
 /// One answer, and the copy of the conversation it is counted for.
 struct Counted {
-    account: usize,
+    owner: usize,
     since: i64,
-    answer: Answer,
+    answer: Tokens,
+}
+
+/// What is needed of an answer.
+#[derive(Clone)]
+struct Tokens {
+    at: i64,
+    step: u64,
+    model: String,
+    input: u64,
+    cached: u64,
+    output: u64,
+}
+
+/// Where conversations are that don't belong to an account of this app. The transcripts
+/// don't say which Google account it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Other {
+    /// The user's own Antigravity.
+    Own,
+    T3Code,
+    Orca,
+}
+
+impl Other {
+    pub const ALL: [Self; 3] = [Self::Own, Self::T3Code, Self::Orca];
+
+    /// Stands where the id of an account would be.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Own => "other:own",
+            Self::T3Code => "other:t3code",
+            Self::Orca => "other:orca",
+        }
+    }
+
+    /// The folders with conversations of its own.
+    fn places(self, real_home: &Path) -> Vec<PathBuf> {
+        let below = |folder: PathBuf| -> Vec<PathBuf> {
+            let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+            entries.map(|entry| entry.path()).collect()
+        };
+        match self {
+            Self::Own => Place::ALL
+                .iter()
+                .map(|p| real_home.join(p.data()))
+                .collect(),
+            // One for each of its Antigravity accounts.
+            Self::T3Code => below(real_home.join(".t3/userdata/providers/antigravity"))
+                .into_iter()
+                .map(|folder| folder.join("antigravity-acp"))
+                .collect(),
+            // One for each conversation.
+            Self::Orca => {
+                let data = if cfg!(windows) {
+                    "AppData/Roaming/orca"
+                } else if cfg!(target_os = "macos") {
+                    "Library/Application Support/orca"
+                } else {
+                    ".config/orca"
+                };
+                below(real_home.join(data).join("agy-sessions"))
+            }
+        }
+    }
 }
 
 pub fn usage(accounts: &[(String, PathBuf)]) -> Vec<Used> {
+    let places = accounts.iter().flat_map(|(id, home)| {
+        Place::ALL
+            .iter()
+            .map(move |place| (id.clone(), home.join(place.data())))
+    });
+    count(places.collect())
+}
+
+/// The same, with the conversations of other programs. One that is in an account as well
+/// counts for the account.
+pub fn usage_everywhere(accounts: &[(String, PathBuf)], real_home: &Path) -> Vec<Used> {
+    let mut places: Vec<(String, PathBuf)> = Vec::new();
+    for (id, home) in accounts {
+        places.extend(Place::ALL.iter().map(|p| (id.clone(), home.join(p.data()))));
+    }
+    for other in Other::ALL {
+        let found = other.places(real_home).into_iter();
+        places.extend(found.map(|folder| (other.id().to_owned(), folder)));
+    }
+    count(places)
+}
+
+fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
     // Switching accounts copies the conversation, so an answer can be in several.
     let mut answers: HashMap<(String, u64, i64), Counted> = HashMap::new();
     let mut folders: HashMap<String, String> = HashMap::new();
-    for (account, (_, home)) in accounts.iter().enumerate() {
-        for place in Place::ALL {
-            let data = home.join(place.data());
-            folders.extend(talks::folders(&data).unwrap_or_default());
-            for entry in fs::read_dir(data.join("brain")).into_iter().flatten() {
-                let Ok(entry) = entry else { continue };
-                let since = made(&entry.path());
-                let id = entry.file_name().to_string_lossy().into_owned();
-                read(&entry.path(), |at, answer| {
-                    let new = Counted {
-                        account,
-                        since,
-                        answer,
-                    };
-                    answers
-                        .entry((id.clone(), new.answer.step_index, at))
-                        .and_modify(|old| {
-                            if better(new.since, old.since, at) {
-                                old.account = account;
-                                old.since = since;
-                            }
-                        })
-                        .or_insert(new);
-                });
+    let is_other = |i: usize| places[i].0.starts_with("other:");
+    for (owner, (_, data)) in places.iter().enumerate() {
+        for (id, folder) in talks::folders(data).unwrap_or_default() {
+            folders.entry(id).or_insert(folder);
+        }
+        for entry in fs::read_dir(data.join("brain")).into_iter().flatten() {
+            let Ok(entry) = entry else { continue };
+            let since = made(&entry.path());
+            let id = entry.file_name().to_string_lossy().into_owned();
+            for answer in read(&entry.path()).iter() {
+                let at = answer.at;
+                let new = Counted {
+                    owner,
+                    since,
+                    answer: answer.clone(),
+                };
+                answers
+                    .entry((id.clone(), answer.step, at))
+                    .and_modify(|old| {
+                        let better = match (is_other(owner), is_other(old.owner)) {
+                            (true, false) => false,
+                            (false, true) => true,
+                            _ => better(new.since, old.since, at),
+                        };
+                        if better {
+                            old.owner = owner;
+                            old.since = since;
+                        }
+                    })
+                    .or_insert(new);
             }
         }
     }
 
-    let mut sums: BTreeMap<(i64, usize, String, String), [u64; 3]> = BTreeMap::new();
+    let mut sums: BTreeMap<(i64, &str, String, String), [u64; 3]> = BTreeMap::new();
     for ((conversation, _, at), counted) in answers {
         let answer = counted.answer;
         let quarter = at - at.rem_euclid(QUARTER);
+        let owner = places[counted.owner].0.as_str();
         let sum = sums
-            .entry((quarter, counted.account, conversation, answer.model))
+            .entry((quarter, owner, conversation, answer.model))
             .or_default();
-        sum[0] += answer.input_tokens.unwrap_or(0);
-        sum[1] += answer.cache_read_tokens;
-        sum[2] += answer.output_tokens;
+        sum[0] += answer.input;
+        sum[1] += answer.cached;
+        sum[2] += answer.output;
     }
     sums.into_iter()
         .map(
-            |((at, account, conversation, model), [input, cached, output])| Used {
-                account_id: accounts[account].0.clone(),
+            |((at, owner, conversation, model), [input, cached, output])| Used {
+                account_id: owner.to_owned(),
                 folder: folders.get(&conversation).cloned(),
                 conversation_id: conversation,
                 model,
@@ -135,13 +230,39 @@ fn made(folder: &Path) -> i64 {
         .map_or(0, |d| d.as_secs().cast_signed())
 }
 
-fn read(folder: &Path, mut each: impl FnMut(i64, Answer)) {
+/// What a transcript said when it had this size and time. Most of them never change
+/// again, and reading hundreds of them takes seconds.
+type Known = HashMap<PathBuf, ((u64, Option<SystemTime>), Arc<[Tokens]>)>;
+static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+
+fn read(folder: &Path) -> Arc<[Tokens]> {
     let logs = folder.join(".system_generated/logs");
-    let Ok(file) = File::open(logs.join("transcript_full.jsonl"))
-        .or_else(|_| File::open(logs.join("transcript.jsonl")))
-    else {
-        return;
+    let found = ["transcript_full.jsonl", "transcript.jsonl"]
+        .iter()
+        .find_map(|name| {
+            let path = logs.join(name);
+            let file = File::open(&path).ok()?;
+            let meta = file.metadata().ok()?;
+            Some((path, file, (meta.len(), meta.modified().ok())))
+        });
+    let Some((path, file, stamp)) = found else {
+        return Arc::from([]);
     };
+    let known = |all: &Known| {
+        all.get(&path)
+            .filter(|(old, _)| *old == stamp)
+            .map(|(_, tokens)| tokens.clone())
+    };
+    if let Some(tokens) = known(&KNOWN.lock().unwrap()) {
+        return tokens;
+    }
+    let tokens: Arc<[Tokens]> = answers(file).into();
+    KNOWN.lock().unwrap().insert(path, (stamp, tokens.clone()));
+    tokens
+}
+
+fn answers(file: File) -> Vec<Tokens> {
+    let mut all = Vec::new();
     let tokens = memmem::Finder::new(b"\"input_tokens\"");
     for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
         // Most lines are something else, and some are very long.
@@ -154,8 +275,16 @@ fn read(folder: &Path, mut each: impl FnMut(i64, Answer)) {
         let Ok(at) = OffsetDateTime::parse(&answer.created_at, &Rfc3339) else {
             continue;
         };
-        if answer.kind == "PLANNER_RESPONSE" && answer.input_tokens.is_some() {
-            each(at.unix_timestamp(), answer);
+        if let ("PLANNER_RESPONSE", Some(input)) = (answer.kind.as_str(), answer.input_tokens) {
+            all.push(Tokens {
+                at: at.unix_timestamp(),
+                step: answer.step_index,
+                model: answer.model,
+                input,
+                cached: answer.cache_read_tokens,
+                output: answer.output_tokens,
+            });
         }
     }
+    all
 }

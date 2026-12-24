@@ -6,11 +6,12 @@ import {
   Page,
   Segments,
   Select,
+  Switch,
   Table as Lines,
   TextField,
 } from "@antigravity-agent/ui";
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
-import { Download } from "lucide-react";
+import { AppWindow, Download } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Problem, toProblem, type Used } from "../backend";
 import { Bars, grouped, later, periods, sumOf } from "../components/Bars";
@@ -19,6 +20,7 @@ import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
 import { useI18n } from "../i18n";
 import { cost, usePrices } from "../prices";
+import { isOther, ownersOf } from "../owners";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { folderName, plainPath, projectOf, useTalks } from "../talks";
@@ -54,7 +56,7 @@ function field(value: string | number): string {
 /** How many tokens the accounts used, and what they would have cost. */
 export function Usage({ folder: inside }: { folder?: string }) {
   const { t, language } = useI18n();
-  const { accounts, state, go } = useShell();
+  const { accounts, state, go, save } = useShell();
   const shown = usePrivate();
   const notify = useContext(Notify);
   const [used, setUsed] = useState<Used[] | null>(null);
@@ -66,9 +68,18 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const [model, setModel] = useState("");
   const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
 
+  const { usageEverywhere } = state.settings;
+  const owners = ownersOf(accounts, t);
+  // biome-ignore lint: the core answers with other conversations then
   useEffect(() => {
-    backend.tokenUsage().then(setUsed, (error) => setProblem(toProblem(error)));
-  }, []);
+    let current = true;
+    backend.tokenUsage().then((list) => current && setUsed(list), (error) => current && setProblem(toProblem(error)));
+    return () => {
+      current = false;
+    };
+  }, [usageEverywhere]);
+  // Only those that were used are worth a choice.
+  const active = owners.filter(({ id }) => !isOther(id) || used?.some((u) => u.accountId === id));
 
   const today = dayOf(Date.now());
   const [from, to] = useMemo(() => {
@@ -147,7 +158,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
         const sum = sumOf(list);
         return [
           written(list[0].at * 1000),
-          accounts.find((a) => a.id === list[0].accountId)?.name ?? "",
+          owners.find((a) => a.id === list[0].accountId)?.name ?? "",
           nameOf(folderKey(list[0]), list[0].folder),
           list[0].model,
           sum.input,
@@ -210,10 +221,15 @@ export function Usage({ folder: inside }: { folder?: string }) {
             ))}
           </span>
         )}
-        {accounts.length > 1 && (
-          <Select hideLabel label={t("account")} value={account} onChange={(event) => setAccount(event.target.value)}>
+        {active.length > 1 && (
+          <Select
+            hideLabel
+            label={t("account")}
+            value={active.some(({ id }) => id === account) ? account : ""}
+            onChange={(event) => setAccount(event.target.value)}
+          >
             <option value="">{t("allAccounts")}</option>
-            {accounts.map(({ id, name }) => (
+            {active.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -304,12 +320,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
               <Table
                 head={t("account")}
                 rows={byAccount.map(({ id, sum, price }) => {
-                  const one = accounts.find((a) => a.id === id);
+                  const one = owners.find((a) => a.id === id);
                   return {
                     id,
                     name: one ? (
                       <span className="page-name">
-                        <Letter name={one.name} hue={one.color} />
+                        {one.color === undefined ? <AppWindow className="line-icon" /> : <Letter name={one.name} hue={one.color} />}
                         <span>{one.name}</span>
                       </span>
                     ) : (
@@ -349,8 +365,15 @@ export function Usage({ folder: inside }: { folder?: string }) {
                     id,
                     name: (
                       <span className="page-name">
+                        {isOther(account) && <AppWindow className="line-icon" />}
                         {owner && <Letter name={owner.name} hue={owner.color} />}
-                        <span>{talk ? shown(talk.title) || t("untitled") : t("talkDeleted")}</span>
+                        <span>
+                          {talk
+                            ? shown(talk.title) || t("untitled")
+                            : isOther(account)
+                              ? t("talkIn", { name: owners.find((o) => o.id === account)?.name ?? "" })
+                              : t("talkDeleted")}
+                        </span>
                       </span>
                     ),
                     onChoose: talk && (() => go({ name: "talks", id })),
@@ -372,10 +395,20 @@ export function Usage({ folder: inside }: { folder?: string }) {
             </div>
           </Group>
           <p className="page-note">
-            {t("usageHint")} {t("costHint", { date: prices.checked })}{" "}
+            {t(usageEverywhere ? "usageHintEverywhere" : "usageHint")} {t("costHint", { date: prices.checked })}{" "}
             {inYuan && `${t("yuanHint", { rate: prices.yuan })} `}
             {spent.partly && `* ${t("costPart")}`}
           </p>
+        </div>
+      )}
+      {used && (
+        <div className="page-switch">
+          <Switch
+            label={t("usageEverywhere")}
+            hint={t("usageEverywhereHint")}
+            checked={usageEverywhere}
+            onChange={(usageEverywhere) => save({ usageEverywhere })}
+          />
         </div>
       )}
     </Page>

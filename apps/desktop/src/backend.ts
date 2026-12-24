@@ -123,6 +123,8 @@ export type Settings = {
   refreshMinutes: number;
   /** On a Mac, the account whose quota is in the menu bar, "recent" for the one used last. */
   menuBar: string | null;
+  /** The usage page also counts conversations outside of this app. */
+  usageEverywhere: boolean;
   /** Prices are in Chinese yuan instead of US dollars. */
   yuan: boolean;
   quotaAlerts: boolean;
