@@ -7,6 +7,7 @@ use crate::again::Again;
 use crate::alerts::{is_past, Alert};
 use crate::messages::Message;
 use crate::switch::Mode;
+use crate::talks::Away;
 use crate::tasks::Task;
 
 pub fn now() -> u64 {
@@ -481,6 +482,8 @@ pub struct Data {
     /// Conversations that are listed first, the latest pinned one first. One keeps its id
     /// when it goes on with another account.
     pub pinned_talks: Vec<String>,
+    /// Conversations that aren't listed until they go on.
+    pub away: Vec<Away>,
     /// First messages the user saved.
     pub messages: Vec<Message>,
 }
@@ -539,6 +542,7 @@ pub struct Snapshot {
     pub settings: Settings,
     pub switches: Vec<Switch>,
     pub pinned_talks: Vec<String>,
+    pub away: Vec<Away>,
     pub messages: Vec<Message>,
     pub agy: Option<AgyInfo>,
     /// Where the Antigravity desktop app is installed.

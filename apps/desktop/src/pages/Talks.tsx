@@ -18,6 +18,8 @@ import {
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
+  Archive,
+  ArchiveRestore,
   CalendarDays,
   ChevronRight,
   Copy,
@@ -91,7 +93,8 @@ function inTime(when: string, time: number, today: number) {
 /** The conversations of all accounts, and one of them next to the list. */
 export function Talks({ id, account: from, folder: inside }: { id?: string; account?: string; folder?: string }) {
   const { t, language } = useI18n();
-  const { accounts, state, now, go } = useShell();
+  const { accounts, state, now, go, run } = useShell();
+  const notify = useContext(Notify);
   // Stays, so closing a conversation keeps the filters.
   const page = { account: from, folder: inside };
   const { talks, problem, look } = useTalks();
@@ -116,13 +119,20 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   }, [talks, state.projects, language]);
 
   const today = dayOf(now);
+  // One that went on since is listed again.
+  const away = useMemo(() => {
+    const times = new Map(state.away.map(({ id, changed }) => [id, changed]));
+    return new Set((talks ?? []).filter((talk) => times.get(talk.id) === talk.changed).map((talk) => talk.id));
+  }, [talks, state.away]);
   const list = useMemo(
     () =>
       (talks ?? []).filter(
         (talk) =>
           accounts.some((a) => a.id === talk.accountId) &&
+          // Searching finds them, too, and so does a link from another page.
+          (place === "away" ? away.has(talk.id) : !away.has(talk.id) || !!wanted || talk.id === id) &&
           (!account || talk.accountId === account) &&
-          (!place || talk.place === place) &&
+          (!place || place === "away" || talk.place === place) &&
           inTime(when, changedAt(talk), today) &&
           (!folder ||
             (folder === "none"
@@ -130,7 +140,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               : talk.folder !== null && placeOf(state.projects, talk.folder) === folder)) &&
           (!wanted || found?.has(talk.id)),
       ),
-    [talks, accounts, state.projects, account, place, when, today, folder, wanted, found],
+    [talks, accounts, state.projects, account, place, when, today, folder, wanted, found, away, id],
   );
   const chosen = list.find((talk) => talk.id === id);
   const pins = state.pinnedTalks;
@@ -206,7 +216,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               onChange={setFolder}
             />
           )}
-          {mixed && (
+          {(mixed || away.size > 0) && (
             <Filter
               small={!!chosen}
               icon={<AppWindow />}
@@ -216,6 +226,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
                 { id: "", label: t("allPlaces") },
                 { id: "terminal", label: t("terminal") },
                 { id: "app", label: t("desktopApp") },
+                ...(away.size > 0 || place === "away" ? [{ id: "away", label: t("awayTalks", { n: away.size }) }] : []),
               ]}
               onChange={setPlace}
             />
@@ -272,6 +283,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
                     key={key(talk)}
                     talk={talk}
                     snippet={wanted ? found?.get(talk.id)?.snippet : null}
+                    away={away.has(talk.id)}
                     chosen={talk === chosen}
                     onOpen={() => go({ ...page, name: "talks", id: talk === chosen ? undefined : talk.id })}
                   />
@@ -279,6 +291,24 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               </List>
             </Group>
           ))}
+          {place !== "away" && !wanted && when === "older" && rest.some((talk) => talk.state === "idle") && (
+            <Button
+              small
+              icon={<Archive />}
+              onClick={() => {
+                const old = rest.filter((talk) => talk.state === "idle").map(({ id, changed }) => ({ id, changed }));
+                run(async () => {
+                  await backend.putAway(old, true);
+                  notify({
+                    text: t("putAwayDone", { n: old.length }),
+                    undo: () => run(() => backend.putAway(old, false)),
+                  });
+                });
+              }}
+            >
+              {t("putAwayAll", { n: rest.filter((talk) => talk.state === "idle").length })}
+            </Button>
+          )}
           {visible.length < rest.length && <div ref={end} className="page-end" />}
         </div>
       )}
@@ -307,8 +337,10 @@ function Filter({ small, icon, label, value, options, onChange }: {
   );
 }
 
-function TalkLine({ talk, snippet, chosen, onOpen }: {
+function TalkLine({ talk, snippet, away, chosen, onOpen }: {
   talk: Talk;
+  /** Only here because it was searched for or chosen in the filter. */
+  away: boolean;
   /** Where the text was found. */
   snippet: Found["snippet"] | undefined;
   chosen: boolean;
@@ -332,6 +364,7 @@ function TalkLine({ talk, snippet, chosen, onOpen }: {
         <span className="two-rows">
           <span>
             <strong title={title}>{title}</strong>
+            {away && <small className="tag-small">{t("awayTalk")}</small>}
           </span>
           <span>
             {snippet ? (
@@ -473,11 +506,28 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
     });
 
   const isPinned = state.pinnedTalks.includes(talk.id);
+  const isAway = state.away.some((a) => a.id === talk.id && a.changed === talk.changed);
   const items: (MenuItem | false)[] = [
     !!project && {
       label: t("showProject"),
       icon: <Folder />,
       onSelect: () => go({ name: "projects", id: project.id }),
+    },
+    {
+      label: t(isAway ? "bringBack" : "putAway"),
+      icon: isAway ? <ArchiveRestore /> : <Archive />,
+      // Nobody loses sight of something that is still at work.
+      disabled: !isAway && talk.state !== "idle",
+      onSelect: () =>
+        run(async () => {
+          await backend.putAway([{ id: talk.id, changed: talk.changed }], !isAway);
+          if (isAway) return;
+          onClose();
+          notify({
+            text: t("putAwayDone", { n: 1 }),
+            undo: () => run(() => backend.putAway([{ id: talk.id, changed: talk.changed }], false)),
+          });
+        }),
     },
     {
       label: t(isPinned ? "unpin" : "pin"),

@@ -229,6 +229,7 @@ impl Store {
             settings: data.settings,
             switches: data.switches,
             pinned_talks: data.pinned_talks,
+            away: data.away,
             messages: data.messages,
             agy,
             app,
