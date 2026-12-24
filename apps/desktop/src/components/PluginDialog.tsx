@@ -10,7 +10,8 @@ import { ProblemNote } from "./ui";
 export function PluginDialog({ account, onClose, onAdded }: {
   account: Account;
   onClose: () => void;
-  onAdded: () => void;
+  /** With the plugins that are off until the user has seen what they run. */
+  onAdded: (review?: string[]) => void;
 }) {
   const { t } = useI18n();
   const [source, setSource] = useState("");
@@ -26,8 +27,7 @@ export function PluginDialog({ account, onClose, onAdded }: {
     setBusy(true);
     setProblem(null);
     try {
-      await backend.installPlugin(account.id, source);
-      onAdded();
+      onAdded(await backend.installPlugin(account.id, source));
     } catch (error) {
       setProblem(toProblem(error));
       setBusy(false);
