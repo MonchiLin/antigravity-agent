@@ -406,7 +406,7 @@
 }
 
 [data-details="reading"] .filters .ui-search {
-  flex: 1 1 130px;
+  flex: 1 1 96px;
 }
 
 .filters .ui-field {
@@ -1065,6 +1065,42 @@
 
 .fold code {
   font: 12px/20px var(--ui-mono);
+}
+
+/* Finds a text in the open conversation, always in sight */
+.find-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 4px;
+  background: var(--ui-ground);
+  border-radius: var(--ui-round);
+}
+
+.find-bar .ui-search {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.find-count {
+  flex: none;
+  padding: 0 6px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  white-space: nowrap;
+}
+
+::highlight(found) {
+  background: color-mix(in srgb, var(--ui-gold) 30%, transparent);
+}
+
+::highlight(found-now) {
+  color: var(--ui-panel);
+  background: var(--ui-gold);
 }
 
 /* The files of a commit, or those that aren't committed yet */
