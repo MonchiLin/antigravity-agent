@@ -155,6 +155,7 @@ fn save_project(app: &AppHandle, path: String) -> Result<String> {
             mode: None,
             effort: None,
             remote_control: false,
+            compact_at: None,
             agent: None,
             sandbox: false,
             more_folders: Vec::new(),
@@ -299,6 +300,7 @@ struct ProjectStart {
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
     remote_control: bool,
+    compact_at: Option<u8>,
     agent: Option<String>,
     sandbox: bool,
     more_folders: Vec<String>,
@@ -350,6 +352,7 @@ async fn set_project_start(app: AppHandle, id: String, start: ProjectStart) -> R
         mode,
         effort,
         remote_control,
+        compact_at,
         agent,
         sandbox,
         mut more_folders,
@@ -376,6 +379,7 @@ async fn set_project_start(app: AppHandle, id: String, start: ProjectStart) -> R
         // A chosen model has its effort in its name.
         project.effort = effort.filter(|_| model.is_none());
         project.remote_control = remote_control;
+        project.compact_at = compact_at;
         project.agent = agent.filter(|agent| !agent.is_empty());
         project.sandbox = sandbox;
         project.more_folders = more_folders;

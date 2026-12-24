@@ -72,6 +72,7 @@ struct ProjectCopy {
     model: Option<Model>,
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
+    compact_at: Option<u8>,
     sandbox: bool,
 }
 
@@ -151,6 +152,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
                 model: p.model,
                 mode: p.mode,
                 effort: p.effort,
+                compact_at: p.compact_at,
                 sandbox: p.sandbox,
             })
             .collect(),
@@ -281,6 +283,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                 remote_control: false,
                 // Belongs to files that may not be there.
                 agent: None,
+                compact_at: copy.compact_at,
                 sandbox: copy.sandbox,
                 more_folders: Vec::new(),
                 // Could make agy do more than the user expects from a list of names.
