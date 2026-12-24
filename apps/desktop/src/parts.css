@@ -413,6 +413,35 @@
   flex: 0 1 150px;
 }
 
+/* A plugin or MCP server with its switch, and what can be done with it */
+.extra {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.extra > .ui-choice {
+  flex: 1;
+  min-width: 0;
+}
+
+.extra-leaving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+}
+
+.extra-leaving p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.extra-add {
+  padding: 8px 0;
+}
+
 /* Two dates stay together when the filters wrap */
 .dates {
   display: flex;

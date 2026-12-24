@@ -1,5 +1,6 @@
-import { Options, Switch } from "@antigravity-agent/ui";
-import { useEffect, useState } from "react";
+import { Button, IconButton, Options, Switch } from "@antigravity-agent/ui";
+import { Plus, Trash2 } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   type Account,
   backend,
@@ -9,6 +10,7 @@ import {
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
+import { ServerDialog } from "./ServerDialog";
 import { ProblemNote } from "./ui";
 
 /** What an account can use, with agy's own switches where there are any. */
@@ -17,16 +19,23 @@ export function Extras({ account }: { account: Account }) {
   const [extras, setExtras] = useState<Found | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  /** Asked about before it is removed. */
+  const [leaving, setLeaving] = useState<string | null>(null);
 
+  const look = useCallback(
+    () => backend.listExtras(account.id).then(setExtras, (error) => setProblem(toProblem(error))),
+    [account.id],
+  );
   useEffect(() => {
-    backend.listExtras(account.id).then(setExtras, (error) => setProblem(toProblem(error)));
-  }, [account.id]);
+    look();
+  }, [look]);
 
-  const turn = async (kind: "plugin" | "mcp", name: string, on: boolean) => {
+  const act = async (action: () => Promise<void>) => {
     setBusy(true);
     setProblem(null);
     try {
-      await backend.turnExtra(account.id, kind, name, on);
+      await action();
       // Shows what is true now, not what was asked for.
       setExtras(await backend.listExtras(account.id));
     } catch (error) {
@@ -35,19 +44,48 @@ export function Extras({ account }: { account: Account }) {
     setBusy(false);
   };
 
-  const switches = (title: string, kind: "plugin" | "mcp", list: Extra[]) => (
+  const switches = (
+    title: string,
+    kind: "plugin" | "mcp",
+    list: Extra[],
+    more?: { add: ReactNode; ask: (name: string) => string; remove: (name: string) => Promise<void> },
+  ) => (
     <Options title={title}>
       {list.length === 0 && <p className="details-note">{t("extrasNone")}</p>}
-      {list.map(({ name, on, shared }) => (
-        <Switch
-          key={name}
-          label={name}
-          hint={shared ? t("extrasShared") : undefined}
-          checked={on}
-          disabled={busy}
-          onChange={(on) => turn(kind, name, on)}
-        />
-      ))}
+      {list.map(({ name, on, shared }) =>
+        more && leaving === `${kind} ${name}` ? (
+          <div key={name} className="extra-leaving" role="alert">
+            <p>{more.ask(name)}</p>
+            <Button small disabled={busy} onClick={() => setLeaving(null)}>
+              {t("cancel")}
+            </Button>
+            <Button small kind="danger" busy={busy} onClick={() => act(() => more.remove(name)).then(() => setLeaving(null))}>
+              {t("remove")}
+            </Button>
+          </div>
+        ) : (
+          <div key={name} className="extra">
+            <Switch
+              label={name}
+              hint={shared ? t("extrasShared") : undefined}
+              checked={on}
+              disabled={busy}
+              onChange={(on) => act(() => backend.turnExtra(account.id, kind, name, on))}
+            />
+            {more && !shared && (
+              <IconButton
+                small
+                name={t("removeNamed", { name })}
+                disabled={busy}
+                onClick={() => setLeaving(`${kind} ${name}`)}
+              >
+                <Trash2 />
+              </IconButton>
+            )}
+          </div>
+        ),
+      )}
+      {more && <div className="extra-add">{more.add}</div>}
     </Options>
   );
 
@@ -59,7 +97,15 @@ export function Extras({ account }: { account: Account }) {
       {extras && (
         <>
           {switches(t("extrasPlugins"), "plugin", extras.plugins)}
-          {switches(t("extrasServers"), "mcp", extras.servers)}
+          {switches(t("extrasServers"), "mcp", extras.servers, {
+            add: (
+              <Button small icon={<Plus />} onClick={() => setAdding(true)}>
+                {t("addServer")}
+              </Button>
+            ),
+            ask: (name) => t("removeServerAsk", { name }),
+            remove: (name) => backend.removeMcpServer(account.id, name),
+          })}
           <Options title={`Skills (${extras.skills.length})`} hint={t("skillsHint")}>
             <ul className="skills">
               {extras.skills.map(({ name, shared }) => (
@@ -71,6 +117,16 @@ export function Extras({ account }: { account: Account }) {
             </ul>
           </Options>
         </>
+      )}
+      {adding && (
+        <ServerDialog
+          account={account}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            look();
+          }}
+        />
       )}
     </div>
   );
