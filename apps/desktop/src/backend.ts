@@ -364,6 +364,8 @@ export type State = {
   again: Again[];
   /** The ids of conversations that are listed first. */
   pinnedTalks: string[];
+  /** First messages the user saved. Without a project they are for all. */
+  messages: { id: string; name: string; text: string; projectId: string | null }[];
   /** The latest first. */
   switches: Switch[];
 };
@@ -441,6 +443,10 @@ export const backend = {
   listPrices: () => invoke<Prices>("list_prices"),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
+  /** Adds one, or changes the one with this id. Gives back its id. */
+  saveMessage: (id: string | null, name: string, text: string, projectId: string | null) =>
+    invoke<string>("save_message", { id, name, text, projectId }),
+  removeMessage: (id: string) => invoke<void>("remove_message", { id }),
   pinTalk: (id: string, pinned: boolean) => invoke<void>("pin_talk", { id, pinned }),
   dismissAgain: () => invoke<void>("dismiss_again"),
   showTerminal: (accountId: string, id: string) =>

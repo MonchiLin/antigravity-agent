@@ -229,6 +229,7 @@ impl Store {
             settings: data.settings,
             switches: data.switches,
             pinned_talks: data.pinned_talks,
+            messages: data.messages,
             agy,
             app,
             terminals: terminals::terminals(),

@@ -438,6 +438,32 @@
   margin: 0;
 }
 
+.saved-messages {
+  display: grid;
+  gap: 8px;
+}
+
+.saved-messages:empty {
+  display: none;
+}
+
+.saved-messages > div:not(.saved-new),
+.saved-new > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.saved-messages .ui-field {
+  flex: 1;
+}
+
+.saved-new {
+  display: grid;
+  gap: 8px;
+}
+
 .worth {
   display: grid;
   gap: 8px;
