@@ -49,7 +49,7 @@ import {
 } from "../backend";
 import { Diff } from "../components/Diff";
 import { FindBar } from "../components/FindBar";
-import { ContextRing } from "../components/Context";
+import { ContextParts, ContextRing } from "../components/Context";
 import { CopyButton, Markdown } from "../components/Markdown";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
@@ -598,6 +598,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             </ul>
           </details>
         )}
+        {content && <ContextParts context={talk.context} parts={content.parts} />}
         {hidden > 0 && (
           <Button small onClick={() => setWhole(true)}>
             {t("showEarlier", { n: hidden })}

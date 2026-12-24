@@ -1202,6 +1202,51 @@
   font: 12px/20px var(--ui-mono);
 }
 
+/* What fills the context: a name, a bar and two numbers in columns */
+.fold.context-parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(24px, 90px) 60px 38px;
+  gap: 10px;
+  min-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fold.context-parts li > span {
+  color: var(--ui-ink);
+}
+
+.context-parts small {
+  display: block;
+  overflow: hidden;
+  color: var(--ui-soft);
+  text-overflow: ellipsis;
+}
+
+.context-parts b {
+  font-weight: 400;
+  text-align: end;
+}
+
+.context-parts meter {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  background: var(--ui-line);
+  border: 0;
+  border-radius: 3px;
+}
+
+.context-parts meter::-webkit-meter-bar {
+  background: var(--ui-line);
+  border: 0;
+  border-radius: 3px;
+}
+
+.context-parts meter::-webkit-meter-optimum-value {
+  background: var(--ui-teal);
+  border-radius: 3px;
+}
+
 /* Rules are Markdown, mostly written in other editors */
 .rules-form textarea {
   min-height: 140px;
