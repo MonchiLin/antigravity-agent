@@ -413,6 +413,17 @@
   flex: 0 1 150px;
 }
 
+/* Two dates stay together when the filters wrap */
+.dates {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 4px;
+}
+
+.filters .dates .ui-field {
+  flex: 0 0 132px;
+}
+
 /* What can be done with the chosen lines, always in sight */
 .several {
   position: sticky;

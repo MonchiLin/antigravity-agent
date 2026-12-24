@@ -23,36 +23,58 @@ export const sumOf = (used: Used[]) => {
   return sum;
 };
 
-/** The days or months the bars stand for, up to today. */
-export function periods(range: number, oldest: number | undefined) {
-  const today = dayOf(Date.now());
-  const first = new Date(range ? today : Math.min(today, dayOf((oldest ?? Date.now() / 1000) * 1000)));
-  if (range) first.setDate(first.getDate() - range + 1);
-  const monthly = (today - first.getTime()) / 86_400_000 > MOST_DAYS;
-  if (monthly) first.setDate(1);
+export type Step = "hour" | "day" | "month";
+const HOUR = 3_600_000;
+
+/** The start of the day some days later. Not every day has 24 hours. */
+export const later = (day: number, days: number) => {
+  const date = new Date(day);
+  date.setDate(date.getDate() + days);
+  return date.getTime();
+};
+
+/** The hours, days or months the bars stand for, from one day to another. */
+export function periods(from: number, to: number) {
+  const end = later(to, 1);
+  const step: Step =
+    from === to ? "hour" : Math.round((to - from) / (24 * HOUR)) > MOST_DAYS ? "month" : "day";
   const list: number[] = [];
-  for (const day = new Date(first); day.getTime() <= today; ) {
-    list.push(day.getTime());
-    if (monthly) day.setMonth(day.getMonth() + 1);
-    else day.setDate(day.getDate() + 1);
+  // The hours that are still to come would only be empty.
+  if (step === "hour") for (let at = from; at < Math.min(end, Date.now()); at += HOUR) list.push(at);
+  else {
+    const day = new Date(from);
+    if (step === "month") day.setDate(1);
+    while (day.getTime() < end) {
+      list.push(day.getTime());
+      if (step === "month") day.setMonth(day.getMonth() + 1);
+      else day.setDate(day.getDate() + 1);
+    }
   }
-  return { list, monthly };
+  const place = (at: number) => {
+    if (step === "hour") return from + Math.floor((at - from) / HOUR) * HOUR;
+    const day = new Date(dayOf(at));
+    if (step === "month") day.setDate(1);
+    return day.getTime();
+  };
+  return { list, step, end, place };
 }
 
-/** One bar for each day or month, in the colours of the accounts. */
-export function Bars({ view }: { view: { list: number[]; monthly: boolean; bars: Map<number, Used[]> } }) {
+/** One bar for each hour, day or month, in the colours of the accounts. */
+export function Bars({ view }: { view: { list: number[]; step: Step; bars: Map<number, Used[]> } }) {
   const { t, language } = useI18n();
   const { accounts } = useShell();
   const { short, exact } = formats(language);
-  const { list, monthly, bars } = view;
+  const { list, step, bars } = view;
   const name = (time: number) =>
-    new Date(time).toLocaleDateString(
-      language,
-      monthly ? { year: "numeric", month: "short" } : { month: "short", day: "numeric" },
-    );
+    step === "hour"
+      ? new Date(time).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" })
+      : new Date(time).toLocaleDateString(
+          language,
+          step === "month" ? { year: "numeric", month: "short" } : { month: "short", day: "numeric" },
+        );
   return (
     <Chart
-      name={t(monthly ? "perMonth" : "perDay")}
+      name={t(({ hour: "perHour", day: "perDay", month: "perMonth" } as const)[step])}
       format={short}
       exact={exact}
       bars={list.map((time) => {

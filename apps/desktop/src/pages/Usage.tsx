@@ -7,12 +7,13 @@ import {
   Segments,
   Select,
   Table as Lines,
+  TextField,
 } from "@antigravity-agent/ui";
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
 import { Download } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Problem, toProblem, type Used } from "../backend";
-import { Bars, grouped, periods, sumOf } from "../components/Bars";
+import { Bars, grouped, later, periods, sumOf } from "../components/Bars";
 import { HeatMap } from "../components/HeatMap";
 import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
@@ -22,7 +23,20 @@ import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { folderName, plainPath, projectOf } from "../talks";
 
-const RANGES = [7, 30, 90, 0];
+/** In days, or 0 for everything. */
+const RANGES = [1, 7, 30, 90, 0];
+const two = (n: number) => String(n).padStart(2, "0");
+/** Such as "2026-12-23", whatever the language. */
+const written = (time: number) => {
+  const date = new Date(time);
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+};
+/** The start of a written day in the user's time zone, or null while it isn't one. */
+const dayFrom = (text: string) => {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const time = parts && new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])).getTime();
+  return time && written(time) === text ? time : null;
+};
 const WEEKS = 26;
 
 /** Conversations without a folder are kept apart. */
@@ -43,7 +57,9 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const notify = useContext(Notify);
   const [used, setUsed] = useState<Used[] | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [range, setRange] = useState(30);
+  const [range, setRange] = useState<number | "dates">(30);
+  /** As they are in the fields, also while they are being typed. */
+  const [dates, setDates] = useState({ from: "", to: "" });
   const [account, setAccount] = useState("");
   const [model, setModel] = useState("");
   const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
@@ -52,26 +68,33 @@ export function Usage({ folder: inside }: { folder?: string }) {
     backend.tokenUsage().then(setUsed, (error) => setProblem(toProblem(error)));
   }, []);
 
+  const today = dayOf(Date.now());
+  const [from, to] = useMemo(() => {
+    const oldest = Math.min(today, used?.[0] ? dayOf(used[0].at * 1000) : today);
+    if (range === "dates") {
+      const last = Math.min(today, dayFrom(dates.to) ?? today);
+      const first = Math.min(today, dayFrom(dates.from) ?? oldest);
+      // The wrong way round it is still clear what is meant.
+      return first <= last ? [first, last] : [last, first];
+    }
+    return [range ? later(today, 1 - range) : oldest, today];
+  }, [range, dates, used, today]);
+
   const view = useMemo(() => {
-    const { list, monthly } = periods(range, used?.[0]?.at);
-    const place = (at: number) => {
-      const day = new Date(dayOf(at * 1000));
-      if (monthly) day.setDate(1);
-      return day.getTime();
-    };
+    const { list, step, end, place } = periods(from, to);
     const wanted = (used ?? []).filter(
       (u) =>
         (!account || u.accountId === account) &&
         (!model || u.model === model) &&
         (!folder || folderKey(u) === folder),
     );
-    const inside = wanted.filter((u) => u.at * 1000 >= list[0]);
-    return { list, monthly, wanted, inside, bars: grouped(inside, (u) => place(u.at)) };
-  }, [used, range, account, model, folder]);
+    const inside = wanted.filter((u) => u.at * 1000 >= from && u.at * 1000 < end);
+    return { list, step, wanted, inside, bars: grouped(inside, (u) => place(u.at * 1000)) };
+  }, [used, from, to, account, model, folder]);
 
   const { short, exact, money, share } = formats(language);
   const total = sumOf(view.inside);
-  const today = sumOf(view.wanted.filter((u) => u.at * 1000 >= dayOf(Date.now())));
+  const usedToday = sumOf(view.wanted.filter((u) => u.at * 1000 >= today));
   const spent = price(view.inside);
   const rate = hits(total);
   const models = [...new Set((used ?? []).map((u) => u.model))].sort();
@@ -108,14 +131,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
       });
       if (!path) return;
       const heads = ["date", "account", "project", "model", "tokensInput", "tokensCached", "tokensOutput", "costUsd"] as const;
-      const two = (n: number) => String(n).padStart(2, "0");
       const lines = [
         ...grouped(view.inside, (u) => `${dayOf(u.at * 1000)} ${u.accountId} ${u.model} ${folderKey(u)}`).values(),
       ].map((list) => {
-        const date = new Date(list[0].at * 1000);
         const sum = sumOf(list);
         return [
-          `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`,
+          written(list[0].at * 1000),
           accounts.find((a) => a.id === list[0].accountId)?.name ?? "",
           nameOf(folderKey(list[0]), list[0].folder),
           list[0].model,
@@ -150,9 +171,35 @@ export function Usage({ folder: inside }: { folder?: string }) {
         <Segments
           label={t("period")}
           value={range}
-          options={RANGES.map((n) => ({ id: n, label: n ? t("days", { n }) : t("allTime") }))}
-          onChange={setRange}
+          options={[
+            ...RANGES.map((n) => ({
+              id: n,
+              label: n === 1 ? t("todayShort") : n ? t("days", { n }) : t("allTime"),
+            })),
+            { id: "dates" as const, label: t("chooseDates") },
+          ]}
+          onChange={(next) => {
+            // Goes on from what is shown now.
+            if (next === "dates") setDates({ from: written(from), to: written(to) });
+            setRange(next);
+          }}
         />
+        {range === "dates" && (
+          <span className="dates">
+            {(["from", "to"] as const).map((end) => (
+              <TextField
+                key={end}
+                hideLabel
+                type="date"
+                label={t(end === "from" ? "dateFrom" : "dateTo")}
+                title={t(end === "from" ? "dateFrom" : "dateTo")}
+                max={written(today)}
+                value={dates[end]}
+                onChange={(event) => setDates({ ...dates, [end]: event.target.value })}
+              />
+            ))}
+          </span>
+        )}
         {accounts.length > 1 && (
           <Select hideLabel label={t("account")} value={account} onChange={(event) => setAccount(event.target.value)}>
             <option value="">{t("allAccounts")}</option>
@@ -192,7 +239,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
           <dl className="numbers">
             <div>
               <dt>{t("todayShort")}</dt>
-              <dd title={exact(all(today))}>{short(all(today))}</dd>
+              <dd title={exact(all(usedToday))}>{short(all(usedToday))}</dd>
             </div>
             <div>
               <dt>{t("tokensAll")}</dt>
