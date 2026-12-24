@@ -292,6 +292,8 @@ export type Task = {
   canceled: boolean;
   /** Why agy gave up, in its own words. Empty when it doesn't say. */
   failed: string | null;
+  /** It has ended, but its terminal is still open. */
+  open: boolean;
 };
 export type TalkTokens = { model: string; input: number; cached: number; output: number };
 export type TalkContent = {
