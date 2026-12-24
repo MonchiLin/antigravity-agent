@@ -7,6 +7,7 @@ pub mod again;
 pub mod agents;
 pub mod agy;
 pub mod alerts;
+pub mod alone;
 pub mod arguments;
 pub mod backup;
 pub mod commits;
