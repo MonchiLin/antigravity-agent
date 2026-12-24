@@ -438,6 +438,32 @@
   margin: 0;
 }
 
+.permission-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+.permission-list h3 {
+  margin: 0;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.permission-list > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+}
+
+.permission-list code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .more-folders {
   display: flex;
   flex-direction: column;

@@ -10,8 +10,8 @@ use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
     accounts, agy, alerts, backup, commits, copies, desktop, editors, health, history, lang,
-    launch, local, model, remote, report, rules, search, share, signin, switch, talks, tasks,
-    usage,
+    launch, local, model, permissions, remote, report, rules, search, share, signin, switch, talks,
+    tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -260,6 +260,34 @@ async fn write_rules(
     text: String,
 ) -> Result<()> {
     rules::write(&rules_folder(&app, &id)?, &name, &seen, &text)
+}
+
+/// What agy may do without asking as this account.
+#[tauri::command]
+async fn list_permissions(app: AppHandle, id: String) -> Result<Vec<permissions::Rule>> {
+    permissions::list(&store(&app).account_home(&accounts::find(core(&app), &id)?.id))
+}
+
+#[tauri::command]
+async fn add_permission(
+    app: AppHandle,
+    id: String,
+    effect: permissions::Effect,
+    rule: String,
+) -> Result<()> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    permissions::add(&home, effect, &rule)
+}
+
+#[tauri::command]
+async fn remove_permission(
+    app: AppHandle,
+    id: String,
+    effect: permissions::Effect,
+    rule: String,
+) -> Result<()> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    permissions::remove(&home, effect, &rule)
 }
 
 /// How agy starts in a project.
@@ -1242,6 +1270,9 @@ pub fn run() {
             tag_project,
             read_rules,
             write_rules,
+            list_permissions,
+            add_permission,
+            remove_permission,
             move_project,
             relocate_project,
             set_project_start,

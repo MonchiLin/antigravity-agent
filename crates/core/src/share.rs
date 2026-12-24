@@ -67,7 +67,7 @@ fn change(config: &Path, file: &Path, source: &str, on: bool) -> io::Result<()> 
 }
 
 /// A missing or empty file is a valid, empty configuration.
-fn read(file: &Path) -> io::Result<Map<String, Value>> {
+pub(crate) fn read(file: &Path) -> io::Result<Map<String, Value>> {
     match fs::read(file) {
         Ok(bytes) if bytes.trim_ascii().is_empty() => Ok(Map::new()),
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
@@ -76,7 +76,7 @@ fn read(file: &Path) -> io::Result<Map<String, Value>> {
     }
 }
 
-fn write(file: &Path, root: &Map<String, Value>) -> io::Result<()> {
+pub(crate) fn write(file: &Path, root: &Map<String, Value>) -> io::Result<()> {
     let next = file.with_extension("json.tmp");
     fs::write(&next, serde_json::to_vec_pretty(root)?)?;
     #[cfg(unix)]
