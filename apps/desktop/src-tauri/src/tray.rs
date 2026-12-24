@@ -54,6 +54,8 @@ pub fn rebuild(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         let app = &handle;
         mark(app);
+        #[cfg(target_os = "macos")]
+        write(app);
         let entries = entries(app);
         if *shell(app).tray_menu.lock().unwrap() == entries {
             return;
@@ -64,6 +66,24 @@ pub fn rebuild(app: &AppHandle) {
             }
         }
     });
+}
+
+/// Writes the quota of the chosen account next to the icon.
+#[cfg(target_os = "macos")]
+fn write(app: &AppHandle) {
+    let text = store(app).data().menu_bar();
+    let mut shown = shell(app).tray_text.lock().unwrap();
+    if *shown == text {
+        return;
+    }
+    // Without a text it has to be empty, or the old one stays.
+    let title = text.clone().unwrap_or_default();
+    if app
+        .tray_by_id(ID)
+        .is_some_and(|tray| tray.set_title(Some(title)).is_ok())
+    {
+        *shown = text;
+    }
 }
 
 /// Marks the icon while an account is nearly used up or needs the user, and says

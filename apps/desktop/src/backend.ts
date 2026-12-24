@@ -118,6 +118,8 @@ export type Settings = {
   /** The small window that stays in front of the others. */
   miniWindow: boolean;
   refreshMinutes: number;
+  /** On a Mac, the account whose quota is in the menu bar, "recent" for the one used last. */
+  menuBar: string | null;
   quotaAlerts: boolean;
   /** What is left in percent when a notification comes, first and last. Zero is off. */
   alertLevels: [number, number];

@@ -7,7 +7,7 @@ import { Notify, ProblemNote } from "../components/ui";
 import { type Key, languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { SECTIONS, type Section, useShell } from "../shell";
-import { pressed, readable, shortcut } from "../shortcuts";
+import { MAC, pressed, readable, shortcut } from "../shortcuts";
 import type { Updates } from "../updates";
 
 const names: Record<Section, Key> = {
@@ -276,6 +276,24 @@ export function Settings({ section = "general" }: { section?: Section }) {
                     <option value={0}>{t("never")}</option>
                   </Select>
                 </Option>
+                {MAC && (
+                  <Option label={t("menuBar")} hint={t("menuBarHint")}>
+                    <Select
+                      hideLabel
+                      label={t("menuBar")}
+                      value={state.accounts.some((a) => a.id === settings.menuBar) || settings.menuBar === "recent" ? (settings.menuBar ?? "") : ""}
+                      onChange={(event) => change({ menuBar: event.target.value || null })}
+                    >
+                      <option value="">{t("menuBarNone")}</option>
+                      <option value="recent">{t("menuBarRecent")}</option>
+                      {state.accounts.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Option>
+                )}
               </Options>
               <Options title={t("alerts")}>
                 <Switch
