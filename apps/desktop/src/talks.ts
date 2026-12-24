@@ -10,12 +10,27 @@ export const plainPath = (path: string) => {
 /** The folder that one in a working copy stands for: "app.copies/name/inside" for "app/inside". */
 const originOf = (path: string) => /^(.*[^/])\.copies\/[^/]+((?:\/.*)?)$/.exec(path)?.slice(1).join("");
 
+/** For a list of projects: each by its path, and what was found for folders so far. The
+ * usage has thousands of parts, but only a few folders. */
+const found = new WeakMap<Project[], { byPath: Map<string, Project>; byFolder: Map<string, Project | undefined> }>();
+
 /** The project a folder belongs to, also when it is in one of the project's copies. */
 export const projectOf = (projects: Project[], folder: string | null) => {
   if (folder === null) return undefined;
-  const at = (path: string | undefined) => projects.find((p) => plainPath(p.path) === path);
-  const path = plainPath(folder);
-  return at(path) ?? at(originOf(path));
+  let known = found.get(projects);
+  if (!known) {
+    // The first one counts, as in the list.
+    const byPath = new Map([...projects].reverse().map((p) => [plainPath(p.path), p]));
+    known = { byPath, byFolder: new Map() };
+    found.set(projects, known);
+  }
+  const { byPath, byFolder } = known;
+  if (!byFolder.has(folder)) {
+    const path = plainPath(folder);
+    const origin = originOf(path);
+    byFolder.set(folder, byPath.get(path) ?? (origin === undefined ? undefined : byPath.get(origin)));
+  }
+  return byFolder.get(folder);
 };
 
 /** What belongs together: a project with its copies, or a folder. */
