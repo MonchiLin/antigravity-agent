@@ -244,7 +244,7 @@ function TaskLine({ task }: { task: Task }) {
         </span>
       </Cell>
       <Cell end>
-        {over ? (
+        {over && !task.open ? (
           <IconButton small name={t("showTalk")} onClick={talk}>
             <MessageSquareText />
           </IconButton>
