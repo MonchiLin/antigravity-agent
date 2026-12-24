@@ -245,7 +245,7 @@ export function App() {
             <Keys onSearch={() => setOpen({ kind: "search" })} />
             <Frame sidebar={<Sidebar page={page} onSearch={() => setOpen({ kind: "search" })} />}>
               <div className="stage">
-                <div className="messages">
+                <div className="app-notes">
                   {state.recovery && (
                     <Note
                       kind="care"

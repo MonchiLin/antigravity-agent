@@ -1,4 +1,134 @@
-/* What the overview and the accounts need besides packages/ui. */
+/* What the pages need besides packages/ui. */
+
+/* The page, with what the app has to say above it */
+.stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-notes:not(:empty) {
+  display: grid;
+  gap: 8px;
+  padding: 8px 8px 0;
+}
+
+.app-notes:not(:empty) + .ui-page {
+  margin-top: 8px;
+}
+
+.sidebar-left {
+  min-width: 20px;
+  text-align: end;
+}
+
+.sidebar-left:not([data-level="enough"]) {
+  font-weight: 500;
+  color: var(--level);
+}
+
+/* The colour of an account in front of a hint */
+.hue {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+}
+
+/* Folders over the window */
+.dropping {
+  position: fixed;
+  inset: 10px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  font: var(--ui-text-title);
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ui-panel) 88%, transparent);
+  border: 2px dashed var(--ui-teal);
+  border-radius: var(--ui-round-panel);
+}
+
+.dropping p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The first steps */
+.guide {
+  margin: 4px 12px 16px;
+  padding: 12px 16px 16px;
+  background: color-mix(in srgb, var(--ui-ground) 46%, var(--ui-panel));
+  border-radius: var(--ui-round-box);
+}
+
+.guide > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+
+.guide :is(h2, h3) {
+  font-weight: 500;
+}
+
+.ui-page .guide ol {
+  padding: 0;
+  list-style: none;
+}
+
+.guide li {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.guide h3 {
+  font: 500 13px/22px var(--ui-font);
+}
+
+.guide li:not([aria-current]) h3,
+.guide p {
+  color: var(--ui-soft);
+}
+
+.guide li .ui-button {
+  margin-top: 8px;
+}
+
+.guide .mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  color: var(--ui-soft);
+  border: 1px solid var(--ui-soft);
+  border-radius: 50%;
+}
+
+.guide :is([aria-current], [data-done]) > .mark {
+  color: var(--ui-teal);
+  border-color: var(--ui-teal);
+}
+
+.guide [data-done] > .mark {
+  color: var(--ui-on-teal);
+  background: var(--ui-teal);
+}
+
+.guide .mark svg {
+  width: 13px;
+  height: 13px;
+}
+
 .need-icon,
 .line-icon,
 .work-icon {
@@ -233,6 +363,19 @@
   box-shadow: inset 0 0 0 1px var(--ui-edge);
 }
 
+/* A name comes before everything about it. 440px of the list, see layout.css in packages/ui */
+@container ui-list (max-width: 33.8462em) {
+  .ui-cell > strong ~ .best ~ small,
+  .two-rows > span:first-child:has(strong) > :is(small, .best),
+  .two-rows > span:has(.tag-small + small) > .tag-small {
+    display: none;
+  }
+}
+
+.two-rows > span {
+  overflow: hidden;
+}
+
 /* The end of a line gives way before the place it is about. */
 .two-rows > span > small.place {
   flex: none;
@@ -303,9 +446,16 @@
 
 /* Moving a line. The grip is as wide as its column. */
 .ui-line .grip {
+  display: grid;
+  place-items: center;
+  flex: none;
   width: 20px;
   height: 26px;
   margin: 0 -2px;
+  padding: 0;
+  touch-action: none;
+  cursor: grab;
+  border: 0;
   color: var(--ui-soft);
   background: none;
   border-radius: 6px;
@@ -327,7 +477,9 @@
 }
 
 .ui-line[data-dragged] {
+  position: relative;
   z-index: 3;
+  pointer-events: none;
   background: light-dark(#ffffff, #20282a);
   opacity: 1;
   /* Smaller, so the line under it can be seen. */
@@ -337,6 +489,7 @@
 
 .ui-line[data-drop] {
   outline: 2px solid var(--ui-teal);
+  outline-offset: -2px;
 }
 
 /* Page of an account */
@@ -705,8 +858,13 @@
   text-overflow: ellipsis;
 }
 
-.ui-line .context {
+.context {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
   gap: 4px;
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
   color: var(--ui-soft);
 }
 

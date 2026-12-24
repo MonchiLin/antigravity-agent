@@ -38,7 +38,7 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   const paced = accounts.some((a) => endOf(a, now) || typeof mainLimits(a).week?.pace === "number");
   const columns: Column[] = [
     ...(picked ? [{ id: "pick", width: "16px" }] : reorder ? [{ id: "grip", width: "16px" }] : []),
-    { id: "name", width: full ? "minmax(120px, 1.5fr)" : "minmax(130px, 1fr)" },
+    { id: "name", width: full ? "minmax(72px, 1.5fr)" : "minmax(80px, 1.5fr)" },
     { id: "short", width: "minmax(64px, 1.25fr)", title: t("shortLeft"), from: full ? 600 : 440 },
     { id: "week", width: "minmax(84px, 1.4fr)", title: t("weekLeft") },
     ...(other ? [{ id: "other", width: "48px", title: other, end: true, from: full ? 760 : 600 } as const] : []),

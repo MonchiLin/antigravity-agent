@@ -4,7 +4,7 @@ English | [简体中文](../README.md)
 
 Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, each kept separate. Work projects open with your work account and personal projects with your personal one.
 
-![Overview: what needs attention, the quota of each account and today's usage](screenshot.png)
+![Overview: what needs attention, the quota of each account, and the details of one of them](screenshot.png)
 
 ## Features
 

@@ -1,0 +1,38 @@
+/* What the whole window needs, before anything of packages/ui. */
+:root {
+  color-scheme: light dark;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+  background: var(--ui-ground);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  user-select: none;
+}
+
+:where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+}
+
+:where(svg) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}

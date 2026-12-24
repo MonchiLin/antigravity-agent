@@ -74,7 +74,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | 位置 | 内容 |
 |---|---|
 | `apps/desktop` | 桌面软件：`src` 是界面，`src-tauri` 是后端和命令行程序 |
-| `packages/ui` | 界面组件和颜色、字体等数值，规则见 [design.md](design.md)。不调用后端，也不知道账号、项目和额度。名称都以 `ui-` 开头，和旧样式互不影响 |
+| `packages/ui` | 界面组件和颜色、字体等数值，规则见 [design.md](design.md)。不调用后端，也不知道账号、项目和额度。样式和变量的名称都以 `ui-` 开头 |
 | `apps/gallery` | 组件预览页，在浏览器里查看，不随软件发布 |
 | `vscode` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 
@@ -104,6 +104,6 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `signin.rs`、`local.rs` | 两种登录方式 |
 | `window.rs` | 主窗口、置顶小窗（`Mini.tsx`）和托盘面板（`Panel.tsx`）。Linux 的托盘图标不报告点击，所以只有菜单。主窗口收到托盘 60 秒后释放，再次打开时重建；正在登录或有弹出窗口时不释放 |
 | `src/App.tsx`、`src/shell.ts` | 主窗口的外框：侧边栏、当前页面、消息和快捷键。状态来自后端的 `state` 事件，各页面用 `useShell` 读取 |
-| `src/app.css`、`src/styles.css` | 还没换新的页面用 `styles.css`，它在 `old` 层里，所以不会影响 `packages/ui` 的组件。页面全部换完后删掉 |
+| `src/app.css` | 依次引入 `base.css`（整个窗口的基础样式）、`packages/ui` 的样式和 `parts.css`（各页面需要、组件库没有的样式）。颜色和字体只用 `--ui-` 开头的变量 |
 | `src/pages/` | 每个页面一个文件，`Page` 类型列出所有页面 |
 | `src/quota.ts`、`src/format.ts` | 额度高低的判断，以及 token 和费用的合计与显示，所有页面共用 |
