@@ -242,6 +242,10 @@ pub struct QuotaBucket {
     /// too little to go by.
     #[serde(default)]
     pub pace: Option<f64>,
+    /// When Google gave back what was used before the reset, in seconds since 1970. It is
+    /// the time of the last check before that.
+    #[serde(default)]
+    pub refilled: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

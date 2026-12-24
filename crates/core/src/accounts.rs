@@ -432,7 +432,9 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
             Ok(quota) => {
                 // Kept up to date while turned off, so turning it on again
                 // doesn't bring up old news.
-                let all = alerts::update(&mut account.alerts, &quota.without(&hidden), levels);
+                let before = account.quota.as_ref().map(|quota| quota.updated_at);
+                let shown = quota.without(&hidden);
+                let all = alerts::update(&mut account.alerts, &shown, levels, before);
                 if wanted {
                     news = all;
                 }

@@ -1069,7 +1069,7 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
             for account in &mut data.accounts {
                 if let Some(quota) = &account.quota {
                     // The user has just seen what is left, so nothing of it is news.
-                    alerts::update(&mut account.alerts, &quota.without(&hidden), levels);
+                    alerts::update(&mut account.alerts, &quota.without(&hidden), levels, None);
                 }
             }
         }
