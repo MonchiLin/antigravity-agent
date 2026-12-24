@@ -196,6 +196,23 @@
   background: color-mix(in srgb, var(--ui-mid) 11%, transparent);
 }
 
+/* A button with a name in it. The name gives way, so the verb can always be read. */
+.named {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.named > span {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-line .named > span {
+  max-width: 92px;
+}
+
 /* The numbers next to it could not be checked for a while. */
 .old {
   display: inline-flex;

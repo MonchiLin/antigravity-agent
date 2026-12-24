@@ -58,7 +58,7 @@ import { FindBar } from "../components/FindBar";
 import { ContextParts, ContextRing } from "../components/Context";
 import { CopyButton, Markdown } from "../components/Markdown";
 import { allTags, TagField } from "../components/Tags";
-import { Notify, ProblemNote } from "../components/ui";
+import { Named, Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ShowAll, useFilters } from "../filters";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
@@ -625,7 +625,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
               disabled={!ready || !idle || account.paused || talk.folder === null}
               onClick={goOn}
             >
-              {t("continueAs", { name: account.name })}
+              <Named text="continueAs" name={account.name} />
             </Button>
           ) : (
             <Button
@@ -636,7 +636,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
               disabled={!state.app || account.paused}
               onClick={openApp}
             >
-              {t("continueInApp", { name: account.name })}
+              <Named text="continueInApp" name={account.name} />
             </Button>
           )}
           <Menu label={t("actions")} area={pane} items={items} />
