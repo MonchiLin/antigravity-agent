@@ -48,7 +48,7 @@ import {
 import { Diff } from "../components/Diff";
 import { FindBar } from "../components/FindBar";
 import { ContextRing } from "../components/Context";
-import { Markdown } from "../components/Markdown";
+import { CopyButton, Markdown } from "../components/Markdown";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
@@ -680,6 +680,9 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
       ) : (
         <p>{shown(block.text)}</p>
       )}
+      <span className="copy-message">
+        <CopyButton name={t("copyMessageText")} text={shown(block.text)} />
+      </span>
     </li>
   );
 }

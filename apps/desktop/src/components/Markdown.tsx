@@ -1,4 +1,32 @@
+import { IconButton } from "@antigravity-agent/ui";
+import { Copy } from "lucide-react";
 import { memo, type ReactNode } from "react";
+import { useI18n } from "../i18n";
+import { useShell } from "../shell";
+
+/** Copies exactly what it is given. */
+export function CopyButton({ name, text }: { name: string; text: string }) {
+  const { t } = useI18n();
+  const { copy } = useShell();
+  return (
+    <IconButton small name={name} onClick={() => copy(text, t("copied"))}>
+      <Copy />
+    </IconButton>
+  );
+}
+
+function Code({ text }: { text: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="code">
+      {/* biome-ignore lint: scrolls sideways, so the keyboard has to reach it */}
+      <pre tabIndex={0}>
+        <code>{text}</code>
+      </pre>
+      <CopyButton name={t("copyCode")} text={text} />
+    </div>
+  );
+}
 
 /** Code, bold and italic text, and links, which are only shown and never opened. */
 function inline(text: string): ReactNode[] {
@@ -32,12 +60,7 @@ function blocks(text: string): ReactNode[] {
     if (fence) {
       const from = ++i;
       while (i < lines.length && !lines[i].trim().startsWith(fence)) i++;
-      out.push(
-        // biome-ignore lint: scrolls sideways, so the keyboard has to reach it
-        <pre key={key} tabIndex={0}>
-          <code>{lines.slice(from, i).join("\n")}</code>
-        </pre>,
-      );
+      out.push(<Code key={key} text={lines.slice(from, i).join("\n")} />);
       i++;
       continue;
     }
