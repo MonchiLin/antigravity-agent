@@ -39,6 +39,7 @@ cargo fmt --all --check && cargo clippy --workspace --locked -- -D warnings
 1. 更新 `apps/desktop/package.json` 和 根目录 `Cargo.toml` 里的版本号，运行 `npm install` 和 `cargo check` 更新锁文件。试用版用 `2.0.0-beta.1` 这样的版本号。
 2. 合并后推送同名标签，例如 `v2.0.0-beta.1`。GitHub 会生成草稿，带 `-` 的版本标为预发布。
 3. 检查安装包和说明后，手动发布草稿。预发布版不会推送给已安装的用户。
+4. 发布后运行 `node .github/scripts/cask.mjs v2.0.0`，把 Homebrew 用的 `Casks/antigravity-agent.rb` 更新到这个版本，再提一个 PR。
 
 只想试构建时，手动运行 Release 工作流，它不会创建 Release。
 

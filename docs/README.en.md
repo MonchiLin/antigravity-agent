@@ -44,11 +44,11 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 ## Get started
 
 1. Install [Antigravity CLI](https://antigravity.google/download) (`agy`) 1.5.28 or later. It handles sign-in and quota. Install the desktop app too if you want to use it.
-2. Download Antigravity Agent from [Releases](https://github.com/MonchiLin/antigravity-agent/releases).
+2. Download Antigravity Agent from [Releases](https://github.com/MonchiLin/antigravity-agent/releases). On macOS you can also [use Homebrew](macos.md#homebrew).
 3. Select Add account, then use the sign-in `agy` already has on this computer or sign in to another Google account in your browser.
 4. Select Open App on an account to use the desktop app. To use `agy` in a terminal, add a project folder, choose its account, and select Open.
 
-If macOS won't open the app, see [Installing on macOS](macos.md).
+On macOS, run one command before you open the app for the first time. See [Installing on macOS](macos.md).
 
 ## How sign-ins are stored
 
