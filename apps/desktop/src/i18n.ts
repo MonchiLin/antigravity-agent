@@ -177,6 +177,8 @@ const en = {
   contextUsed: "Context {percent}% full ({used} of {limit})",
   contextFull: "Nearly full. A new conversation works better.",
   filesWritten: "Files changed ({n})",
+  showInFolder: "Show in folder",
+  fileActions: "Actions for {name}",
   toolsUsed: "Used tools: {n}",
   toolsFailed: "{n} failed",
   stepFailed: "failed",
@@ -614,6 +616,7 @@ const en = {
   "error.switch_failed": "Couldn't move the conversation, so nothing was changed",
   "error.project_missing": "This project no longer exists",
   "error.folder_missing": "Folder not found: {detail}",
+  "error.file_missing": "File not found: {detail}",
   "error.folder_taken": "{detail} already uses that folder",
   "error.not_a_folder": "Only folders can be added as projects",
   "error.args_quote": "A quotation mark in the arguments has no end",
@@ -831,6 +834,8 @@ const zhCN: Record<Key, string> = {
   contextUsed: "上下文已用 {percent}%（{used}/{limit}）",
   contextFull: "快满了，建议开始新的对话。",
   filesWritten: "改过的文件（{n}）",
+  showInFolder: "在文件夹中显示",
+  fileActions: "{name} 的操作",
   toolsUsed: "使用了 {n} 次工具",
   toolsFailed: "{n} 个失败",
   stepFailed: "失败",
@@ -1268,6 +1273,7 @@ const zhCN: Record<Key, string> = {
   "error.switch_failed": "无法转移对话，没有做任何更改",
   "error.project_missing": "这个项目已不存在",
   "error.folder_missing": "找不到文件夹：{detail}",
+  "error.file_missing": "找不到文件：{detail}",
   "error.folder_taken": "{detail} 已经在使用这个文件夹",
   "error.not_a_folder": "只能把文件夹添加为项目",
   "error.args_quote": "参数里的引号没有成对",
@@ -1483,6 +1489,8 @@ const zhTW: Record<Key, string> = {
   contextUsed: "上下文已用 {percent}%（{used}/{limit}）",
   contextFull: "快滿了，建議開始新的對話。",
   filesWritten: "改過的檔案（{n}）",
+  showInFolder: "在資料夾中顯示",
+  fileActions: "{name} 的操作",
   toolsUsed: "使用了 {n} 次工具",
   toolsFailed: "{n} 個失敗",
   stepFailed: "失敗",
@@ -1920,6 +1928,7 @@ const zhTW: Record<Key, string> = {
   "error.switch_failed": "無法轉移對話，沒有做任何更改",
   "error.project_missing": "這個專案已不存在",
   "error.folder_missing": "找不到資料夾：{detail}",
+  "error.file_missing": "找不到檔案：{detail}",
   "error.folder_taken": "{detail} 已經在使用這個資料夾",
   "error.not_a_folder": "只能將資料夾加入為專案",
   "error.args_quote": "參數裡的引號沒有成對",
@@ -1988,7 +1997,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "plugin_source", "folder_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["already_added", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

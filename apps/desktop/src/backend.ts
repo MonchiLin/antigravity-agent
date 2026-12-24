@@ -361,6 +361,9 @@ export const backend = {
   listTalks: () => invoke<Talk[]>("list_talks"),
   readTalk: ({ accountId, place, id }: Talk) =>
     invoke<TalkContent>("read_talk", { accountId, place, id }),
+  /** Opens a file the conversation changed, or shows where it is without an editor. */
+  openChangedFile: ({ accountId, place, id }: Talk, path: string, editor: string | null) =>
+    invoke<void>("open_changed_file", { accountId, place, id, path, editor }),
   exportTalk: ({ accountId, place, id, title }: Talk, path: string) =>
     invoke<void>("export_talk", { accountId, place, id, title, path }),
   /** Goes on with a conversation from the terminal, as the account that has it. */

@@ -108,6 +108,23 @@ pub fn open(real_home: &Path, id: &str, folder: &Path) -> Result<()> {
     if !folder.is_dir() {
         return Err(Problem::with("folder_missing", folder.display()));
     }
+    start(real_home, id, &[folder])
+}
+
+/// Opens a file, together with the folder of its project if there is one, so it doesn't
+/// end up in the window of another project.
+pub fn open_file(real_home: &Path, id: &str, folder: Option<&Path>, file: &Path) -> Result<()> {
+    if !file.is_file() {
+        return Err(Problem::with("file_missing", file.display()));
+    }
+    // The others take every path for a file or a project of its own.
+    let folders = ["vscode", "cursor", "windsurf", "vscodium", "zed", "sublime"];
+    let folder = folder.filter(|f| folders.contains(&id) && file.starts_with(f) && f.is_dir());
+    let paths: Vec<&Path> = folder.into_iter().chain([file]).collect();
+    start(real_home, id, &paths)
+}
+
+fn start(real_home: &Path, id: &str, paths: &[&Path]) -> Result<()> {
     let (_, program) = find(real_home)
         .into_iter()
         .find(|(editor, _)| editor.id == id)
@@ -120,7 +137,7 @@ pub fn open(real_home: &Path, id: &str, folder: &Path) -> Result<()> {
         Command::new(program)
     };
     let mut child = command
-        .arg(folder)
+        .args(paths)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

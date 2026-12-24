@@ -551,6 +551,46 @@ async fn open_folder(app: AppHandle, id: String) -> Result<()> {
         .map_err(|e| Problem::with("folder_failed", e))
 }
 
+/// Opens a file that the conversation changed in an editor, or shows where it is. The
+/// window only names it, so nothing else can be opened this way.
+#[tauri::command]
+async fn open_changed_file(
+    app: AppHandle,
+    account_id: String,
+    place: talks::Place,
+    id: String,
+    path: String,
+    editor: Option<String>,
+) -> Result<()> {
+    let account = accounts::find(core(&app), &account_id)?;
+    let home = store(&app).account_home(&account.id);
+    let known = talks::content(&home, place, &id)
+        .is_some_and(|content| content.files.iter().any(|(file, _)| *file == path));
+    if !known {
+        return Err(Problem::with("file_missing", &path));
+    }
+    let folder = talks::folders(&home.join(place.data()))
+        .unwrap_or_default()
+        .into_iter()
+        .find_map(|(talk, folder)| (talk == id).then(|| PathBuf::from(folder)));
+    let mut file = PathBuf::from(&path);
+    if let (true, Some(folder)) = (file.is_relative(), &folder) {
+        file = folder.join(file);
+    }
+    if !file.is_file() {
+        return Err(Problem::with("file_missing", &path));
+    }
+    match editor {
+        Some(editor) => {
+            editors::open_file(&store(&app).real_home, &editor, folder.as_deref(), &file)
+        }
+        None => app
+            .opener()
+            .reveal_item_in_dir(&file)
+            .map_err(|e| Problem::with("folder_failed", e)),
+    }
+}
+
 /// The page's own clipboard waits forever while the window is in the background.
 /// Runs on the main thread, because on Linux the text is gone with its owner.
 #[tauri::command]
@@ -1020,6 +1060,7 @@ pub fn run() {
             create_shortcut,
             list_editors,
             open_in_editor,
+            open_changed_file,
             copy_text,
             save_settings,
             detect_agy,
