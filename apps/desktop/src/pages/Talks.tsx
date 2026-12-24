@@ -18,6 +18,7 @@ import {
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
+  CalendarDays,
   ChevronRight,
   Copy,
   Code,
@@ -29,10 +30,11 @@ import {
   LoaderCircle,
   MessageSquareText,
   Play,
+  Search,
   Trash2,
   Users,
 } from "lucide-react";
-import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   backend,
   type Block,
@@ -44,6 +46,7 @@ import {
   toProblem,
 } from "../backend";
 import { Diff } from "../components/Diff";
+import { FindBar } from "../components/FindBar";
 import { ContextRing } from "../components/Context";
 import { Markdown } from "../components/Markdown";
 import { Notify, ProblemNote } from "../components/ui";
@@ -74,6 +77,15 @@ function span(t: Translate, language: Language, time: number, now: number): stri
   return new Date(time).toLocaleDateString(language, { year: "numeric", month: "long" });
 }
 
+/** Whether a time is in the chosen last days, or before all of them. */
+function inTime(when: string, time: number, today: number) {
+  if (!when) return true;
+  const days = when === "older" ? 30 : Number(when);
+  const start = new Date(today);
+  start.setDate(start.getDate() - days + 1);
+  return when === "older" ? time < start.getTime() : time >= start.getTime();
+}
+
 /** The conversations of all accounts, and one of them next to the list. */
 export function Talks({ id, account: from, folder: inside }: { id?: string; account?: string; folder?: string }) {
   const { t, language } = useI18n();
@@ -85,6 +97,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   const [account, setAccount] = useState(from ?? "");
   const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
   const [place, setPlace] = useState("");
+  const [when, setWhen] = useState("");
   const [most, setMost] = useState(STEP);
   const wanted = text.trim();
   const { found, problem: broken } = useFound(wanted);
@@ -100,6 +113,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
     return [...names].sort((a, b) => a[1].localeCompare(b[1], language));
   }, [talks, state.projects, language]);
 
+  const today = dayOf(now);
   const list = useMemo(
     () =>
       (talks ?? []).filter(
@@ -107,11 +121,12 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
           accounts.some((a) => a.id === talk.accountId) &&
           (!account || talk.accountId === account) &&
           (!place || talk.place === place) &&
+          inTime(when, changedAt(talk), today) &&
           (!folder ||
             (folder === "none" ? talk.folder === null : talk.folder !== null && plainPath(talk.folder) === folder)) &&
           (!wanted || found?.has(talk.id)),
       ),
-    [talks, accounts, account, place, folder, wanted, found],
+    [talks, accounts, account, place, when, today, folder, wanted, found],
   );
   const chosen = list.find((talk) => talk.id === id);
   const visible = list.slice(0, Math.max(most, list.findIndex((talk) => talk === chosen) + 1));
@@ -198,6 +213,20 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               onChange={setPlace}
             />
           )}
+          <Filter
+            small={!!chosen}
+            icon={<CalendarDays />}
+            label={t("lastUsed")}
+            value={when}
+            options={[
+              { id: "", label: t("anyTime") },
+              { id: "1", label: t("todayShort") },
+              { id: "7", label: t("lastDays", { n: 7 }) },
+              { id: "30", label: t("lastDays", { n: 30 }) },
+              { id: "older", label: t("olderDays", { n: 30 }) },
+            ]}
+            onChange={setWhen}
+          />
         </div>
       )}
       {broken && <ProblemNote problem={broken} />}
@@ -349,6 +378,24 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [whole, setWhole] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const text = useRef<HTMLDivElement>(null);
+  const search = () => {
+    // The earlier part is searched, too.
+    setWhole(true);
+    setFinding(true);
+  };
+  useEffect(() => {
+    const keys = (event: globalThis.KeyboardEvent) => {
+      const wanted = (event.ctrlKey || event.metaKey) && event.shiftKey && event.code === "KeyF";
+      if (!wanted || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      setWhole(true);
+      setFinding(true);
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
   const pane = useRef<HTMLElement>(null);
   const account = accounts.find((a) => a.id === talk.accountId);
   const project = projectOf(state.projects, talk.folder);
@@ -423,6 +470,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
       icon: <Folder />,
       onSelect: () => go({ name: "projects", id: project.id }),
     },
+    { label: `${t("findInTalk")} (${shortcut("Mod+Shift+F")})`, icon: <Search />, onSelect: search },
     { label: t("exportMarkdown"), icon: <Download />, onSelect: exportText },
     talk.folder !== null && {
       label: t("copyPath"),
@@ -501,7 +549,8 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
         </>
       }
     >
-      <div className="reading">
+      {finding && <FindBar area={text} version={content} onClose={() => setFinding(false)} />}
+      <div className="reading" ref={text} data-finding={finding || undefined}>
         {asking && (
           <Note
             title={t("deleteAsk", { n: 1 })}
@@ -540,11 +589,13 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             {t("showEarlier", { n: hidden })}
           </Button>
         )}
-        <ol className="said">
-          {blocks.slice(hidden).map((block, i) => (
-            <Said key={hidden + i} block={block} shown={shown} />
-          ))}
-        </ol>
+        <Finding value={finding}>
+          <ol className="said">
+            {blocks.slice(hidden).map((block, i) => (
+              <Said key={hidden + i} block={block} shown={shown} />
+            ))}
+          </ol>
+        </Finding>
         {content && blocks.length === 0 && <p className="details-note">{t("talkEmpty")}</p>}
       </div>
     </Details>
@@ -630,10 +681,14 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
   );
 }
 
+/** While a text is looked for, everything is there, also what is folded. */
+const Finding = createContext(false);
+
 /** One use of a tool. What it changed and why it failed can be opened. */
 function Step({ tool, shown }: { tool: Tool; shown: (text: string) => string }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = opened || useContext(Finding);
   const { name, about, failed, stopped, changes } = tool;
   const line = (
     <>
