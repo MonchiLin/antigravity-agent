@@ -446,6 +446,8 @@ pub struct Settings {
     pub account_alerts: bool,
     /// Notify when agy finishes a task or waits for an answer.
     pub task_alerts: bool,
+    /// The computer doesn't fall asleep by itself while agy works on a task.
+    pub stay_awake: bool,
     pub refresh_minutes: u64,
 }
 
@@ -476,6 +478,7 @@ impl Default for Settings {
             alert_levels: [25, 10],
             account_alerts: true,
             task_alerts: false,
+            stay_awake: false,
             hide_private: false,
             guide_done: false,
             hotkey: None,
@@ -603,6 +606,8 @@ pub struct Snapshot {
     pub tasks: Vec<Task>,
     /// Conversations that were open in terminals when the computer or this app ended.
     pub again: Vec<Again>,
+    /// Why the computer can't be kept from falling asleep.
+    pub awake: Option<Problem>,
 }
 
 /// What is known about the account an open app is signed in to.

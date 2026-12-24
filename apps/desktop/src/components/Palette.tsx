@@ -66,6 +66,7 @@ const SETTINGS: [Key, Section][] = [
   ["terminal", "general"],
   ["startAtLogin", "general"],
   ["closeToTray", "general"],
+  ["stayAwake", "general"],
   ["hotkey", "general"],
   ["theme", "look"],
   ["zoom", "look"],

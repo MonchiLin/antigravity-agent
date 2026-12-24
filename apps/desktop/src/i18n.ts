@@ -786,6 +786,8 @@ const en = {
   accountAlertsHint: "When one is signed out or suspended, or Google wants to verify it.",
   taskAlerts: "Notify me about tasks",
   taskAlertsHint: "When a task in a terminal ends after more than 15 seconds, or waits for your answer.",
+  stayAwake: "Keep the computer awake during tasks",
+  stayAwakeHint: "It doesn't fall asleep by itself while agy works. The screen still turns off, and closing the lid still works. A task that waits for you doesn't count.",
   switchMode: "When quota runs out",
   shownModels: "Show quota for",
   shownModelsHint: "Notifications, the tray and switching accounts only look at these.",
@@ -906,6 +908,7 @@ const en = {
   "error.copy_busy": "Something is still using the copy. Close its terminal and editor first.",
   "error.copy_git": "Git couldn't do it: {detail}",
   "error.copy_timeout": "Git took too long to answer",
+  "error.awake_refused": "This system doesn't let the app keep the computer awake: {detail}",
   "error.copy_link": "A link in the copy couldn't be deleted, so the copy wasn't removed: {detail}",
   "error.message_name": "Give the message a name",
   "error.message_taken": "There is already a message called {detail}",
@@ -1740,6 +1743,8 @@ const zhCN: Record<Key, string> = {
   accountAlertsHint: "账号退出登录、被停用或需要验证时提醒。",
   taskAlerts: "任务提醒",
   taskAlertsHint: "终端里的任务运行超过 15 秒后结束，或者停下来等你确认时提醒。",
+  stayAwake: "任务运行时不让电脑睡眠",
+  stayAwakeHint: "agy 工作时，电脑不会自动睡眠。屏幕照常关闭，合上盖子照常睡眠。等你确认的任务不算。",
   switchMode: "额度不足时",
   shownModels: "显示这些模型的额度",
   shownModelsHint: "提醒、托盘和换账号也只看这些。",
@@ -1860,6 +1865,7 @@ const zhCN: Record<Key, string> = {
   "error.copy_busy": "还有程序在使用这个副本，请先关闭它的终端和编辑器",
   "error.copy_git": "Git 没有成功：{detail}",
   "error.copy_timeout": "Git 响应超时",
+  "error.awake_refused": "系统不允许软件阻止电脑睡眠：{detail}",
   "error.copy_link": "副本里有一个链接删不掉，所以没有移除副本：{detail}",
   "error.message_name": "请给消息起个名称",
   "error.message_taken": "已经有叫 {detail} 的消息",
@@ -2692,6 +2698,8 @@ const zhTW: Record<Key, string> = {
   accountAlertsHint: "帳號登出、被停用或需要驗證時提醒。",
   taskAlerts: "任務提醒",
   taskAlertsHint: "終端機裡的任務執行超過 15 秒後結束，或者停下來等你確認時提醒。",
+  stayAwake: "任務執行時不讓電腦睡眠",
+  stayAwakeHint: "agy 工作時，電腦不會自動睡眠。螢幕照常關閉，闔上蓋子照常睡眠。等你確認的任務不算。",
   switchMode: "額度不足時",
   shownModels: "顯示這些模型的額度",
   shownModelsHint: "提醒、系統匣和換帳號也只看這些。",
@@ -2812,6 +2820,7 @@ const zhTW: Record<Key, string> = {
   "error.copy_busy": "還有程式在使用這個副本，請先關閉它的終端機和編輯器",
   "error.copy_git": "Git 沒有成功：{detail}",
   "error.copy_timeout": "Git 回應逾時",
+  "error.awake_refused": "系統不允許軟體阻止電腦睡眠：{detail}",
   "error.copy_link": "副本裡有一個連結刪不掉，所以沒有移除副本：{detail}",
   "error.message_name": "請給訊息取個名稱",
   "error.message_taken": "已經有叫 {detail} 的訊息",
@@ -2889,7 +2898,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

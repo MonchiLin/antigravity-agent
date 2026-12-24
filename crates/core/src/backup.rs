@@ -108,6 +108,7 @@ struct SettingsCopy {
     alert_levels: Option<[u8; 2]>,
     account_alerts: Option<bool>,
     task_alerts: Option<bool>,
+    stay_awake: Option<bool>,
     refresh_minutes: Option<u64>,
 }
 
@@ -185,6 +186,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
             alert_levels: Some(settings.alert_levels),
             account_alerts: Some(settings.account_alerts),
             task_alerts: Some(settings.task_alerts),
+            stay_awake: Some(settings.stay_awake),
             refresh_minutes: Some(settings.refresh_minutes),
         },
     };
@@ -328,6 +330,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
         old.alert_levels = new.alert_levels.unwrap_or(old.alert_levels);
         old.account_alerts = new.account_alerts.unwrap_or(old.account_alerts);
         old.task_alerts = new.task_alerts.unwrap_or(old.task_alerts);
+        old.stay_awake = new.stay_awake.unwrap_or(old.stay_awake);
         old.refresh_minutes = new.refresh_minutes.unwrap_or(old.refresh_minutes);
         Ok(Restored {
             accounts: fresh.len(),

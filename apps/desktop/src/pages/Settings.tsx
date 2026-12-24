@@ -186,6 +186,13 @@ export function Settings({ section = "general" }: { section?: Section }) {
                   checked={settings.closeToTray}
                   onChange={(closeToTray) => change({ closeToTray })}
                 />
+                <Switch
+                  label={t("stayAwake")}
+                  hint={t("stayAwakeHint")}
+                  checked={settings.stayAwake}
+                  onChange={(stayAwake) => change({ stayAwake })}
+                />
+                {settings.stayAwake && state.awake && <ProblemNote problem={state.awake} />}
                 <Option label={t("hotkey")} hint={settings.hotkey ? readable(settings.hotkey) : t("hotkeyNone")}>
                   {settings.hotkey && !recording && (
                     <Button onClick={() => change({ hotkey: null })}>{t("clear")}</Button>
