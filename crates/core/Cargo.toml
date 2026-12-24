@@ -9,16 +9,21 @@ edition.workspace = true
 [dependencies]
 base64 = "0.22"
 memchr = "2"
+os_info = { version = "3", default-features = false }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
+sys-locale = "0.3"
 time.workspace = true
 tokio.workspace = true
+trash = "5"
 url = "2"
 uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+junction = "1"
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

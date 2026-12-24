@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::model::{now, AgyInfo, AppAccount, Data, Model, Problem, Recovery, Result, Snapshot};
+use crate::signin::Session;
 use crate::tasks::Task;
 use crate::{accounts, agy, desktop, remote, switch, terminals};
 
@@ -36,6 +37,9 @@ pub struct Store {
     pub app_accounts: Mutex<HashMap<String, AppAccount>>,
     /// Accounts whose desktop app is open.
     pub running: Mutex<HashSet<String>>,
+    pub sign_in: tokio::sync::Mutex<Option<Session>>,
+    /// Google's page for the problem that ended the last sign-in.
+    pub sign_in_link: Mutex<Option<String>>,
     /// Models by account, with the time they were asked for.
     pub models: Mutex<HashMap<String, (u64, Vec<Model>)>>,
     /// Projects whose folder isn't there at the moment.
@@ -66,6 +70,8 @@ impl Store {
             plan_checks: Mutex::default(),
             app_accounts: Mutex::default(),
             running: Mutex::default(),
+            sign_in: tokio::sync::Mutex::default(),
+            sign_in_link: Mutex::default(),
             models: Mutex::default(),
             missing: Mutex::default(),
             unexplained: Mutex::default(),

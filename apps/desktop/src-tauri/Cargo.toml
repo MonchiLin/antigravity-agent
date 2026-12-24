@@ -18,12 +18,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 antigravity-agent-core.workspace = true
-base64 = "0.22"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
-os_info = { version = "3", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
-sys-locale = "0.3"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
@@ -35,14 +32,11 @@ tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 time.workspace = true
 tokio.workspace = true
-trash = "5"
 uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-junction = "1"
 tauri-winrt-notification = "0.8"
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

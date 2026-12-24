@@ -1,11 +1,11 @@
 //! One key combination that shows or hides the window from any program.
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use crate::model::{Problem, Result};
 use crate::store::store;
 use crate::window;
+use antigravity_agent_core::model::{Problem, Result};
 
 /// Uses this combination from now on, or none.
 pub fn set(app: &AppHandle, keys: Option<&str>) -> Result<()> {
@@ -29,10 +29,7 @@ pub fn restore(app: &AppHandle) {
     let keys = store(app).data().settings.hotkey.clone();
     if let Some(keys) = keys {
         if let Err(problem) = set(app, Some(&keys)) {
-            *app.state::<crate::store::Store>()
-                .unexplained
-                .lock()
-                .unwrap() = Some(problem);
+            *store(app).unexplained.lock().unwrap() = Some(problem);
         }
     }
 }

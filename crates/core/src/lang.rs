@@ -1,14 +1,13 @@
 //! Picks the language of texts shown outside the window. The window has its own
-//! in `src/i18n.ts`, which decides in the same way.
+//! in `apps/desktop/src/i18n.ts`, which decides in the same way.
 
-use tauri::AppHandle;
-
-use crate::store::store;
+use crate::core::Core;
 
 /// The text for the chosen language, out of English, Simplified and Traditional
 /// Chinese.
-pub fn pick<T>(app: &AppHandle, texts: [T; 3]) -> T {
-    let language = store(app)
+pub fn pick<T>(app: &Core, texts: [T; 3]) -> T {
+    let language = app
+        .store()
         .data()
         .settings
         .language

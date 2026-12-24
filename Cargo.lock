@@ -47,14 +47,10 @@ version = "2.0.0-beta.1"
 dependencies = [
  "antigravity-agent-core",
  "arboard",
- "base64 0.22.1",
- "junction",
  "libc",
  "notify-rust",
- "os_info",
  "serde",
  "serde_json",
- "sys-locale",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -68,10 +64,8 @@ dependencies = [
  "tauri-winrt-notification",
  "time",
  "tokio",
- "trash",
  "uuid",
  "windows",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -79,16 +73,21 @@ name = "antigravity-agent-core"
 version = "2.0.0-beta.1"
 dependencies = [
  "base64 0.22.1",
+ "junction",
  "libc",
  "memchr",
+ "os_info",
  "rusqlite",
  "serde",
  "serde_json",
+ "sys-locale",
  "time",
  "tokio",
+ "trash",
  "url",
  "uuid",
  "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

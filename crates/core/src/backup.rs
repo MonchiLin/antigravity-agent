@@ -6,14 +6,13 @@ use std::fs;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::accounts;
+use crate::core::Core;
 use crate::model::{
     AccountOrder, Model, PermissionMode, Problem, Project, ProjectOrder, Result, Theme,
 };
-use crate::store::{store, update};
 use crate::switch::plain;
 
 const KIND: &str = "antigravity-agent-backup";
@@ -97,8 +96,8 @@ pub struct Restored {
     projects: usize,
 }
 
-pub fn save(app: &AppHandle, path: &Path) -> Result<()> {
-    let data = store(app).data().clone();
+pub fn save(app: &Core, path: &Path) -> Result<()> {
+    let data = app.store().data().clone();
     let settings = data.settings;
     let backup = Backup {
         kind: KIND.into(),
@@ -150,7 +149,7 @@ pub fn save(app: &AppHandle, path: &Path) -> Result<()> {
 
 /// Adds what is missing. Accounts with the same name and projects in the same
 /// folder count as already there and stay as they are.
-pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
+pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
     let invalid = |e: &dyn std::fmt::Display| Problem::with("backup_invalid", e);
     let size = fs::metadata(path).map_err(|e| invalid(&e))?.len();
     if size > LARGEST {
@@ -166,7 +165,8 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
     }
 
     // Homes first: an account must not be listed without one.
-    let known: Vec<String> = store(app)
+    let known: Vec<String> = app
+        .store()
         .data()
         .accounts
         .iter()
@@ -180,11 +180,11 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<Restored> {
         }
         // A new ID, so that a made-up one can't point outside the accounts folder.
         let id = Uuid::new_v4().to_string();
-        store(app).create_home(&id)?;
+        app.store().create_home(&id)?;
         fresh.push((id, name, account));
     }
 
-    update(app, |data| {
+    app.update(|data| {
         let mut ids = std::collections::HashMap::new();
         for copy in &backup.accounts {
             let same = |a: &&crate::model::Account| {
