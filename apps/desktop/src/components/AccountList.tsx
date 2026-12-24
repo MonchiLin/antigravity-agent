@@ -4,7 +4,7 @@ import { type Account, type Bucket } from "../backend";
 import { describe, duration, moment, useI18n } from "../i18n";
 import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { isBlocked, left, needsUser, percent, wasReset } from "../quota";
+import { backAt, byQuota, isBlocked, isUsedUp, left, needsUser, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { OpenApp, useAccountMenu } from "./account";
 import { Grip } from "./ui";
@@ -32,8 +32,8 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   const { t } = useI18n();
   const { state, now, accounts: all } = useShell();
   const other = accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
-  const compared = all.filter((a) => left(a) >= 0);
-  const best = compared.length > 1 ? compared.reduce((a, b) => (left(b) > left(a) ? b : a)) : undefined;
+  const compared = all.filter((a) => left(a) !== null);
+  const first = compared.length > 1 ? compared.sort(byQuota)[0] : undefined;
   // Without a pace yet, the column would only take the room of the meters.
   const paced = accounts.some((a) => endOf(a, now) || typeof mainLimits(a).week?.pace === "number");
   const columns: Column[] = [
@@ -52,7 +52,7 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
         <AccountLine
           key={account.id}
           account={account}
-          best={account.id === best?.id}
+          first={account.id === first?.id}
           other={!!other}
           paced={paced}
           chosen={chosen === account.id}
@@ -66,9 +66,10 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   );
 }
 
-function AccountLine({ account, best, other, paced, chosen, full, picked, onOpen, reorder }: {
+function AccountLine({ account, first, other, paced, chosen, full, picked, onOpen, reorder }: {
   account: Account;
-  best: boolean;
+  /** The one to use next. */
+  first: boolean;
   other: boolean;
   paced: boolean;
   chosen: boolean;
@@ -116,7 +117,7 @@ function AccountLine({ account, best, other, paced, chosen, full, picked, onOpen
           <span className="two-rows">
             <span>
               <strong title={account.name}>{account.name}</strong>
-              {best && <Best />}
+              {first && <First account={account} />}
               {plan && <small>{plan}</small>}
             </span>
             <span>
@@ -136,7 +137,7 @@ function AccountLine({ account, best, other, paced, chosen, full, picked, onOpen
         ) : (
           <>
             <strong title={account.name}>{account.name}</strong>
-            {best ? <Best /> : plan && <small>{plan}</small>}
+            {first ? <First account={account} /> : plan && <small>{plan}</small>}
           </>
         )}
       </Cell>
@@ -196,12 +197,24 @@ function AccountMenu({ account, area }: { account: Account; area: RefObject<HTML
   return <Menu small label={t("accountActions", { name: account.name })} area={area} items={useAccountMenu(account)} />;
 }
 
-function Best() {
-  const { t } = useI18n();
+/** The account with the most left. With nothing left anywhere, it is the one that can be
+ * used again first. */
+function First({ account }: { account: Account }) {
+  const { t, language } = useI18n();
+  const { now } = useShell();
+  if (!isUsedUp(left(account) ?? 1))
+    return (
+      <span className="best" title={t("bestHint")}>
+        {t("best")}
+      </span>
+    );
+  const back = backAt(account);
   return (
-    <span className="best" title={t("bestHint")}>
-      {t("best")}
-    </span>
+    back && (
+      <span className="best" data-later="" title={t("backFirstHint", { at: moment(language, back, now) })}>
+        {t("backFirst")}
+      </span>
+    )
   );
 }
 

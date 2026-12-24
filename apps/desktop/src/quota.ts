@@ -45,12 +45,38 @@ export function health(account: Account): Health {
   return lowest !== undefined && lowest < LOW ? "low" : "ready";
 }
 
-/** What an account can still do. Accounts that can't be used come last. */
-export const left = (account: Account) =>
-  account.problem || account.paused ? -2 : (tightest(account.quota)?.bucket.remaining ?? -1);
+/** What an account had left at the last check, or nothing when it can't be used or all its
+ * limits were reset since then. */
+export const left = (account: Account): number | null =>
+  needsUser(account) || account.paused ? null : (tightest(account.quota)?.bucket.remaining ?? null);
 
 /** Rounded down, so an account never looks fuller than it is. */
 export const percent = (remaining: number) => Math.floor(remaining * 100);
+
+/** Whether it shows 0. A little less than 1% is no reason to choose an account. */
+export const isUsedUp = (remaining: number) => percent(remaining) < 1;
+
+/** When all limits that are used up will have been reset, or nothing while one doesn't
+ * say. */
+export function backAt({ quota }: Account): number | null {
+  const times = (quota?.groups ?? [])
+    .flatMap((group) => group.buckets)
+    .filter((bucket) => isUsedUp(bucket.remaining) && !wasReset(bucket))
+    .map(({ resetsAt }) => (resetsAt === null ? Number.NaN : Date.parse(resetsAt)));
+  const last = Math.max(...times);
+  return Number.isFinite(last) ? last : null;
+}
+
+/** The account with the most left first, which after a reset is everything. Those that are
+ * used up follow in the order in which they can be used again, and those that can't be used
+ * or were never checked come last. */
+export function byQuota(a: Account, b: Account): number {
+  const rest = (account: Account) =>
+    needsUser(account) || account.paused || !account.quota ? -1 : (left(account) ?? 1);
+  const [first, second] = [rest(a), rest(b)];
+  if (first < 0 || second < 0 || !isUsedUp(first) || !isUsedUp(second)) return second - first;
+  return (backAt(a) ?? Number.MAX_VALUE) - (backAt(b) ?? Number.MAX_VALUE);
+}
 
 export const level = (remaining: number) =>
   remaining < 0.1 ? "low" : remaining < 0.3 ? "medium" : "high";

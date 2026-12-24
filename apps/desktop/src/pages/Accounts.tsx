@@ -22,7 +22,7 @@ import { editOf } from "../components/AccountOptions";
 import { allTags } from "../components/Tags";
 import { Notify } from "../components/ui";
 import { moment, useI18n } from "../i18n";
-import { type Health, health, left, percent } from "../quota";
+import { byQuota, type Health, health, percent } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 
@@ -30,7 +30,7 @@ import { shortcut } from "../shortcuts";
 const MANY = 5;
 
 const byOrder = {
-  quota: (a: Account, b: Account) => left(b) - left(a),
+  quota: byQuota,
   recent: (a: Account, b: Account) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0),
 };
 
