@@ -11,7 +11,7 @@ use crate::terminals::windows_terminal;
 use crate::terminals::LINUX_TERMINALS;
 
 use crate::core::Core;
-use crate::model::{now, Problem, Result};
+use crate::model::{now, Account, Problem, Result};
 use crate::{accounts, agents, agy, copies, git, remote, share};
 
 #[derive(Clone, Copy)]
@@ -202,11 +202,7 @@ pub async fn open_as(
     let compact = agy::compact_at(project.compact_at);
     env.extend(compact.iter().map(|at| (agy::COMPACT, at.into())));
     share::refresh_mcp(&home, &app.store().real_home, &account)?;
-    let terminals = terminals();
-    let terminal = terminal
-        .filter(|id| terminals.iter().any(|t| t.id == id))
-        .or_else(|| terminals.first().map(|t| t.id.to_owned()))
-        .ok_or_else(|| Problem::new("terminal_missing"))?;
+    let terminal = self::terminal(terminal)?;
     let name = copies::project(std::slice::from_ref(&project), folder)
         .map_or_else(|| project.name.clone(), |(_, name)| name);
     let title = title(&name, &account.name);
@@ -277,7 +273,14 @@ pub async fn open_as(
         args.push(&first);
     }
     match place {
-        None => open(&terminal, &title, &binary, &args, &home, folder, &env),
+        None => open(
+            &terminal,
+            &title,
+            Some((&binary, &args)),
+            &home,
+            folder,
+            &env,
+        ),
         Some(place) => {
             let texts = remote::texts(app, &account);
             let (program, args) =
@@ -287,8 +290,7 @@ pub async fn open_as(
             open(
                 &terminal,
                 &title,
-                Path::new(program),
-                &args,
+                Some((Path::new(program), &args)),
                 &home,
                 &home,
                 &[],
@@ -308,12 +310,57 @@ pub async fn open_as(
     Ok(project.model.is_none() || model.is_some())
 }
 
+/// Opens a terminal in the folder of a project or of one of its copies, without agy. It is
+/// the user's own, except that Git commits as the project's account.
+pub fn open_shell(app: &Core, project_id: &str, copy: Option<&Path>) -> Result<()> {
+    let store = app.store();
+    let (project, chosen, account) = {
+        let data = store.data();
+        let project = data
+            .projects
+            .iter()
+            .find(|p| p.id == project_id)
+            .cloned()
+            .ok_or_else(|| Problem::new("project_missing"))?;
+        let mine = |a: &&Account| Some(&a.id) == project.account_id.as_ref();
+        let account = data.accounts.iter().find(mine).cloned();
+        (project, data.settings.terminal.clone(), account)
+    };
+    if remote::place(&project.path).is_some() {
+        return Err(Problem::new("remote_new_only"));
+    }
+    let folder = copy.unwrap_or(Path::new(&project.path));
+    if !folder.is_dir() {
+        return Err(Problem::with("folder_missing", folder.display()));
+    }
+    let (home, env) = match &account {
+        Some(account) => {
+            let home = store.account_home(&account.id);
+            let env = git::terminal(&home, &store.real_home, account)?;
+            (home, env)
+        }
+        None => (store.root.clone(), Vec::new()),
+    };
+    let title = folder.to_string_lossy().replace(';', ",");
+    open(&terminal(chosen)?, &title, None, &home, folder, &env)
+        .map_err(|e| Problem::with("terminal_failed", e))
+}
+
+/// The chosen terminal, or the first one if it is gone.
+fn terminal(chosen: Option<String>) -> Result<String> {
+    let terminals = terminals();
+    chosen
+        .filter(|id| terminals.iter().any(|t| t.id == id))
+        .or_else(|| terminals.first().map(|t| t.id.to_owned()))
+        .ok_or_else(|| Problem::new("terminal_missing"))
+}
+
+/// Without a program the terminal only has a shell, with everything the user has set.
 #[cfg(windows)]
 fn open(
     terminal: &str,
     title: &str,
-    binary: &Path,
-    args: &[&str],
+    program: Option<(&Path, &[&str])>,
     _home: &Path,
     folder: &Path,
     env: &[(&'static str, OsString)],
@@ -324,7 +371,7 @@ fn open(
     // Environment variables are set inside the shell: Windows Terminal may open
     // the tab in a process that is already running and has its own environment.
     let mut script = String::new();
-    for key in agy::UNSET {
+    for key in agy::UNSET.iter().filter(|_| program.is_some()) {
         script += &format!("Remove-Item Env:{key} -ErrorAction SilentlyContinue\n");
     }
     for (key, value) in env {
@@ -338,11 +385,13 @@ fn open(
         "Set-Location -LiteralPath {}\n",
         powershell_quote(&folder.to_string_lossy())
     );
-    script += &format!("& {}", powershell_quote(&binary.to_string_lossy()));
-    for arg in args {
-        script += &format!(" {}", powershell_quote(&native_argument(arg)));
+    if let Some((binary, args)) = program {
+        script += &format!("& {}", powershell_quote(&binary.to_string_lossy()));
+        for arg in args {
+            script += &format!(" {}", powershell_quote(&native_argument(arg)));
+        }
+        script.push('\n');
     }
-    script.push('\n');
     // The shell stays open, but the task is no longer in it.
     script += &format!(
         "\n$Host.UI.RawUI.WindowTitle = {}\n",
@@ -410,8 +459,7 @@ fn powershell_quote(text: &str) -> String {
 fn open(
     terminal: &str,
     title: &str,
-    binary: &Path,
-    args: &[&str],
+    program: Option<(&Path, &[&str])>,
     home: &Path,
     folder: &Path,
     env: &[(&'static str, OsString)],
@@ -420,7 +468,7 @@ fn open(
 
     let quote = |text: &str| format!("'{}'", text.replace('\'', r"'\''"));
     let mut script = String::from("#!/bin/sh\n");
-    for key in agy::UNSET {
+    for key in agy::UNSET.iter().filter(|_| program.is_some()) {
         script += &format!("unset {key}\n");
     }
     for (key, value) in env {
@@ -428,18 +476,26 @@ fn open(
     }
     script += &format!("printf '\\033]0;%s\\007' {}\n", quote(title));
     script += &format!("cd {} || exit 1\n", quote(&folder.to_string_lossy()));
-    script += &quote(&binary.to_string_lossy());
-    for arg in args {
-        script += &format!(" {}", quote(arg));
+    if let Some((binary, args)) = program {
+        script += &quote(&binary.to_string_lossy());
+        for arg in args {
+            script += &format!(" {}", quote(arg));
+        }
+        script.push('\n');
     }
-    script.push('\n');
     // Leave a shell open so errors stay readable. The task is no longer in it.
     script += &format!(
         "printf '\\033]0;%s\\007' {}\n",
         quote(&folder.to_string_lossy())
     );
     script += "exec \"${SHELL:-/bin/sh}\"\n";
-    let file = home.join("open.command");
+    // Not the same, or one could be replaced before its terminal has read it.
+    let name = if program.is_some() {
+        "open.command"
+    } else {
+        "shell.command"
+    };
+    let file = home.join(name);
     std::fs::write(&file, script)?;
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700))?;
 

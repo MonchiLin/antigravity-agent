@@ -12,6 +12,7 @@ import {
   PinOff,
   ScrollText,
   SlidersHorizontal,
+  SquareTerminal,
   X,
 } from "lucide-react";
 import { type FormEvent, useContext, useEffect, useId, useState } from "react";
@@ -187,6 +188,12 @@ export function useProjectMenu(project: Project) {
       disabled: missing,
       onSelect: () => run(() => backend.openInEditor(project.id, id)),
     })),
+    !isRemote(project.path) && {
+      label: t("openShell"),
+      icon: <SquareTerminal />,
+      disabled: missing,
+      onSelect: () => run(() => backend.openShell(project.id)),
+    },
     !onSsh(project.path) && {
       label: t("openInFiles"),
       icon: <FolderOpen />,
