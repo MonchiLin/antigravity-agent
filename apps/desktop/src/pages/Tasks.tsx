@@ -1,6 +1,7 @@
 import { Button, Cell, Empty, Group, IconButton, Letter, Line, List, Page, Switch } from "@antigravity-agent/ui";
 import {
   AppWindow,
+  CircleAlert,
   CircleCheck,
   CircleSlash,
   ListChecks,
@@ -203,11 +204,12 @@ function TaskLine({ task }: { task: Task }) {
   const talk = () => go({ name: "talks", id: task.id });
   const place =
     task.folder === null ? null : (project?.name ?? folderName(task.folder));
-  const Icon = waits ? ListChecks : !over ? LoaderCircle : task.canceled ? CircleSlash : CircleCheck;
+  const failed = over && task.failed !== null;
+  const Icon = waits ? ListChecks : !over ? LoaderCircle : failed ? CircleAlert : task.canceled ? CircleSlash : CircleCheck;
   return (
     <Line name={`${t("showTalk")}: ${title}`} open={talk}>
       <Cell>
-        <Icon className={waits ? "need-icon" : over ? "line-icon" : "work-icon"} />
+        <Icon data-bad={failed || undefined} className={waits || failed ? "need-icon" : over ? "line-icon" : "work-icon"} />
         <span className="two-rows">
           <span>
             <strong title={title}>{title}</strong>
@@ -219,6 +221,7 @@ function TaskLine({ task }: { task: Task }) {
               </small>
             )}
             {elsewhere && <Smartphone className="line-icon" aria-label={t("onPhone")} />}
+            {failed && task.failed && <small title={shown(task.failed)}>{shown(task.failed)}</small>}
             {task.doing && (
               <small>
                 <Doing task={task} />
@@ -232,11 +235,11 @@ function TaskLine({ task }: { task: Task }) {
         <span title={account.name}>{account.name}</span>
       </Cell>
       <Cell soft from={440}>
-        <span className={waits ? "soon" : over ? undefined : "at-work"}>
+        <span className={failed ? "bad" : waits ? "soon" : over ? undefined : "at-work"}>
           {waits
             ? t("waitsFor", { time: duration(language, Math.max(0, now - changed)) })
             : over
-              ? `${t(task.canceled ? "taskCanceled" : "taskDone")} · ${ago(language, changed / 1000, now)}`
+              ? `${t(failed ? "taskFailed" : task.canceled ? "taskCanceled" : "taskDone")} · ${ago(language, changed / 1000, now)}`
               : t("worksFor", { time: duration(language, Math.max(0, now - task.since * 1000)) })}
         </span>
       </Cell>
