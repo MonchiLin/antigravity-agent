@@ -2,8 +2,8 @@
 //! reads, and nothing leaves this computer.
 
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{self, File};
-use std::io::{BufRead, BufReader};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -53,6 +53,71 @@ struct Answer {
     output_tokens: u64,
 }
 
+/// In the account's folder, so it goes away together with the account.
+const DELETED: &str = "usage-of-deleted.jsonl";
+
+/// What a deleted conversation used. No title and no text.
+#[derive(Serialize, Deserialize)]
+struct Deleted {
+    id: String,
+    folder: Option<String>,
+    starter: Option<String>,
+    since: i64,
+    answers: Vec<Tokens>,
+}
+
+/// Saves what these conversations of the terminal used, before their transcripts are
+/// deleted. One that is saved twice still counts once.
+pub fn keep(home: &Path, ids: &[String]) -> io::Result<()> {
+    let data = home.join(Place::Terminal.data());
+    let mut folders: HashMap<String, String> = talks::folders(&data)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    let mut starters: HashMap<String, String> = talks::starters(&data)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    let mut text = String::new();
+    for id in ids {
+        let folder = data.join("brain").join(id);
+        let answers = read(&folder);
+        if answers.is_empty() {
+            continue;
+        }
+        let deleted = Deleted {
+            folder: folders.remove(id),
+            starter: starters.remove(id),
+            since: made(&folder),
+            answers: answers.to_vec(),
+            id: id.clone(),
+        };
+        text += &serde_json::to_string(&deleted)?;
+        text.push('\n');
+    }
+    if text.is_empty() {
+        return Ok(());
+    }
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(home.join(DELETED))?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
+
+/// Those of an account, given the folder of one of its places.
+fn deleted(data: &Path) -> Vec<Deleted> {
+    let home = data
+        .ancestors()
+        .nth(Path::new(Place::Terminal.data()).components().count());
+    home.and_then(|home| fs::read_to_string(home.join(DELETED)).ok())
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect()
+}
+
 /// One answer, and the copy of the conversation it is counted for.
 struct Counted {
     owner: usize,
@@ -61,7 +126,7 @@ struct Counted {
 }
 
 /// What is needed of an answer.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Tokens {
     at: i64,
     step: u64,
@@ -158,11 +223,28 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
             folders.entry(id).or_insert(folder);
         }
         starters.extend(talks::starters(data).unwrap_or_default());
-        for entry in fs::read_dir(data.join("brain")).into_iter().flatten() {
-            let Ok(entry) = entry else { continue };
-            let since = made(&entry.path());
+        let mut found: Vec<(String, i64, Arc<[Tokens]>)> = Vec::new();
+        for entry in fs::read_dir(data.join("brain"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
             let id = entry.file_name().to_string_lossy().into_owned();
-            for answer in read(&entry.path()).iter() {
+            found.push((id, made(&entry.path()), read(&entry.path())));
+        }
+        if data.ends_with(Place::Terminal.data()) && !is_other(owner) {
+            for gone in deleted(data) {
+                if let Some(folder) = gone.folder {
+                    folders.entry(gone.id.clone()).or_insert(folder);
+                }
+                if let Some(starter) = gone.starter {
+                    starters.entry(gone.id.clone()).or_insert(starter);
+                }
+                found.push((gone.id, gone.since, gone.answers.into()));
+            }
+        }
+        for (id, since, tokens) in found {
+            for answer in tokens.iter() {
                 let at = answer.at;
                 let new = Counted {
                     owner,

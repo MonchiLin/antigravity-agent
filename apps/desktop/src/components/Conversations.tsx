@@ -33,6 +33,17 @@ export function Conversations({ account }: { account: Account }) {
   const [asking, setAsking] = useState(false);
   /** Asked before the originals are deleted. */
   const [clearing, setClearing] = useState(false);
+  const [leftovers, setLeftovers] = useState({ count: 0, bytes: 0 });
+  /** Asked before those are deleted. */
+  const [sweeping, setSweeping] = useState(false);
+  // biome-ignore lint: what is left can change with the list
+  useEffect(() => {
+    let current = true;
+    backend.countLeftovers(account.id).then((found) => current && setLeftovers(found), () => {});
+    return () => {
+      current = false;
+    };
+  }, [account.id, list]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -84,6 +95,7 @@ export function Conversations({ account }: { account: Account }) {
     }
     await backend.listConversations(account.id).then(setList, () => {});
     setClearing(false);
+    setSweeping(false);
     setBusy(false);
   };
   const shrink = () =>
@@ -114,6 +126,28 @@ export function Conversations({ account }: { account: Account }) {
       </div>
       {!list && !problem && <p className="details-note">{t("loading")}</p>}
       {list?.length === 0 && <Empty title={t("noConversations")} />}
+      {list && leftovers.count > 0 && (
+        <div className="tab-head" role={sweeping ? "alert" : undefined}>
+          <p>{t(sweeping ? "leftoversAsk" : "leftovers", { n: leftovers.count, size: sizeText(leftovers.bytes) })}</p>
+          {sweeping && (
+            <Button small disabled={busy} onClick={() => setSweeping(false)}>
+              {t("cancel")}
+            </Button>
+          )}
+          <Button
+            small
+            kind={sweeping ? "danger" : undefined}
+            disabled={busy}
+            onClick={() =>
+              sweeping
+                ? act(() => backend.deleteLeftovers(account.id).then(() => t("leftoversDeleted")))
+                : setSweeping(true)
+            }
+          >
+            {t(sweeping ? "deleteForGood" : "deleteThese")}
+          </Button>
+        </div>
+      )}
       {list && list.length > 0 && (
         <>
           <div className="tab-head" role="group" aria-label={t("olderThan")}>
