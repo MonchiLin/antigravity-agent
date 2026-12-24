@@ -52,6 +52,7 @@ const MANAGED: &[&str] = &[
     "hub",
     "server",
     "prompt-interactive",
+    "remote-control",
     "i",
 ];
 
@@ -221,6 +222,10 @@ pub async fn open_as(
     // Next to a model agy refuses it. One the user typed comes later and wins.
     if let (None, Some(effort)) = (&project.model, project.effort) {
         args.extend(["--effort", effort.flag()]);
+    }
+    // Its web page is reachable by itself, so there it isn't needed.
+    if project.remote_control && !matches!(start, Start::Browser) {
+        args.push("--remote-control");
     }
     args.extend(more.iter().map(String::as_str));
     // One word, so a message that begins with a dash isn't taken for an argument.

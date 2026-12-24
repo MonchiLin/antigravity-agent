@@ -251,6 +251,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                     .filter(|m| crate::agy::valid_model(&m.id)),
                 mode: copy.mode,
                 effort: copy.effort,
+                remote_control: false,
                 // Could make agy do more than the user expects from a list of names.
                 args: String::new(),
             });

@@ -153,6 +153,7 @@ fn save_project(app: &AppHandle, path: String) -> Result<String> {
             model: None,
             mode: None,
             effort: None,
+            remote_control: false,
             args: String::new(),
         };
         let id = project.id.clone();
@@ -266,6 +267,7 @@ async fn set_project_start(
     model: Option<Model>,
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
+    remote_control: bool,
     args: String,
 ) -> Result<()> {
     let args = args.trim().to_owned();
@@ -279,6 +281,7 @@ async fn set_project_start(
             .ok_or_else(|| Problem::new("project_missing"))?;
         // A chosen model has its effort in its name.
         project.effort = effort.filter(|_| model.is_none());
+        project.remote_control = remote_control;
         (project.model, project.mode, project.args) = (model, mode, args);
         Ok(())
     })

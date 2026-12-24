@@ -14,6 +14,8 @@ import { HeatMap } from "./HeatMap";
 import { allTags, TagField } from "./Tags";
 import { AccountPicker, EFFORT, ProjectNotes, useProjectMenu } from "./project";
 
+/** Google's page that lists the computers of the account. */
+const REMOTE = "https://antigravity.google.com";
 const WEEKS = 20;
 const STEP = 20;
 
@@ -27,7 +29,7 @@ const MODES = { plan: "modePlan", "accept-edits": "modeEdits", auto: "modeAuto" 
 export function ProjectDetails({ project, used, onClose }: { project: Project; used: Used[]; onClose: () => void }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
-  const { accounts, state, ready, now, open, openWith, run } = useShell();
+  const { accounts, state, ready, now, open, openWith, run, copy } = useShell();
   const [opening, setOpening] = useState(false);
   const { change, windows } = useProjectMenu(project);
   const account = accounts.find((a) => a.id === project.accountId);
@@ -98,6 +100,17 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
           )}
           <dt>{t("permissionMode")}</dt>
           <dd>{project.mode ? t(MODES[project.mode]) : t("modelDefault")}</dd>
+          {project.remoteControl && (
+            <>
+              <dt>{t("remoteControl")}</dt>
+              <dd>
+                {t("remoteControlOn")}{" "}
+                <Button small kind="quiet" onClick={() => copy(REMOTE, t("addressCopied"))}>
+                  {t("copyAddress")}
+                </Button>
+              </dd>
+            </>
+          )}
           {project.args && (
             <>
               <dt>{t("moreArgs")}</dt>
