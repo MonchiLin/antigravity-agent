@@ -12,7 +12,7 @@ import {
 } from "@antigravity-agent/ui";
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
 import { AppWindow, Download } from "lucide-react";
-import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Problem, toProblem, type Used } from "../backend";
 import { Bars, grouped, later, periods, sumOf } from "../components/Bars";
 import { HeatMap } from "../components/HeatMap";
@@ -23,7 +23,7 @@ import { cost, usePrices } from "../prices";
 import { isOther, ownersOf } from "../owners";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
-import { folderName, plainPath, projectOf, useTalks } from "../talks";
+import { folderName, placeOf, plainPath, projectOf, useTalks } from "../talks";
 
 /** In days, or 0 for everything. */
 const RANGES = [1, 7, 30, 90, 0];
@@ -43,8 +43,6 @@ const WEEKS = 26;
 /** Conversations that are listed at first, and how many more each time. */
 const TALKS = 5;
 
-/** Conversations without a folder are kept apart. */
-const folderKey = (used: Used) => (used.folder === null ? "none" : plainPath(used.folder));
 /** One field of a CSV file. */
 function field(value: string | number): string {
   const text = String(value);
@@ -68,6 +66,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const [model, setModel] = useState("");
   const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
 
+  const { projects } = state;
+  /** Conversations without a folder are kept apart, those of a copy count for its project. */
+  const folderKey = useCallback(
+    (used: Used) => (used.folder === null ? "none" : placeOf(projects, used.folder)),
+    [projects],
+  );
   const { usageEverywhere } = state.settings;
   const owners = ownersOf(accounts, t);
   // biome-ignore lint: the core answers with other conversations then
@@ -103,7 +107,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
     );
     const inside = wanted.filter((u) => u.at * 1000 >= from && u.at * 1000 < end);
     return { list, step, wanted, inside, bars: grouped(inside, (u) => place(u.at * 1000)) };
-  }, [used, from, to, account, model, folder]);
+  }, [used, from, to, account, model, folder, folderKey]);
 
   const prices = usePrices();
   const inYuan = state.settings.yuan;

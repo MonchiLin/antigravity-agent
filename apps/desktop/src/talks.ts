@@ -7,10 +7,19 @@ export const plainPath = (path: string) => {
   return /^[a-z]:/i.test(plain) || plain.startsWith("//") ? plain.toLowerCase() : plain;
 };
 
+/** The folder that one in a working copy stands for: "app.copies/name/inside" for "app/inside". */
+const originOf = (path: string) => /^(.*[^/])\.copies\/[^/]+((?:\/.*)?)$/.exec(path)?.slice(1).join("");
+
+/** The project a folder belongs to, also when it is in one of the project's copies. */
 export const projectOf = (projects: Project[], folder: string | null) => {
-  const wanted = folder === null ? null : plainPath(folder);
-  return wanted === null ? undefined : projects.find((p) => plainPath(p.path) === wanted);
+  if (folder === null) return undefined;
+  const at = (path: string | undefined) => projects.find((p) => plainPath(p.path) === path);
+  const path = plainPath(folder);
+  return at(path) ?? at(originOf(path));
 };
+
+/** What belongs together: a project with its copies, or a folder. */
+export const placeOf = (projects: Project[], folder: string) => plainPath(projectOf(projects, folder)?.path ?? folder);
 
 export const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder;
 

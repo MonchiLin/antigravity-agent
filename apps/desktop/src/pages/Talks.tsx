@@ -56,7 +56,7 @@ import { cost, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
-import { changedAt, folderName, plainPath, projectOf, useTalks } from "../talks";
+import { changedAt, folderName, placeOf, plainPath, projectOf, useTalks } from "../talks";
 
 const DAY = 86_400_000;
 /** More are added when the end of the list comes into sight. */
@@ -105,9 +105,9 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   const folders = useMemo(() => {
     const names = new Map<string, string>();
     for (const talk of talks ?? [])
-      if (talk.folder !== null && !names.has(plainPath(talk.folder)))
+      if (talk.folder !== null && !names.has(placeOf(state.projects, talk.folder)))
         names.set(
-          plainPath(talk.folder),
+          placeOf(state.projects, talk.folder),
           projectOf(state.projects, talk.folder)?.name ?? folderName(talk.folder),
         );
     return [...names].sort((a, b) => a[1].localeCompare(b[1], language));
@@ -123,10 +123,12 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
           (!place || talk.place === place) &&
           inTime(when, changedAt(talk), today) &&
           (!folder ||
-            (folder === "none" ? talk.folder === null : talk.folder !== null && plainPath(talk.folder) === folder)) &&
+            (folder === "none"
+              ? talk.folder === null
+              : talk.folder !== null && placeOf(state.projects, talk.folder) === folder)) &&
           (!wanted || found?.has(talk.id)),
       ),
-    [talks, accounts, account, place, when, today, folder, wanted, found],
+    [talks, accounts, state.projects, account, place, when, today, folder, wanted, found],
   );
   const chosen = list.find((talk) => talk.id === id);
   const visible = list.slice(0, Math.max(most, list.findIndex((talk) => talk === chosen) + 1));

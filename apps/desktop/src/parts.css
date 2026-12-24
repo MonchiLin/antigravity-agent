@@ -438,6 +438,19 @@
   margin: 0;
 }
 
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+
+.copy > .two-rows {
+  flex: 1;
+  min-width: 0;
+}
+
 .extra-add {
   padding: 8px 0;
 }

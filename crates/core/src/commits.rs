@@ -20,7 +20,7 @@ const MOST_TEXT: usize = 100_000;
 const MOST_FILES: usize = 200;
 
 /// A repository can name programs that git then runs. None of them is needed.
-fn git(folder: &Path, filters: &[String]) -> Command {
+pub(crate) fn git(folder: &Path, filters: &[String]) -> Command {
     let mut command = Command::new("git");
     command
         .arg("-C")
@@ -59,7 +59,7 @@ async fn read(mut command: Command) -> Option<Vec<u8>> {
 }
 
 /// The filters git would run to compare the files on the disk. None when that isn't known.
-async fn filters(folder: &Path) -> Option<Vec<String>> {
+pub(crate) async fn filters(folder: &Path) -> Option<Vec<String>> {
     let mut command = git(folder, &[]);
     command.args(["config", "--name-only", "-z", "--get-regexp", "^filter\\."]);
     let output = tokio::time::timeout(LONGEST, command.output())
