@@ -1,5 +1,5 @@
 import { Button, Dialog, IconButton, Note, Select, TextField } from "@antigravity-agent/ui";
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { type Account, backend, type Effect, type PermissionRule, type Problem, toProblem } from "../backend";
 import { useI18n } from "../i18n";
@@ -20,7 +20,13 @@ const KINDS = [
 ] as const;
 /** The whole computer or everything of a kind. */
 const everything = (target: string) => /^(\*|regex:\s*\(?\.[*+]\)?|\/|[a-z]:[\\/]?)$/i.test(target.trim());
-const windows = navigator.userAgent.includes("Windows");
+
+/** The kind of a rule in the user's words, and what it is about. */
+function parts(rule: string) {
+  const [, action, target] = /^(\w+)\((.*)\)$/s.exec(rule) ?? [];
+  const kind = KINDS.find(([id]) => id === action);
+  return kind && target ? ([kind[1], target] as const) : ([null, rule] as const);
+}
 
 /** What agy may do without asking when it runs as this account. Each change is saved at once. */
 export function PermissionsDialog({ account, onClose }: { account: Account; onClose: () => void }) {
@@ -67,7 +73,6 @@ export function PermissionsDialog({ account, onClose }: { account: Account; onCl
     <Dialog wide title={t("permissionsTitle", { name: account.name })} close={t("close")} onClose={onClose}>
       {problem && <ProblemNote problem={problem} />}
       <p>{t("permissionsText")}</p>
-      {windows && <p className="details-note">{t("permissionsWindows")}</p>}
       {rules && (
         <form className="permission-add" onSubmit={add}>
           <Select
@@ -98,19 +103,22 @@ export function PermissionsDialog({ account, onClose }: { account: Account; onCl
               </option>
             ))}
           </Select>
-          <TextField
-            label={t("permissionTarget")}
-            placeholder={KINDS.find(([id]) => id === kind)?.[2]}
-            maxLength={900}
-            value={target}
-            onChange={(event) => {
-              setTarget(event.target.value);
-              setAsking(false);
-            }}
-          />
-          <Button type="submit" busy={busy} disabled={!target.trim()}>
-            {t("add")}
-          </Button>
+          <div>
+            <TextField
+              label={t("permissionTarget")}
+              placeholder={KINDS.find(([id]) => id === kind)?.[2]}
+              hint={kind === "command" ? t("permissionStart") : undefined}
+              maxLength={300}
+              value={target}
+              onChange={(event) => {
+                setTarget(event.target.value);
+                setAsking(false);
+              }}
+            />
+            <Button type="submit" busy={busy} disabled={!target.trim()}>
+              {t("add")}
+            </Button>
+          </div>
         </form>
       )}
       {asking && (
@@ -135,19 +143,41 @@ export function PermissionsDialog({ account, onClose }: { account: Account; onCl
             <section key={id} className="permission-list" aria-label={t(name)}>
               <h3>{t(name)}</h3>
               {mine.length === 0 && <p className="details-note">{t("extrasNone")}</p>}
-              {mine.map(({ rule }) => (
-                <div key={rule}>
-                  <code>{shown(rule)}</code>
-                  <IconButton
-                    small
-                    name={t("removeNamed", { name: shown(rule) })}
-                    disabled={busy}
-                    onClick={() => act(() => backend.removePermission(account.id, id, rule))}
-                  >
-                    <X />
-                  </IconButton>
-                </div>
-              ))}
+              {mine.map(({ rule, shown: written, flaw, instead }) => {
+                const [name, target] = parts(written);
+                return (
+                  <div key={rule}>
+                    <span>
+                      {name && <span>{t(name)}</span>}
+                      <code>{shown(target)}</code>
+                      {flaw && (
+                        <small data-care={instead ? "" : undefined}>
+                          {instead && <TriangleAlert />}
+                          {t(flaw === "exact" ? "permissionExact" : id === "allow" ? "permissionLoose" : "permissionLeaky")}
+                        </small>
+                      )}
+                    </span>
+                    {instead && (
+                      <Button
+                        small
+                        aria-label={`${t("permissionFix")}: ${shown(written)}`}
+                        disabled={busy}
+                        onClick={() => act(() => backend.addPermission(account.id, id, instead))}
+                      >
+                        {t("permissionFix")}
+                      </Button>
+                    )}
+                    <IconButton
+                      small
+                      name={t("removeNamed", { name: shown(written) })}
+                      disabled={busy}
+                      onClick={() => act(() => backend.removePermission(account.id, id, rule))}
+                    >
+                      <X />
+                    </IconButton>
+                  </div>
+                );
+              })}
             </section>
           );
         })}

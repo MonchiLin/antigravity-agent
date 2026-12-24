@@ -107,6 +107,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `messages.rs` | 用户保存的第一句话，全部项目通用或只属于一个项目，也写进备份。只填进对话框，从不自动发送 |
 | `plugins.rs` | 找出插件会自动运行的命令：`hooks.json`、`mcp_config.json`、`mcp.json` 和 `sidecars`。`agy plugin install` 装完就启用，所以带命令的插件由这里先关掉，用户看过命令再启用。重装时内容没变、原来已启用的不再问 |
 | `permissions.rs` | 账号在终端里的权限规则：读写账号自己的 `.gemini/antigravity-cli/settings.json` 里的 `permissions`。每次改动前重新读取，其他设置和不认识的规则原样保留，读不懂的文件不覆盖 |
+| `command_rules.rs` | Windows 上 `agy` 拿命令规则和整行命令比较，`git push` 拦不住 `git push origin`。这里把用户写的命令换成能起作用的 `regex:`，显示时再换回来。禁止和先询问在整行里找这个命令，允许只接受不会再运行其他命令的一行 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
 | `commits.rs` | 用用户自己的 git 读取项目最近的提交、每次提交的改动和还没提交的改动，只读，并关掉仓库配置里会启动其他程序的选项。比较磁盘上的文件时 git 会运行仓库指定的过滤器，所以先读出名称再逐个清空，读不出来就不比较 |
 | `copies.rs` | 项目的工作副本：在仓库旁边的 `<仓库>.copies/<名称>` 里建 Git worktree 和同名分支，不改动项目自己的文件和分支。只列出和移除这个文件夹里的副本，用户自己建的 worktree 不管。有没提交的文件，或有别的分支和服务器上都没有的提交时，要用户确认才移除；git 查不出来时也当作有。新副本会带上 `.worktreeinclude` 里列出、同时被 Git 忽略的文件，这个约定和其他工具相同。界面里 `talks.ts` 的 `projectOf` 用同样的规则，把副本里的对话和用量算给项目 |

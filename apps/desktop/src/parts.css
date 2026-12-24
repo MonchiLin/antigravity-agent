@@ -569,7 +569,22 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  align-items: end;
+}
+
+.permission-add > div:last-child {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 12px;
+}
+
+.permission-add > div:last-child > :first-child {
+  flex: 1;
+}
+
+/* Next to the field, not to the text below it. */
+.permission-add button {
+  align-self: start;
+  margin-top: 24px;
 }
 
 .permission-list h3 {
@@ -582,13 +597,40 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 32px;
+  min-height: 34px;
+  padding: 4px 0;
+}
+
+.permission-list > div > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.permission-list > div > span > span {
+  margin-inline-end: 8px;
+  color: var(--ui-soft);
 }
 
 .permission-list code {
-  flex: 1;
-  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.permission-list small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.permission-list small[data-care] {
+  color: var(--ui-gold);
+}
+
+.permission-list small svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 
 .more-folders {

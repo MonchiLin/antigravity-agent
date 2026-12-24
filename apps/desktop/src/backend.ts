@@ -90,7 +90,17 @@ export type McpServer = {
 
 export type Effect = "allow" | "ask" | "deny";
 /** Such as "command(git status)". */
-export type PermissionRule = { effect: Effect; rule: string };
+export type PermissionRule = {
+  effect: Effect;
+  /** As agy has it. */
+  rule: string;
+  /** As the user would write it. */
+  shown: string;
+  /** On Windows some rules only count without anything after them, or only look at the start of the line. */
+  flaw: "exact" | "start" | null;
+  /** What to add instead, if it stops less or allows more than it should. */
+  instead: string | null;
+};
 
 /** How agy starts in a project. */
 export type ProjectStart = Pick<
