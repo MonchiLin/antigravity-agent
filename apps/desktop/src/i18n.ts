@@ -2936,7 +2936,12 @@ export function ago(language: Language, seconds: number, now: number): string {
   const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   if (minutes < 60) return format.format(-Math.max(0, minutes), "minute");
   if (minutes < 1440) return format.format(-Math.round(minutes / 60), "hour");
-  return format.format(-Math.round(minutes / 1440), "day");
+  // More than a day ago, days are calendar days, like the day of a conversation's group:
+  // 39 hours ago yesterday morning is "yesterday", 25 hours ago the evening before is
+  // "2 days ago". Rounded, because days are an hour longer or shorter when the clocks change.
+  const day = (time: number) => new Date(time).setHours(0, 0, 0, 0);
+  const days = Math.round((day(now) - day(seconds * 1000)) / 86_400_000);
+  return format.format(-days, "day");
 }
 
 export const I18n = createContext<{ t: Translate; language: Language }>({

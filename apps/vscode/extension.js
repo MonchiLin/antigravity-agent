@@ -70,11 +70,16 @@ const percent = (left) => Math.floor(left * 100);
 const needsUser = (account) =>
   account.problem !== null && !["network", "proxy", "timeout"].includes(account.problem);
 
-/** Such as "in 3 hours" or "5 minutes ago". */
+/** Such as "in 3 hours" or "5 minutes ago". More than a day ago, days are calendar days. */
 function when(seconds) {
   const minutes = Math.round(seconds / 60 - Date.now() / 60_000);
   const format = new Intl.RelativeTimeFormat(vscode.env.language, { numeric: "auto" });
   if (Math.abs(minutes) < 60) return format.format(minutes, "minute");
+  if (minutes <= -1440) {
+    // Rounded, because days are an hour longer or shorter when the clocks change.
+    const day = (time) => new Date(time).setHours(0, 0, 0, 0);
+    return format.format(-Math.round((day(Date.now()) - day(seconds * 1000)) / 86_400_000), "day");
+  }
   if (Math.abs(minutes) < 48 * 60) return format.format(Math.round(minutes / 60), "hour");
   return format.format(Math.round(minutes / 1440), "day");
 }
