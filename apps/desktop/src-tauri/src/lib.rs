@@ -10,8 +10,8 @@ use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
     accounts, again, agents, agy, alerts, backup, commits, copies, desktop, editors, health,
-    history, lang, launch, leftovers, local, messages, model, permissions, remote, report, rules,
-    search, share, signin, switch, talks, tasks, usage,
+    history, lang, launch, leftovers, local, messages, model, permissions, plugins, remote, report,
+    rules, search, share, signin, switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -1114,10 +1114,17 @@ async fn change_mcp_server(app: AppHandle, id: String, server: share::NewServer)
 }
 
 #[tauri::command]
-async fn install_plugin(app: AppHandle, id: String, source: String) -> Result<()> {
+async fn install_plugin(app: AppHandle, id: String, source: String) -> Result<Vec<String>> {
     let account = accounts::find(core(&app), &id)?;
     let home = store(&app).account_home(&account.id);
-    agy::install_plugin(core(&app), &home, &source).await
+    plugins::install(core(&app), &home, &source).await
+}
+
+/// What a plugin runs by itself.
+#[tauri::command]
+async fn plugin_commands(app: AppHandle, id: String, name: String) -> Result<plugins::Commands> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    plugins::of(core(&app), &home, &name).await
 }
 
 /// Only the account's own. A shared one belongs to the user's own Antigravity.
@@ -1470,6 +1477,7 @@ pub fn run() {
             list_extras,
             turn_extra,
             install_plugin,
+            plugin_commands,
             remove_plugin,
             add_mcp_server,
             known_mcp_server,
