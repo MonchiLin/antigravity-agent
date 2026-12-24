@@ -47,6 +47,11 @@ impl Problem {
             link: None,
         }
     }
+
+    /// A connection that is down says nothing about the account.
+    pub fn is_offline(&self) -> bool {
+        ["network", "proxy", "timeout"].contains(&self.code.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -371,12 +376,7 @@ impl Data {
         } else {
             self.accounts.iter().find(|a| a.id == wanted)?
         };
-        // A connection that is down says nothing about the account.
-        let trouble = account
-            .problem
-            .as_ref()
-            .is_some_and(|p| !["network", "proxy", "timeout"].contains(&p.code.as_str()));
-        if trouble {
+        if account.problem.as_ref().is_some_and(|p| !p.is_offline()) {
             return Some("!".into());
         }
         if account.paused {
