@@ -104,6 +104,12 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
           )}
           <dt>{t("permissionMode")}</dt>
           <dd>{project.mode ? t(MODES[project.mode]) : t("modelDefault")}</dd>
+          {project.agent && (
+            <>
+              <dt>{t("agent")}</dt>
+              <dd>{project.agent}</dd>
+            </>
+          )}
           {project.sandbox && (
             <>
               <dt>{t("sandbox")}</dt>

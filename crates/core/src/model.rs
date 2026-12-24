@@ -243,6 +243,9 @@ pub struct Project {
     /// backups, because it lets others with the account work on this computer.
     #[serde(default)]
     pub remote_control: bool,
+    /// The custom agent new conversations begin with.
+    #[serde(default)]
+    pub agent: Option<String>,
     /// agy runs its commands in its own sandbox.
     #[serde(default)]
     pub sandbox: bool,

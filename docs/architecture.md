@@ -100,6 +100,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计最近的速度和会不会在重置前用完。界面上的预测曲线也用这个速度，见 `src/limits.ts` |
 | `crates/cli` | 命令行程序：只读取保存的额度，并用 `usage.rs` 和 `tasks.rs` 读取用量和任务；打开项目时把编号交给主程序，由它检查和打开 |
 | `rules.rs` | 读写规则文件：项目文件夹里的 `AGENTS.md`，或账号自己的 `.gemini/AGENTS.md`，没有时用已有的 `GEMINI.md`。保存前比对内容，被别人改过就不覆盖 |
+| `agents.rs` | 列出项目和账号里的自定义 agent，只读文件开头的名称和说明。规则和 `agy` 一致：从项目文件夹找到仓库根目录，再找账号的 `.gemini` |
 | `permissions.rs` | 账号在终端里的权限规则：读写账号自己的 `.gemini/antigravity-cli/settings.json` 里的 `permissions`。每次改动前重新读取，其他设置和不认识的规则原样保留，读不懂的文件不覆盖 |
 | `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
 | `commits.rs` | 用用户自己的 git 读取项目最近的提交、每次提交的改动和还没提交的改动，只读，并关掉仓库配置里会启动其他程序的选项。比较磁盘上的文件时 git 会运行仓库指定的过滤器，所以先读出名称再逐个清空，读不出来就不比较 |

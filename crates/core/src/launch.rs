@@ -12,7 +12,7 @@ use crate::terminals::LINUX_TERMINALS;
 
 use crate::core::Core;
 use crate::model::{now, Problem, Result};
-use crate::{accounts, agy, copies, git, remote, share};
+use crate::{accounts, agents, agy, copies, git, remote, share};
 
 #[derive(Clone, Copy)]
 pub enum Start<'a> {
@@ -177,6 +177,21 @@ pub async fn open_as(
     if let Some(gone) = project.more_folders.iter().find(|f| !Path::new(f).is_dir()) {
         return Err(Problem::with("more_folder_missing", gone));
     }
+    // A conversation goes on with the agent it began with.
+    let agent = project
+        .agent
+        .as_ref()
+        .filter(|_| matches!(start, Start::New | Start::Message(_)));
+    if let (Some(agent), None) = (agent, &place) {
+        // agy wouldn't start at all, and the terminal would only show an error.
+        let home = app.store().account_home(&account.id);
+        if !agents::list(folder, Some(&home))
+            .iter()
+            .any(|a| a.name == *agent)
+        {
+            return Err(Problem::with("agent_missing", agent));
+        }
+    }
     let binary = agy::ready(app).await?;
     let (home, env) = {
         let store = app.store();
@@ -227,6 +242,7 @@ pub async fn open_as(
         && (project.mode.is_some()
             || project.effort.is_some()
             || project.sandbox
+            || project.agent.is_some()
             || !more.is_empty())
     {
         return Err(Problem::new("browser_options"));
@@ -238,6 +254,9 @@ pub async fn open_as(
     if let (None, Some(effort)) = (&project.model, project.effort) {
         args.extend(["--effort", effort.flag()]);
     }
+    // One word, so a name that begins with a dash isn't taken for an argument.
+    let agent = agent.map(|agent| format!("--agent={agent}"));
+    args.extend(agent.as_deref());
     if project.sandbox {
         args.push("--sandbox");
     }
