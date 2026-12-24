@@ -397,7 +397,7 @@ async fn set_project_start(app: AppHandle, id: String, start: ProjectStart) -> R
 #[tauri::command]
 async fn list_models(app: AppHandle, account_id: String) -> Result<Vec<Model>> {
     let home = store(&app).account_home(&accounts::find(core(&app), &account_id)?.id);
-    agy::models(core(&app), &account_id, &home).await
+    agy::models(core(&app), &home).await
 }
 
 /// Points the project at a folder that was moved. Everything else stays.

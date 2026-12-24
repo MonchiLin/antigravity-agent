@@ -415,6 +415,9 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
                 }
                 // Keep the last known plan when agy doesn't report one.
                 if plan.is_some() {
+                    if account.plan != plan {
+                        agy::forget_models(&home);
+                    }
                     account.plan = plan;
                 }
             }
@@ -437,7 +440,7 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
         .iter()
         .any(|p| p.model.is_some() && p.account_id.as_deref() == Some(id));
     if wanted && account.problem.is_none() {
-        let _ = agy::models(app, id, &home).await;
+        let _ = agy::models(app, &home).await;
     }
     Ok(())
 }

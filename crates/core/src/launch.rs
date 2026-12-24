@@ -224,10 +224,7 @@ pub async fn open_as(
     // agy doesn't start at all with a model the account doesn't have. When the
     // list can't be had, the model is left out as well.
     let model = match &project.model {
-        Some(model) => agy::models(app, &account.id, &home)
-            .await
-            .is_ok_and(|models| models.iter().any(|m| m.id == model.id))
-            .then_some(model),
+        Some(model) => agy::has_model(app, &home, &model.id).await.then_some(model),
         None => None,
     };
     if let Some(model) = model {
