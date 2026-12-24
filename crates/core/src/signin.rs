@@ -73,8 +73,7 @@ async fn open_session(
     account_id: String,
     new_name: Option<String>,
 ) -> Result<Session> {
-    let mut child = agy::command(binary, home, &app.store().real_home)
-        .envs(agy::account_proxy(app, home))
+    let mut child = agy::command(app, binary, home)
         .args(["login", "--no-browser"])
         .stdin(Stdio::piped())
         .spawn()

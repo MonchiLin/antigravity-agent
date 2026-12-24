@@ -92,11 +92,13 @@ pub fn environment(
     env
 }
 
-pub fn command(binary: &Path, home: &Path, real_home: &Path) -> Command {
+/// Every agy that works for an account starts here, so that none forgets its proxy.
+pub fn command(app: &Core, binary: &Path, home: &Path) -> Command {
     let mut command = Command::new(binary);
     command
         .current_dir(home)
-        .envs(environment(home, real_home, false))
+        .envs(environment(home, &app.store().real_home, false))
+        .envs(account_proxy(app, home))
         .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())
@@ -565,7 +567,7 @@ fn hide_part(part: &str, hide_next: &mut bool) -> String {
 }
 
 /// The proxy of the account this home belongs to.
-pub fn account_proxy(app: &Core, home: &Path) -> Vec<(&'static str, OsString)> {
+fn account_proxy(app: &Core, home: &Path) -> Vec<(&'static str, OsString)> {
     let store = app.store();
     let data = store.data();
     data.accounts
@@ -583,8 +585,7 @@ struct Output {
 
 async fn run(app: &Core, home: &Path, args: &[&str], seconds: u64) -> Result<Output> {
     let binary = ready(app).await?;
-    let mut command = command(&binary, home, &app.store().real_home);
-    command.envs(account_proxy(app, home));
+    let mut command = command(app, &binary, home);
     command.args(args);
     let output = tokio::time::timeout(Duration::from_secs(seconds), command.output())
         .await
@@ -789,7 +790,7 @@ pub async fn quota(app: &Core, home: &Path) -> Result<Quota> {
 /// (ACP) reports it when a client signs in. No message is sent to a model.
 pub async fn plan(app: &Core, home: &Path) -> Option<Plan> {
     let binary = ready(app).await.ok()?;
-    let mut child = command(&binary, home, &app.store().real_home)
+    let mut child = command(app, &binary, home)
         .arg("acp")
         .stdin(Stdio::piped())
         .stderr(Stdio::null())
