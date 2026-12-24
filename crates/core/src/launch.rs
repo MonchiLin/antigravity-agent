@@ -226,7 +226,7 @@ pub async fn open_as(
     let model = match &project.model {
         Some(model) => agy::models(app, &account.id, &home)
             .await
-            .is_ok_and(|models| models.contains(model))
+            .is_ok_and(|models| models.iter().any(|m| m.id == model.id))
             .then_some(model),
         None => None,
     };
