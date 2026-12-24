@@ -600,27 +600,62 @@ impl From<&Call> for Tool {
     }
 }
 
-/// The tool agy used last in a conversation, or asks about. Only looks at the end of
-/// the transcript, which can be long.
-pub fn doing(data: &Path, id: &str) -> Option<Tool> {
+/// The last steps of a conversation, the newest first. Only looks at the end of the
+/// transcript, which can be long.
+fn last_steps(data: &Path, id: &str) -> Vec<Step> {
     const END: u64 = 256 * 1024;
     let logs = data.join(format!("brain/{id}/.system_generated/logs"));
-    let mut file = File::open(logs.join("transcript_full.jsonl"))
-        .or_else(|_| File::open(logs.join("transcript.jsonl")))
-        .ok()?;
-    let length = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(length.saturating_sub(END)))
-        .ok()?;
-    let mut end = Vec::new();
-    file.read_to_end(&mut end).ok()?;
-    end.rsplit(|b| *b == b'\n')
-        .filter_map(|line| serde_json::from_slice::<Step>(line).ok())
+    let read = || -> std::io::Result<Vec<u8>> {
+        let mut file = File::open(logs.join("transcript_full.jsonl"))
+            .or_else(|_| File::open(logs.join("transcript.jsonl")))?;
+        let length = file.metadata()?.len();
+        file.seek(SeekFrom::Start(length.saturating_sub(END)))?;
+        let mut end = Vec::new();
+        file.read_to_end(&mut end)?;
+        Ok(end)
+    };
+    read()
+        .unwrap_or_default()
+        .rsplit(|b| *b == b'\n')
+        .filter_map(|line| serde_json::from_slice(line).ok())
+        .collect()
+}
+
+/// The tool agy used last in a conversation, or asks about.
+pub fn doing(data: &Path, id: &str) -> Option<Tool> {
+    last_steps(data, id)
+        .iter()
         // What came before the user's last message is over.
         .take_while(|step| step.kind != "USER_INPUT")
         .find(|step| step.kind == "PLANNER_RESPONSE")?
         .tool_calls
         .last()
         .map(Tool::from)
+}
+
+/// The id of the model that gave the last answer in a conversation. Nothing for one that
+/// works with two models, because the answers don't say which pair it is.
+pub fn last_model(data: &Path, id: &str) -> Option<String> {
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
+    if works_with_two(&last_notes(&db)?)? {
+        return None;
+    }
+    last_steps(data, id)
+        .into_iter()
+        .find(|step| step.kind == "PLANNER_RESPONSE" && !step.model.is_empty())
+        .map(|step| step.model)
+}
+
+/// Whether one model planned and another one did the work, which agy calls Orchestrator.
+/// Its instructions to the model have a part about it then. Nothing when they can't be read.
+fn works_with_two(notes: &[u8]) -> Option<bool> {
+    const INSTRUCTIONS: u64 = 16;
+    let parts = all(part(notes, 1)?, INSTRUCTIONS)?;
+    let names: Vec<&[u8]> = parts.iter().filter_map(|one| part(one, 1)).collect();
+    // One that every conversation has. Without it something else is there by now.
+    names
+        .contains(&b"identity".as_slice())
+        .then(|| names.contains(&b"plan_execute_protocol".as_slice()))
 }
 
 /// Reads a conversation from its transcript. None when there is no such conversation.

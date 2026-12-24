@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::core::Core;
-use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Quota, Result};
+use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Project, Quota, Result};
 use crate::share::{self, Shared};
 use crate::{agy, alerts, desktop, git, history, proxy, switch, usage};
 
@@ -432,15 +432,19 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
     if trouble {
         alerts::show_problem(app, &account);
     }
-    // Ready for the next project that opens with a model of its own.
-    let wanted = app
-        .store()
-        .data()
-        .projects
-        .iter()
-        .any(|p| p.model.is_some() && p.account_id.as_deref() == Some(id));
+    // Ready for the next project or conversation that opens with a certain model.
+    let wanted = {
+        let store = app.store();
+        let data = store.data();
+        let mine = |p: &Project| p.account_id.as_deref() == Some(id);
+        data.projects.iter().any(mine) || data.settings.switch_accounts.iter().any(|a| a == id)
+    };
     if wanted && account.problem.is_none() {
-        let _ = agy::models(app, &home).await;
+        // Takes long, and the next account shouldn't have to wait for it.
+        let work = app.clone();
+        app.spawn(async move {
+            let _ = agy::models(&work, &home).await;
+        });
     }
     Ok(())
 }
