@@ -86,6 +86,10 @@ export type McpServer = {
   taken: boolean;
 };
 
+export type Effect = "allow" | "ask" | "deny";
+/** Such as "command(git status)". */
+export type PermissionRule = { effect: Effect; rule: string };
+
 /** How agy starts in a project. */
 export type ProjectStart = Pick<
   Project,
@@ -432,6 +436,10 @@ export const backend = {
   /** Goes on with a conversation from the terminal, as the account that has it. */
   resumeFound: (accountId: string, conversationId: string, folder: string) =>
     invoke<boolean>("resume_found", { accountId, conversationId, folder }),
+  listPermissions: (id: string) => invoke<PermissionRule[]>("list_permissions", { id }),
+  addPermission: (id: string, effect: Effect, rule: string) => invoke<void>("add_permission", { id, effect, rule }),
+  removePermission: (id: string, effect: Effect, rule: string) =>
+    invoke<void>("remove_permission", { id, effect, rule }),
   setProjectStart: (id: string, start: ProjectStart) => invoke<void>("set_project_start", { id, start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
