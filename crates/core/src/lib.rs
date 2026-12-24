@@ -9,6 +9,7 @@ pub mod agy;
 pub mod alerts;
 pub mod arguments;
 pub mod backup;
+pub mod command_rules;
 pub mod commits;
 pub mod copies;
 pub mod core;

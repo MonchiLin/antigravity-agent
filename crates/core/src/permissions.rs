@@ -8,13 +8,15 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::command_rules::{self, Flaw};
 use crate::model::{Problem, Result};
 use crate::{share, switch};
 
 const RULES: &str = "permissions";
+const COMMAND: &str = "command";
 /// agy ignores rules with another action, and the user would think that they work.
 const ACTIONS: [&str; 7] = [
-    "command",
+    COMMAND,
     "read_file",
     "write_file",
     "read_url",
@@ -47,7 +49,39 @@ impl Effect {
 #[derive(Debug, Serialize)]
 pub struct Rule {
     pub effect: Effect,
+    /// As agy has it.
     pub rule: String,
+    /// As a user would write it.
+    pub shown: String,
+    /// Why it doesn't do what one would think.
+    pub flaw: Option<Flaw>,
+    /// What to add instead, if it stops less or allows more than it should.
+    pub instead: Option<String>,
+}
+
+impl Rule {
+    fn new(effect: Effect, rule: &str) -> Self {
+        let mut new = Self {
+            effect,
+            rule: rule.to_owned(),
+            shown: rule.to_owned(),
+            flaw: None,
+            instead: None,
+        };
+        let command = split(rule).filter(|(action, _)| cfg!(windows) && *action == COMMAND);
+        if let Some((_, command)) = command {
+            if let Some(written) = command_rules::written(effect, command) {
+                new.shown = join(COMMAND, &written);
+            } else if let Some((flaw, command)) = command_rules::flaw(command) {
+                new.flaw = Some(flaw);
+                // agy itself allows whole commands like this. Allowing less is no risk.
+                if (effect, flaw) != (Effect::Allow, Flaw::Exact) {
+                    new.instead = Some(join(COMMAND, command));
+                }
+            }
+        }
+        new
+    }
 }
 
 pub fn list(home: &Path) -> Result<Vec<Rule>> {
@@ -55,22 +89,27 @@ pub fn list(home: &Path) -> Result<Vec<Rule>> {
     let rules = rules(&root)?;
     Ok(Effect::ALL
         .into_iter()
-        .flat_map(|effect| {
-            texts(&rules, effect).map(move |rule| Rule {
-                effect,
-                rule: rule.to_owned(),
-            })
-        })
+        .flat_map(|effect| texts(&rules, effect).map(move |rule| Rule::new(effect, rule)))
         .collect())
 }
 
 /// Adds a rule. The same one in another list is taken out there, so it does what was
 /// chosen last.
 pub fn add(home: &Path, effect: Effect, rule: &str) -> Result<()> {
-    let rule = valid(rule)?;
+    let (action, target) = valid(rule)?;
+    let (rule, forms) = if cfg!(windows) && action == COMMAND && command_rules::is_plain(&target) {
+        let forms = command_rules::forms(&target).map(|form| join(&action, &form));
+        let rule = join(&action, &command_rules::pattern(effect, &target));
+        (rule, forms.to_vec())
+    } else {
+        let rule = join(&action, &target);
+        (rule.clone(), vec![rule])
+    };
     change(home, |rules| {
-        for other in Effect::ALL.into_iter().filter(|other| *other != effect) {
-            take(rules, other, &rule)?;
+        for other in Effect::ALL {
+            for form in forms.iter().filter(|f| other != effect || **f != rule) {
+                take(rules, other, form)?;
+            }
         }
         let list = rules
             .entry(effect.key())
@@ -141,14 +180,27 @@ fn take(rules: &mut Map<String, Value>, effect: Effect, rule: &str) -> Result<bo
     Ok(list.len() < before)
 }
 
-fn valid(rule: &str) -> Result<String> {
+fn split(rule: &str) -> Option<(&str, &str)> {
+    rule.strip_suffix(')')?.split_once('(')
+}
+
+fn join(action: &str, target: &str) -> String {
+    format!("{action}({target})")
+}
+
+/// The action and what it is about.
+fn valid(rule: &str) -> Result<(String, String)> {
     let invalid = || Problem::new("permission_invalid");
     let rule = rule.trim();
-    let (action, target) = rule
-        .strip_suffix(')')
-        .and_then(|rule| rule.split_once('('))
-        .ok_or_else(invalid)?;
-    let target = target.trim();
+    let (action, target) = split(rule).ok_or_else(invalid)?;
+    let mut target = target.trim().to_owned();
+    if action == COMMAND && command_rules::is_plain(&target) {
+        target = target.split_whitespace().collect::<Vec<_>>().join(" ");
+        // agy would look for the star itself. What follows is covered anyway.
+        if let Some(command) = target.strip_suffix(" *") {
+            target = command.to_owned();
+        }
+    }
     if !ACTIONS.contains(&action)
         || target.is_empty()
         || rule.chars().count() > LONGEST
@@ -156,7 +208,7 @@ fn valid(rule: &str) -> Result<String> {
     {
         return Err(invalid());
     }
-    Ok(format!("{action}({target})"))
+    Ok((action.to_owned(), target))
 }
 
 fn unknown() -> Problem {
