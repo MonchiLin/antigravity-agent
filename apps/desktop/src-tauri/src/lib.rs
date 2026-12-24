@@ -8,8 +8,8 @@ mod window;
 use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
-    accounts, agy, backup, commits, desktop, editors, health, history, lang, launch, local, model,
-    remote, report, search, share, signin, switch, talks, tasks, usage,
+    accounts, agy, alerts, backup, commits, desktop, editors, health, history, lang, launch, local,
+    model, remote, report, search, share, signin, switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -681,7 +681,17 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
         }
     }
     update(&app, |data| {
+        let changed = data.settings.alert_levels != settings.alert_levels;
         data.settings = settings;
+        if changed {
+            let (levels, hidden) = (data.settings.levels(), data.settings.hidden_models.clone());
+            for account in &mut data.accounts {
+                if let Some(quota) = &account.quota {
+                    // The user has just seen what is left, so nothing of it is news.
+                    alerts::update(&mut account.alerts, &quota.without(&hidden), levels);
+                }
+            }
+        }
         Ok(())
     })?;
     window::apply_appearance(&app);

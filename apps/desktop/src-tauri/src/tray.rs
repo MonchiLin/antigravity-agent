@@ -7,7 +7,7 @@ use crate::store::{core, shell, store};
 use crate::window;
 use antigravity_agent_core::lang::pick;
 use antigravity_agent_core::talks::State;
-use antigravity_agent_core::{accounts, alerts, desktop, switch, tasks};
+use antigravity_agent_core::{accounts, desktop, switch, tasks};
 
 const ID: &str = "main";
 const NAME: &str = "Antigravity Agent";
@@ -76,6 +76,7 @@ fn mark(app: &AppHandle) {
         let store = store(app);
         let data = store.data();
         let tasks = store.tasks.lock().unwrap();
+        let [first, last] = data.settings.levels();
         let count = tasks.iter().filter(|t| t.state == State::Waiting).count();
         if count > 0 {
             lines.push(format!("{waits}: {count}"));
@@ -92,8 +93,8 @@ fn mark(app: &AppHandle) {
             {
                 urgent = true;
                 lines.push(format!("{}  !", account.name));
-            } else if let Some(left) = left.filter(|left| *left < alerts::LEVELS[0]) {
-                urgent |= left < alerts::LEVELS[1];
+            } else if let Some(left) = left.filter(|left| *left < first) {
+                urgent |= left < last;
                 lines.push(format!("{}  {:.0}%", account.name, (left * 100.0).floor()));
             }
         }

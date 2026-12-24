@@ -331,11 +331,24 @@ pub struct Settings {
     pub hide_private: bool,
     /// Notify when quota runs low and when it is back.
     pub quota_alerts: bool,
+    /// What is left, in percent, when a notification comes: first and last. Zero turns
+    /// one of them off.
+    pub alert_levels: [u8; 2],
     /// Notify when an account needs the user, such as after it was signed out.
     pub account_alerts: bool,
     /// Notify when agy finishes a task or waits for an answer.
     pub task_alerts: bool,
     pub refresh_minutes: u64,
+}
+
+impl Settings {
+    /// From the first to the last, as parts of the whole.
+    pub fn levels(&self) -> [f64; 2] {
+        let [a, b] = self
+            .alert_levels
+            .map(|level| f64::from(level.min(90)) / 100.0);
+        [a.max(b), a.min(b)]
+    }
 }
 
 impl Default for Settings {
@@ -349,6 +362,7 @@ impl Default for Settings {
             mini_window: false,
             refresh_minutes: 15,
             quota_alerts: true,
+            alert_levels: [25, 10],
             account_alerts: true,
             task_alerts: false,
             hide_private: false,
