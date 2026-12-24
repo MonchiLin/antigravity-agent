@@ -12,7 +12,8 @@ use crate::accounts;
 use crate::core::Core;
 use crate::messages;
 use crate::model::{
-    AccountOrder, Effort, Model, PermissionMode, Problem, Project, ProjectOrder, Result, Theme,
+    AccountOrder, Effort, Model, PermissionMode, PlanPrice, Problem, Project, ProjectOrder, Result,
+    Theme,
 };
 use crate::switch::plain;
 
@@ -44,6 +45,7 @@ struct AccountCopy {
     share_dev_config: bool,
     folders: Vec<String>,
     paused: bool,
+    price: Option<PlanPrice>,
 }
 
 impl Default for AccountCopy {
@@ -57,6 +59,7 @@ impl Default for AccountCopy {
             share_dev_config: true,
             folders: Vec::new(),
             paused: false,
+            price: None,
         }
     }
 }
@@ -138,6 +141,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
                 share_dev_config: a.share_dev_config,
                 folders: a.folders,
                 paused: a.paused,
+                price: a.price,
             })
             .collect(),
         projects: data
@@ -251,6 +255,7 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
             account.share_dev_config = copy.share_dev_config;
             account.folders = folders;
             account.paused = copy.paused;
+            account.price = copy.price.and_then(PlanPrice::valid);
             account.problem = Some(Problem::new("signed_out"));
             data.accounts.push(account);
             ids.insert(copy.id.clone(), id.clone());

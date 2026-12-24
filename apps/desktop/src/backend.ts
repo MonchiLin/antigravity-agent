@@ -50,6 +50,8 @@ export type Account = {
   /** Set aside: keeps everything, but does nothing by itself and can't be opened. */
   paused: boolean;
   plan: { id: string; name: string } | null;
+  /** What the user pays for the plan in a month, in US dollars or Chinese yuan. */
+  price: { amount: number; yuan: boolean } | null;
   /** AI credits left, for accounts that have any. */
   credits: number | null;
   quota: Quota | null;
@@ -58,7 +60,7 @@ export type Account = {
 
 export type AccountEdit = Pick<
   Account,
-  "name" | "color" | "note" | "tags" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "proxy" | "folders"
+  "name" | "color" | "note" | "tags" | "shareDevConfig" | "shareSsh" | "shareSkills" | "sharePlugins" | "sharedMcp" | "gitName" | "gitEmail" | "sshKey" | "proxy" | "folders" | "price"
 >;
 
 /** One thing the health check looked at. */
