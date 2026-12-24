@@ -51,6 +51,7 @@ cargo fmt --all --check && cargo clippy --workspace --locked -- -D warnings
 | `docs/architecture.md` | 现在的实现，改了结构就同步更新 |
 | `docs/design.md` | 界面的规则：布局、颜色、文字、组件和动效。改界面前先读 |
 | `docs/roadmap.md` | 版本目标、发布条件、不做的功能，以及还没建 issue 的任务 |
+| `docs/comparison.md` | 看过的同类软件、采用和没采用的功能，以及还没做的想法。每次研究后更新 |
 | `docs/notes/` | 决定的理由和放弃的方案，[写法](docs/notes/README.md) |
 
 每件事只写在一个地方，其他地方用链接。
