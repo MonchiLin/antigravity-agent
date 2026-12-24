@@ -27,7 +27,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 **Projects**
 
-- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model, permissions, the sandbox, more folders and a custom agent, or have the account chosen by folder.
+- **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. First messages you use often can be saved. You can set a default model, permissions, the sandbox, more folders and a custom agent, or have the account chosen by folder.
 - **Project details**: the conversations and Git commits of a project on one timeline, with the tokens and cost.
 - **Working copies**: when several tasks change a project at the same time, each gets a Git worktree with a folder and branch of its own, and you can see what changed in it. Before one is removed, it is checked for work that is nowhere else.
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.

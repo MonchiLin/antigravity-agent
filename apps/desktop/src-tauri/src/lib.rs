@@ -10,8 +10,8 @@ use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
     accounts, again, agents, agy, alerts, backup, commits, copies, desktop, editors, health,
-    history, lang, launch, local, model, permissions, remote, report, rules, search, share, signin,
-    switch, talks, tasks, usage,
+    history, lang, launch, local, messages, model, permissions, remote, report, rules, search,
+    share, signin, switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -303,6 +303,28 @@ struct ProjectStart {
     sandbox: bool,
     more_folders: Vec<String>,
     args: String,
+}
+
+/// Adds a first message to choose from, or changes the one with this id.
+#[tauri::command]
+fn save_message(
+    app: AppHandle,
+    id: Option<String>,
+    name: String,
+    text: String,
+    project_id: Option<String>,
+) -> Result<String> {
+    update(&app, |data| {
+        messages::save(data, id, &name, &text, project_id)
+    })
+}
+
+#[tauri::command]
+fn remove_message(app: AppHandle, id: String) -> Result<()> {
+    update(&app, |data| {
+        messages::remove(data, &id);
+        Ok(())
+    })
 }
 
 /// The custom agents of a project and its account.
@@ -1381,6 +1403,8 @@ pub fn run() {
             set_project_start,
             list_models,
             list_agents,
+            save_message,
+            remove_message,
             remove_project,
             restore_project,
             open_project,
