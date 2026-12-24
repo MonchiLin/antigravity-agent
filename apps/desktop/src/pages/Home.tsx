@@ -8,6 +8,7 @@ import {
   LogIn,
   type LucideIcon,
   RefreshCw,
+  SquareTerminal,
   TriangleAlert,
 } from "lucide-react";
 import { type ReactNode, useContext, useState } from "react";
@@ -23,6 +24,7 @@ import { usePrivate } from "../privacy";
 import { left, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
+import { folderName, projectOf } from "../talks";
 import { waiting } from "../tasks";
 import { useUsed } from "../used";
 import { Doing, ShowTask } from "./Tasks";
@@ -55,6 +57,19 @@ function useTodo(): Item[] {
       action: <ShowTask task={task} />,
     };
   });
+
+  const reopen: Item[] = state.again.length === 0 ? [] : [
+    {
+      id: "reopen", icon: SquareTerminal,
+      title: t("reopenCount", { n: state.again.length }),
+      text: state.again.map((item) => projectOf(state.projects, item.folder)?.name ?? folderName(item.folder)).join(", "),
+      action: (
+        <Button small onClick={() => go({ name: "tasks" })}>
+          {t("details")}
+        </Button>
+      ),
+    },
+  ];
 
   const broken = active.filter(needsUser).map((account): Item => {
     const signedOut = account.problem?.code === "signed_out";
@@ -160,7 +175,7 @@ function useTodo(): Item[] {
       ),
     }),
   );
-  return [...asks, ...broken, ...wrong, ...moves, ...ending, ...gone];
+  return [...asks, ...reopen, ...broken, ...wrong, ...moves, ...ending, ...gone];
 }
 
 export function Home({ steps }: { steps: Step[] | null }) {
