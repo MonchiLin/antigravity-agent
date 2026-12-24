@@ -424,6 +424,8 @@ export const backend = {
   makeCopy: (id: string, name: string) => invoke<{ path: string; missed: string[] }>("make_copy", { id, name }),
   openCopy: (id: string, path: string, message?: string) =>
     invoke<boolean>("open_copy", { id, path, message: message ?? null }),
+  /** Everything that is different in a copy since it was made. None when git couldn't tell. */
+  copyChanges: (id: string, path: string) => invoke<Changes | null>("copy_changes", { id, path }),
   showCopy: (id: string, path: string) => invoke<void>("show_copy", { id, path }),
   /** Without `force` only when no work would be lost. */
   removeCopy: (id: string, path: string, force: boolean) => invoke<void>("remove_copy", { id, path, force }),

@@ -1,11 +1,12 @@
 import { Button, Dialog, Group, IconButton, Note, TextArea, TextField } from "@antigravity-agent/ui";
-import { FolderOpen, Trash2 } from "lucide-react";
-import { type FormEvent, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
-import { backend, type Copy, type Problem, type Project, toProblem } from "../backend";
+import { ChevronRight, FolderOpen, Trash2 } from "lucide-react";
+import { type FormEvent, Fragment, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { backend, type Changes as Found, type Copy, type Problem, type Project, toProblem } from "../backend";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { folderName, plainPath } from "../talks";
+import { Changes } from "./Changes";
 import { Notify, ProblemNote } from "./ui";
 
 /** The folder that was made for a copy. The project can be further inside. */
@@ -21,6 +22,8 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
   const [copies, setCopies] = useState<Copy[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
+  /** The one whose changes are shown. */
+  const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const last = useRef(0);
@@ -99,15 +102,23 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
             </Button>
           </div>
         ) : (
-          <div key={copy.path} className="copy">
-            <span className="two-rows">
+          <Fragment key={copy.path}>
+          <div className="copy">
+            <button
+              type="button"
+              className="two-rows"
+              aria-expanded={opening === copy.path}
+              title={shown(copy.path)}
+              onClick={() => setOpening(opening === copy.path ? null : copy.path)}
+            >
               <span>
-                <strong title={shown(copy.path)}>{shown(name)}</strong>
+                <ChevronRight />
+                <strong>{shown(name)}</strong>
               </span>
               <span>
                 <small title={work.join(" · ")}>{work.join(" · ")}</small>
               </span>
-            </span>
+            </button>
             <IconButton
               small
               name={`${t("openInFiles")}: ${shown(name)}`}
@@ -138,6 +149,8 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
               {t("open")}
             </Button>
           </div>
+          {opening === copy.path && <CopyWork project={project} copy={copy} />}
+          </Fragment>
         );
       })}
       {adding && (
@@ -150,6 +163,27 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
       )}
     </Group>
   );
+}
+
+/** What is different in a copy since it was made. */
+function CopyWork({ project, copy }: { project: Project; copy: Copy }) {
+  const { t } = useI18n();
+  const [found, setFound] = useState<Found | null>();
+  // Looked at again with the copy, whose object is new after each look at the list.
+  useEffect(() => {
+    let current = true;
+    backend.copyChanges(project.id, copy.path).then((changes) => current && setFound(changes), () => current && setFound(null));
+    return () => {
+      current = false;
+    };
+  }, [project.id, copy]);
+  if (found && found.files.length > 0)
+    return (
+      <div className="commit-changes">
+        <Changes changes={found} />
+      </div>
+    );
+  return <p className="details-note">{t(found === undefined ? "loading" : found ? "copySame" : "copyUnknown")}</p>;
 }
 
 function CopyDialog({ project, onMade, onOpened, onClose }: {
