@@ -267,11 +267,12 @@ pub fn watch(app: &Core) {
                 };
                 for seen in list {
                     let key = (account.id.clone(), place, seen.id.clone());
-                    let open = match place {
+                    // Only looked at while it should be at work, as `is_open` asks for.
+                    let open = || match place {
                         Place::Terminal => talks::is_open(&data, &seen.id),
                         Place::App => apps.contains(&account.id),
                     };
-                    if seen.working && open {
+                    if seen.working && open() {
                         let task = active
                             .entry(key.clone())
                             .or_insert_with(|| begin(&account.id, place, &seen, first));
@@ -287,6 +288,8 @@ pub fn watch(app: &Core) {
                         let closed = seen.working;
                         done.task.failed =
                             failure(&data, &seen.id).filter(|_| !done.task.canceled && !closed);
+                        // It can have waited until the last look.
+                        done.task.state = State::Idle;
                         if alerts
                             && place == Place::Terminal
                             && !done.task.canceled
@@ -297,7 +300,7 @@ pub fn watch(app: &Core) {
                             tell(app, account, &done.task);
                         }
                         done.task.canceled |= closed;
-                        done.task.state = State::Idle;
+                        done.task.open = place == Place::Terminal && !closed;
                         done.task.changed = Some(now());
                         done.task.doing = None;
                         ended.insert(0, done.task);
@@ -314,12 +317,11 @@ pub fn watch(app: &Core) {
         let mut once = HashSet::new();
         ended.retain(|task| once.insert(task.id.clone()));
         ended.truncate(KEPT);
-        for task in &mut ended {
+        // Not again once it was closed, so agy hardly ever finds its lock taken.
+        for task in ended.iter_mut().filter(|task| task.open) {
             let home = accounts.iter().find(|(a, _)| a.id == task.account_id);
-            task.open = task.place == Place::Terminal
-                && home.is_some_and(|(_, home)| {
-                    talks::is_open(&home.join(task.place.data()), &task.id)
-                });
+            task.open = home
+                .is_some_and(|(_, home)| talks::is_open(&home.join(task.place.data()), &task.id));
         }
         first = false;
         let working = active
