@@ -1046,15 +1046,44 @@ async fn list_conversations(app: AppHandle, id: String) -> Result<Vec<agy::Conve
 #[tauri::command]
 async fn delete_conversations(app: AppHandle, id: String, ids: Vec<String>) -> Result<()> {
     let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
-    let ids: Vec<String> = agy::conversations(core(&app), &home)
+    let ids = closed(&app, &home, &ids).await?;
+    agy::delete_conversations(core(&app), &home, &ids).await?;
+    publish(&app);
+    Ok(())
+}
+
+/// Those of the conversations that nobody has open now.
+async fn closed(app: &AppHandle, home: &Path, ids: &[String]) -> Result<Vec<String>> {
+    Ok(agy::conversations(core(app), home)
         .await?
         .into_iter()
         .filter(|c| !c.open && ids.contains(&c.id))
         .map(|c| c.id)
-        .collect();
-    agy::delete_conversations(core(&app), &home, &ids).await?;
-    publish(&app);
-    Ok(())
+        .collect())
+}
+
+#[tauri::command]
+async fn shrink_conversations(app: AppHandle, id: String, ids: Vec<String>) -> Result<agy::Shrunk> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    let ids = closed(&app, &home, &ids).await?;
+    agy::shrink(core(&app), &home, &ids).await
+}
+
+/// Puts one back as it was before it was shrunk.
+#[tauri::command]
+async fn unshrink_conversation(app: AppHandle, id: String, conversation: String) -> Result<()> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    let known = closed(&app, &home, std::slice::from_ref(&conversation)).await?;
+    let known = known
+        .first()
+        .ok_or_else(|| Problem::new("conversation_open"))?;
+    agy::unshrink(core(&app), &home, known).await
+}
+
+#[tauri::command]
+async fn delete_originals(app: AppHandle, id: String) -> Result<()> {
+    let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
+    agy::delete_originals(core(&app), &home).await
 }
 
 #[tauri::command]
@@ -1312,6 +1341,9 @@ pub fn run() {
             add_mcp_server,
             remove_mcp_server,
             delete_conversations,
+            shrink_conversations,
+            unshrink_conversation,
+            delete_originals,
             explained,
             take_goal,
             dialog_open,

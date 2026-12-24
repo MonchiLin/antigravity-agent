@@ -310,6 +310,8 @@ export type Conversation = {
   /** Day of the last change, as "2026-12-23". */
   day: string;
   open: boolean;
+  /** The bytes of the original that agy kept when it shrank this one. */
+  original: number | null;
 };
 
 /** Which Google account an open desktop app turned out to use. */
@@ -470,6 +472,12 @@ export const backend = {
   listConversations: (id: string) => invoke<Conversation[]>("list_conversations", { id }),
   deleteConversations: (id: string, ids: string[]) =>
     invoke<void>("delete_conversations", { id, ids }),
+  /** agy keeps the originals. */
+  shrinkConversations: (id: string, ids: string[]) =>
+    invoke<{ count: number; freed: number }>("shrink_conversations", { id, ids }),
+  unshrinkConversation: (id: string, conversation: string) =>
+    invoke<void>("unshrink_conversation", { id, conversation }),
+  deleteOriginals: (id: string) => invoke<void>("delete_originals", { id }),
   /** Facts for a bug report, without anything private. */
   report: () => invoke<string>("report"),
   detectAgy: () => invoke<void>("detect_agy"),

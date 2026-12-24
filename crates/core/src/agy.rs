@@ -285,6 +285,15 @@ pub struct Conversation {
     /// Day of the last change, such as "2026-12-23".
     pub day: String,
     pub open: bool,
+    /// The bytes of the original that agy kept when it shrank this one.
+    pub original: Option<u64>,
+}
+
+/// What shrinking gave back.
+#[derive(Debug, Serialize)]
+pub struct Shrunk {
+    pub count: usize,
+    pub freed: u64,
 }
 
 /// Turn agy's messages into something the interface can explain.
@@ -958,6 +967,7 @@ pub async fn conversations(app: &Core, home: &Path) -> Result<Vec<Conversation>>
                 _ => return None,
             };
             Some(Conversation {
+                original: original(home, &id).map(|file| size(&file)),
                 id,
                 size: format!("{amount} {unit}"),
                 bytes: amount.parse::<f64>().ok()? * scale,
@@ -981,6 +991,80 @@ pub async fn delete_conversations(app: &Core, home: &Path, ids: &[String]) -> Re
         }
     }
     Ok(())
+}
+
+/// Where agy keeps a conversation as it was before it was shrunk.
+fn original(home: &Path, id: &str) -> Option<PathBuf> {
+    let file = home
+        .join(crate::switch::DATA)
+        .join("conversations_precompact")
+        .join(format!("{id}.db"));
+    file.is_file().then_some(file)
+}
+
+/// Recent messages can still be in a second file.
+fn parts(file: &Path) -> impl Iterator<Item = std::fs::Metadata> {
+    [file.to_owned(), file.with_extension("db-wal")]
+        .into_iter()
+        .filter_map(|part| std::fs::metadata(part).ok())
+}
+
+fn size(file: &Path) -> u64 {
+    parts(file).map(|part| part.len()).sum()
+}
+
+/// Has agy save these conversations in less space. It keeps the originals, and leaves out
+/// those without anything to gain and those of the last ten minutes.
+pub async fn shrink(app: &Core, home: &Path, ids: &[String]) -> Result<Shrunk> {
+    let mut shrunk = Shrunk { count: 0, freed: 0 };
+    let mut problem = None;
+    // One by one: a problem with one doesn't keep the others, and none takes too long.
+    for id in ids.iter().filter(|id| original(home, id).is_none()) {
+        let file = crate::switch::file(home, id);
+        let before = size(&file);
+        let args = ["conversations", "compact", "--yes", id];
+        match run(app, home, &args, 600).await {
+            Ok(output) if output.success => {}
+            Ok(output) => problem = Some(classify(&output.text)),
+            Err(other) => problem = Some(other),
+        }
+        if original(home, id).is_some() {
+            shrunk.count += 1;
+            shrunk.freed += before.saturating_sub(size(&file));
+        }
+    }
+    match problem {
+        Some(problem) if shrunk.count == 0 => Err(problem),
+        _ => Ok(shrunk),
+    }
+}
+
+/// Puts a conversation back as it was before it was shrunk.
+pub async fn unshrink(app: &Core, home: &Path, id: &str) -> Result<()> {
+    let old = original(home, id).ok_or_else(|| Problem::new("original_gone"))?;
+    let changed = |file: &Path| parts(file).filter_map(|part| part.modified().ok()).max();
+    // agy would throw away what was said since, without a word. A shrunk conversation
+    // has the time of its original until somebody goes on with it.
+    if changed(&crate::switch::file(home, id)) > changed(&old) {
+        return Err(Problem::new("original_older"));
+    }
+    let args = ["conversations", "compact", "--undo", "--yes", id];
+    let output = run(app, home, &args, 120).await?;
+    if output.success {
+        Ok(())
+    } else {
+        Err(classify(&output.text))
+    }
+}
+
+pub async fn delete_originals(app: &Core, home: &Path) -> Result<()> {
+    let args = ["conversations", "compact", "--delete-backups", "--yes"];
+    let output = run(app, home, &args, 120).await?;
+    if output.success {
+        Ok(())
+    } else {
+        Err(classify(&output.text))
+    }
 }
 
 /// Whether some agy has this conversation open, from agy's own list.

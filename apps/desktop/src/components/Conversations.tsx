@@ -31,6 +31,8 @@ export function Conversations({ account }: { account: Account }) {
   const [list, setList] = useState<Conversation[] | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
+  /** Asked before the originals are deleted. */
+  const [clearing, setClearing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -70,6 +72,31 @@ export function Conversations({ account }: { account: Account }) {
     setBusy(false);
   };
 
+  /** Shows what is true afterwards, also when something went wrong. */
+  const act = async (action: () => Promise<string>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      notify({ text: await action() });
+      setChosen(new Set());
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+    await backend.listConversations(account.id).then(setList, () => {});
+    setClearing(false);
+    setBusy(false);
+  };
+  const shrink = () =>
+    act(async () => {
+      const { count, freed } = await backend.shrinkConversations(
+        account.id,
+        picked.map((c) => c.id),
+      );
+      return count ? t("shrunkDone", { n: count, size: sizeText(freed) }) : t("shrunkNone");
+    });
+  const kept = list?.filter((c) => c.original !== null) ?? [];
+  const only = picked.length === 1 && picked[0].original !== null ? picked[0] : undefined;
+
   const toggle = (id: string) => {
     const next = new Set(chosen);
     if (!next.delete(id)) next.add(id);
@@ -98,6 +125,33 @@ export function Conversations({ account }: { account: Account }) {
               </Button>
             ))}
           </div>
+          {kept.length > 0 && (
+            <div className="tab-head" role={clearing ? "alert" : undefined}>
+              <p>
+                {t(clearing ? "originalsAsk" : "originals", {
+                  n: kept.length,
+                  size: sizeText(kept.reduce((sum, c) => sum + (c.original ?? 0), 0)),
+                })}
+              </p>
+              {clearing && (
+                <Button small disabled={busy} onClick={() => setClearing(false)}>
+                  {t("cancel")}
+                </Button>
+              )}
+              <Button
+                small
+                kind={clearing ? "danger" : undefined}
+                disabled={busy}
+                onClick={() =>
+                  clearing
+                    ? act(() => backend.deleteOriginals(account.id).then(() => t("originalsDeleted")))
+                    : setClearing(true)
+                }
+              >
+                {t(clearing ? "deleteForGood" : "originalsDelete")}
+              </Button>
+            </div>
+          )}
           <div className="tab-list">
             <List
               label={t("conversations")}
@@ -121,7 +175,7 @@ export function Conversations({ account }: { account: Account }) {
                       <span title={title}>{title}</span>
                     </Cell>
                     <Cell soft from={440}>
-                      {c.open && t("openNow")}
+                      {c.open ? t("openNow") : c.original !== null && t("shrunk")}
                     </Cell>
                     <Cell soft end>
                       {c.size}
@@ -144,7 +198,24 @@ export function Conversations({ account }: { account: Account }) {
               <Button small disabled={busy} onClick={() => (asking ? setAsking(false) : setChosen(new Set()))}>
                 {t("cancel")}
               </Button>
-              <Button small kind="danger" busy={busy} onClick={asking ? remove : () => setAsking(true)}>
+              {!asking && only && (
+                <Button
+                  small
+                  disabled={busy}
+                  title={t("unshrinkHint")}
+                  onClick={() =>
+                    act(() => backend.unshrinkConversation(account.id, only.id).then(() => t("unshrunkDone")))
+                  }
+                >
+                  {t("unshrink")}
+                </Button>
+              )}
+              {!asking && picked.some((c) => c.original === null) && (
+                <Button small busy={busy} title={t("shrinkHint")} onClick={shrink}>
+                  {t("shrink")}
+                </Button>
+              )}
+              <Button small kind="danger" disabled={busy && !asking} busy={busy && asking} onClick={asking ? remove : () => setAsking(true)}>
                 {t(asking ? "deleteForGood" : "deleteThese")}
               </Button>
             </div>
