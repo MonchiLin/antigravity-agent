@@ -1067,6 +1067,33 @@
   font: 12px/20px var(--ui-mono);
 }
 
+/* A file name that can be opened reads like the text around it */
+.fold li > button:not(.ui-button, [aria-haspopup]) {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  margin-left: -4px;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.fold li > button:not(.ui-button, [aria-haspopup]):hover {
+  color: var(--ui-teal);
+  text-decoration: underline;
+}
+
+.fold li > button:not(.ui-button, [aria-haspopup]):focus-visible {
+  outline: 2px solid var(--ui-teal);
+}
+
 .fold b {
   flex: none;
   font-weight: 500;

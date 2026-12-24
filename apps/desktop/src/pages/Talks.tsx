@@ -20,8 +20,10 @@ import {
   AppWindow,
   ChevronRight,
   Copy,
+  Code,
   Download,
   FileText,
+  FolderOpen,
   Folder,
   ListChecks,
   LoaderCircle,
@@ -528,11 +530,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             </summary>
             <ul>
               {content.files.map(([path, times]) => (
-                <li key={path}>
-                  <FileText />
-                  <span title={shown(path)}>{shown(within(path, talk.folder))}</span>
-                  {times > 1 && <small>×{times}</small>}
-                </li>
+                <Changed key={path} talk={talk} path={path} times={times} shown={shown} />
               ))}
             </ul>
           </details>
@@ -550,6 +548,40 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
         {content && blocks.length === 0 && <p className="details-note">{t("talkEmpty")}</p>}
       </div>
     </Details>
+  );
+}
+
+/** A file the conversation changed. A click opens it, the menu has the other ways. */
+function Changed({ talk, path, times, shown }: {
+  talk: Talk;
+  path: string;
+  times: number;
+  shown: (text: string) => string;
+}) {
+  const { t } = useI18n();
+  const { editors, run } = useShell();
+  const line = useRef<HTMLLIElement>(null);
+  const open = (editor: string | null) => run(() => backend.openChangedFile(talk, path, editor));
+  const [first] = editors;
+  const name = shown(within(path, talk.folder));
+  const how = first ? t("openInEditor", { name: first.label }) : t("showInFolder");
+  return (
+    <li ref={line}>
+      <FileText />
+      <button type="button" title={`${how}\n${shown(path)}`} aria-label={`${name}: ${how}`} onClick={() => open(first?.id ?? null)}>
+        {name}
+      </button>
+      {times > 1 && <small>×{times}</small>}
+      <Menu
+        small
+        label={t("fileActions", { name })}
+        area={line}
+        items={[
+          ...editors.map(({ id, label }) => ({ label: t("openInEditor", { name: label }), icon: <Code />, onSelect: () => open(id) })),
+          { label: t("showInFolder"), icon: <FolderOpen />, onSelect: () => open(null) },
+        ]}
+      />
+    </li>
   );
 }
 
