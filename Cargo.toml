@@ -1,0 +1,27 @@
+[workspace]
+members = ["apps/desktop/src-tauri", "crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "2.0.0-beta.1"
+authors = ["MonchiLin"]
+license = "MIT"
+edition = "2021"
+
+[workspace.dependencies]
+antigravity-agent-core = { path = "crates/core" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["parsing"] }
+tokio = { version = "1", features = ["io-util", "macros", "process", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+# Searching agy for its isolation switch is too slow without this.
+[profile.dev.package.memchr]
+opt-level = 3
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

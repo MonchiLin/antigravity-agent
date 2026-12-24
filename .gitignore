@@ -1,6 +1,6 @@
 node_modules/
 dist/
-apps/desktop/src-tauri/target/
+target/
 apps/desktop/src-tauri/gen/
 *.log
 *.tsbuildinfo

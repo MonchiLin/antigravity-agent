@@ -1,10 +1,10 @@
 [package]
 name = "antigravity-agent"
-version = "2.0.0-beta.1"
+version.workspace = true
 description = "Run Antigravity with a separate sign-in for each account"
-authors = ["MonchiLin"]
-license = "MIT"
-edition = "2021"
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
 # The other program is the command line.
 default-run = "antigravity-agent"
 
@@ -17,13 +17,12 @@ serde_json = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+antigravity-agent-core.workspace = true
 base64 = "0.22"
-memchr = "2"
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 os_info = { version = "3", default-features = false }
-rusqlite = { version = "0.44", features = ["bundled"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde.workspace = true
+serde_json.workspace = true
 sys-locale = "0.3"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
@@ -34,26 +33,17 @@ tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
-time = { version = "0.3", features = ["parsing"] }
-tokio = { version = "1", features = ["io-util", "macros", "process", "sync", "time"] }
+time.workspace = true
+tokio.workspace = true
 trash = "5"
-uuid = { version = "1", features = ["v4"] }
+uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 junction = "1"
 tauri-winrt-notification = "0.8"
-windows = { version = "0.62", features = ["Win32_System_Com", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc.workspace = true
 notify-rust = "4"
-
-# Searching agy for its isolation switch is too slow without this.
-[profile.dev.package.memchr]
-opt-level = 3
-
-[profile.release]
-codegen-units = 1
-lto = true
-strip = true

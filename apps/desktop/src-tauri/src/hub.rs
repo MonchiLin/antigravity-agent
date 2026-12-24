@@ -4,13 +4,14 @@
 //! so the answer can't come from another account or from the user's own app.
 //! The reply holds the email address but no sign-in.
 
+pub use antigravity_agent_core::model::AppAccount;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tauri::AppHandle;
 
 use crate::desktop;
@@ -18,35 +19,6 @@ use crate::store::{publish, store};
 
 const STATUS: &str = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
 const MAX_REPLY: u64 = 4 * 1024 * 1024;
-
-/// What is known about the account an open app is signed in to.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase", tag = "kind")]
-pub enum AppAccount {
-    Checking,
-    Match,
-    /// Signed in to another Google account than expected.
-    Different {
-        email: String,
-    },
-    /// The app didn't say which account it uses.
-    Unknown,
-    /// The app failed soon after it was opened.
-    Stopped,
-}
-
-impl AppAccount {
-    /// For reports, which must not contain the address.
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Checking => "checking",
-            Self::Match => "match",
-            Self::Different { .. } => "different account",
-            Self::Unknown => "unknown account",
-            Self::Stopped => "stopped",
-        }
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

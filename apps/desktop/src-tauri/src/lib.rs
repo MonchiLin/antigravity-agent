@@ -3,34 +3,26 @@ mod agy;
 mod alerts;
 mod backup;
 mod cli;
-mod commits;
 mod desktop;
-mod editors;
-mod focus;
-mod git;
 mod health;
-mod history;
 mod hotkey;
 mod hub;
 mod lang;
 mod launch;
 mod local;
-mod model;
-mod proxy;
 mod remote;
 mod report;
-mod search;
-mod share;
 mod shortcut;
 mod signin;
 mod store;
 mod switch;
-mod talks;
 mod tasks;
 mod tray;
-mod usage;
 mod window;
 
+use antigravity_agent_core::{
+    commits, editors, focus, git, history, model, proxy, search, share, talks, usage,
+};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::Duration;

@@ -4,7 +4,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::alerts::{is_past, Alert};
-use crate::hub::AppAccount;
 use crate::switch::Mode;
 use crate::tasks::Task;
 
@@ -439,4 +438,33 @@ pub struct Snapshot {
     pub running: Vec<String>,
     /// Those that wait for the user first, and those that ended last.
     pub tasks: Vec<Task>,
+}
+
+/// What is known about the account an open app is signed in to.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum AppAccount {
+    Checking,
+    Match,
+    /// Signed in to another Google account than expected.
+    Different {
+        email: String,
+    },
+    /// The app didn't say which account it uses.
+    Unknown,
+    /// The app failed soon after it was opened.
+    Stopped,
+}
+
+impl AppAccount {
+    /// For reports, which must not contain the address.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Checking => "checking",
+            Self::Match => "match",
+            Self::Different { .. } => "different account",
+            Self::Unknown => "unknown account",
+            Self::Stopped => "stopped",
+        }
+    }
 }

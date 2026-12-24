@@ -74,11 +74,12 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | 位置 | 内容 |
 |---|---|
 | `apps/desktop` | 桌面软件：`src` 是界面，`src-tauri` 是后端和命令行程序 |
+| `crates/core` | 不需要窗口的后端代码：数据模型、怎样为一个账号启动 `agy`，以及从它的文件里能读到什么。不依赖 Tauri，CI 会检查 |
 | `packages/ui` | 界面组件和颜色、字体等数值，规则见 [design.md](design.md)。不调用后端，也不知道账号、项目和额度。样式和变量的名称都以 `ui-` 开头 |
 | `apps/gallery` | 组件预览页，在浏览器里查看，不随软件发布 |
 | `apps/vscode` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 
-下面的路径从 `apps/desktop` 算起，没写目录的 `.rs` 文件在 `src-tauri/src`。
+下面的路径从 `apps/desktop` 算起。没写目录的 `.rs` 文件在 `crates/core/src` 或 `src-tauri/src`；两边有同名文件时，`crates/core` 里是规则和读取，`src-tauri` 里是通知、保存和界面，并把前者一起导出。
 
 | 文件 | 职责 |
 |---|---|

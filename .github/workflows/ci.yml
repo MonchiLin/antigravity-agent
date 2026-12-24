@@ -26,8 +26,6 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: apps/desktop/src-tauri
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -35,7 +33,9 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - run: npm ci
       - run: npm run build
-      - run: cargo fmt --check
-        working-directory: apps/desktop/src-tauri
-      - run: cargo clippy --locked -- -D warnings
-        working-directory: apps/desktop/src-tauri
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --locked -- -D warnings
+      # The command line uses it, and shouldn't need a window.
+      - name: Check that the core doesn't depend on Tauri
+        shell: bash
+        run: "! cargo tree -p antigravity-agent-core --locked --prefix none | grep -i '^tauri'"
