@@ -23,7 +23,9 @@ const QUARTER: i64 = 15 * 60;
 #[serde(rename_all = "camelCase")]
 pub struct Used {
     pub account_id: String,
+    /// What a helper used counts for the conversation that started it.
     pub conversation_id: String,
+    pub helper: bool,
     /// Where it took place. Conversations of the desktop app often have none.
     pub folder: Option<String>,
     /// Empty when the transcript doesn't say.
@@ -149,11 +151,13 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
     // Switching accounts copies the conversation, so an answer can be in several.
     let mut answers: HashMap<(String, u64, i64), Counted> = HashMap::new();
     let mut folders: HashMap<String, String> = HashMap::new();
+    let mut starters: HashMap<String, String> = HashMap::new();
     let is_other = |i: usize| places[i].0.starts_with("other:");
     for (owner, (_, data)) in places.iter().enumerate() {
         for (id, folder) in talks::folders(data).unwrap_or_default() {
             folders.entry(id).or_insert(folder);
         }
+        starters.extend(talks::starters(data).unwrap_or_default());
         for entry in fs::read_dir(data.join("brain")).into_iter().flatten() {
             let Ok(entry) = entry else { continue };
             let since = made(&entry.path());
@@ -183,13 +187,16 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
         }
     }
 
-    let mut sums: BTreeMap<(i64, &str, String, String), [u64; 3]> = BTreeMap::new();
+    let mut sums: BTreeMap<(i64, &str, String, bool, String), [u64; 3]> = BTreeMap::new();
     for ((conversation, _, at), counted) in answers {
         let answer = counted.answer;
         let quarter = at - at.rem_euclid(QUARTER);
         let owner = places[counted.owner].0.as_str();
+        let first = first(&starters, &conversation);
+        let helper = first != conversation;
+        // Where the user began counts, even if a helper worked in another folder.
         let sum = sums
-            .entry((quarter, owner, conversation, answer.model))
+            .entry((quarter, owner, first.to_owned(), helper, answer.model))
             .or_default();
         sum[0] += answer.input;
         sum[1] += answer.cached;
@@ -197,10 +204,11 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
     }
     sums.into_iter()
         .map(
-            |((at, owner, conversation, model), [input, cached, output])| Used {
+            |((at, owner, conversation, helper, model), [input, cached, output])| Used {
                 account_id: owner.to_owned(),
                 folder: folders.get(&conversation).cloned(),
                 conversation_id: conversation,
+                helper,
                 model,
                 at,
                 input,
@@ -209,6 +217,19 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
             },
         )
         .collect()
+}
+
+/// The conversation of the user behind this one. Helpers can have helpers.
+fn first<'a>(starters: &'a HashMap<String, String>, conversation: &'a str) -> &'a str {
+    let mut at = conversation;
+    // Never more steps than there are, in case the list goes round in a circle.
+    for _ in 0..=starters.len() {
+        match starters.get(at) {
+            Some(starter) => at = starter,
+            None => return at,
+        }
+    }
+    conversation
 }
 
 /// Whether the copy made at `new` is where the answer was written, rather than the one
