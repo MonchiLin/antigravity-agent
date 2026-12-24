@@ -226,6 +226,14 @@ export function App() {
   // An agy that is known already stays usable while it is checked again.
   const checking = state.detecting && !state.installing && !ready;
   const busyWith = checking ? t("detectingAgy") : null;
+  // It has a new version almost every day, so only bigger ones are worth a word here.
+  const series = (version: string) => version.split(".").slice(0, 2).join(".");
+  const newer =
+    agy && !agy.problem && state.newerAgy && !state.installing &&
+    series(state.newerAgy) !== series(agy.version) &&
+    series(state.newerAgy) !== state.settings.skippedAgy
+      ? state.newerAgy
+      : null;
   const offered =
     updates.state.kind === "installing" ||
     (updates.state.kind === "available" &&
@@ -349,6 +357,23 @@ export function App() {
                       problem={state.unexplained}
                       onDismiss={() => run(backend.explained)}
                     />
+                  )}
+                  {newer && (
+                    <Note
+                      kind="care"
+                      title={t("agyNewer", { version: newer })}
+                      action={
+                        <Button small kind="main" onClick={() => run(backend.installAgy)}>
+                          {t("updateAgy")}
+                        </Button>
+                      }
+                      close={t("agyNewerSkip", { version: series(newer) })}
+                      onClose={() =>
+                        run(() => backend.saveSettings({ ...state.settings, skippedAgy: series(newer) }))
+                      }
+                    >
+                      {t("agyNewerHint", { version: agy?.version ?? "" })}
+                    </Note>
                   )}
                   {offered && (
                     <Note

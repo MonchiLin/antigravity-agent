@@ -428,7 +428,8 @@ export function Settings({ section = "general" }: { section?: Section }) {
                 hint={
                   <>
                     {agy ? `${agy.version} · ${shown(agy.path)}` : t("notFound")}
-                    <span aria-live="polite">{agyCurrent && agy && ` · ${t("upToDate")}`}</span>
+                    {agy && state.newerAgy && ` · ${t("agyNewerShort", { version: state.newerAgy })}`}
+                    <span aria-live="polite">{agyCurrent && agy && !state.newerAgy && ` · ${t("upToDate")}`}</span>
                   </>
                 }
               >

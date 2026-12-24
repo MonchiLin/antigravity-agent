@@ -27,6 +27,8 @@ pub struct Store {
     data: Mutex<Data>,
     listener: Mutex<Option<Listener>>,
     pub agy: Mutex<Option<AgyInfo>>,
+    /// The newest version Google has published, once it is known.
+    pub newest_agy: Mutex<Option<String>>,
     /// Looking for agy, which can take a while the first time it runs.
     pub detecting: AtomicBool,
     /// Google's installer or `agy update` is running.
@@ -63,6 +65,7 @@ impl Store {
             listener: Mutex::default(),
             tasks: Mutex::default(),
             agy: Mutex::default(),
+            newest_agy: Mutex::default(),
             installing: AtomicBool::default(),
             detecting: AtomicBool::default(),
             refreshing: Mutex::default(),
@@ -197,6 +200,10 @@ impl Store {
         let has_browser = agy
             .as_ref()
             .is_some_and(|agy| agy::has_browser(&agy.version));
+        let newest = store.newest_agy.lock().unwrap().clone();
+        let newer_agy = agy
+            .as_ref()
+            .and_then(|agy| agy::newer(&agy.version, newest.as_deref()));
         let missing = store.missing.lock().unwrap().iter().cloned().collect();
         let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
         let tasks = store.tasks.lock().unwrap().clone();
@@ -207,6 +214,7 @@ impl Store {
             tasks,
             missing,
             has_browser,
+            newer_agy,
             expected,
             recovery,
             suggestions: switch::suggestions(&data),

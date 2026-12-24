@@ -190,6 +190,24 @@ pub fn parse_version(text: &str) -> Option<(u32, u32, u32)> {
     parts.next().is_none().then_some(version)
 }
 
+/// Google's page of releases, which leads to the newest one.
+pub const RELEASES: &str = "https://github.com/google-antigravity/antigravity-cli/releases/latest";
+
+/// The version at the end of the address that page leads to.
+pub fn released(address: &str) -> Option<String> {
+    let (_, tag) = address.rsplit_once("/releases/tag/")?;
+    let version = tag.trim_start_matches('v');
+    // Not one for testing.
+    let plain = version.chars().all(|c| c.is_ascii_digit() || c == '.');
+    (plain && parse_version(version).is_some()).then(|| version.to_owned())
+}
+
+/// The newer version, if there is one.
+pub fn newer(known: &str, newest: Option<&str>) -> Option<String> {
+    let newest = newest?;
+    (parse_version(newest)? > parse_version(known)?).then(|| newest.to_owned())
+}
+
 pub fn parse_quota(json: &[u8]) -> Option<Quota> {
     #[derive(Deserialize)]
     struct Reply {
