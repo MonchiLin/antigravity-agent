@@ -597,7 +597,7 @@ fn repository(app: &AppHandle, id: &str) -> Result<PathBuf> {
 }
 
 #[tauri::command]
-async fn make_copy(app: AppHandle, id: String, name: String) -> Result<String> {
+async fn make_copy(app: AppHandle, id: String, name: String) -> Result<copies::Made> {
     copies::make(&repository(&app, &id)?, &name).await
 }
 
