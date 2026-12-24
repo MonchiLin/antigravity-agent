@@ -290,6 +290,8 @@ export type Task = {
   /** What agy does right now, or wants to do and asks about. */
   doing: Tool | null;
   canceled: boolean;
+  /** Why agy gave up, in its own words. Empty when it doesn't say. */
+  failed: string | null;
 };
 export type TalkTokens = { model: string; input: number; cached: number; output: number };
 export type TalkContent = {

@@ -50,6 +50,7 @@
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
+| 任务出错停止时说明原因 | Multica 用户的提议 | #406 |
 | 在项目和工作副本里打开终端 | CCManager 用户的提议 | #402 |
 | 订阅费用和用量比较 | Token Monitor、cockpit-tools 用户的提议 | #400 |
 | 移除账号后保留用量 | cockpit-tools 用户的提议、Token Monitor | #397 |
