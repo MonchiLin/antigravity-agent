@@ -11,7 +11,7 @@ use serde::Serialize;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::core::Core;
+use crate::core::{Core, Goal};
 use crate::lang::pick;
 use crate::model::{now, Account};
 use crate::search::folder;
@@ -355,5 +355,9 @@ fn tell(app: &Core, account: &Account, task: &Task, waits: bool) {
         let short: String = about.chars().take(80).collect();
         body = format!("{body} · {short}");
     }
-    app.host().notify(title, body);
+    let goal = Goal::Task {
+        account_id: account.id.clone(),
+        id: task.id.clone(),
+    };
+    app.host().notify(title, body, goal);
 }

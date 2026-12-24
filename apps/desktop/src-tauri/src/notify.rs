@@ -1,12 +1,13 @@
 //! Shows notifications of the system.
 
+use antigravity_agent_core::core::Goal;
 use tauri::AppHandle;
 
 use crate::window;
 
-/// Clicking the notification brings up the window.
+/// Clicking the notification leads to what it is about.
 #[cfg(windows)]
-pub fn show(app: &AppHandle, title: String, body: String) {
+pub fn show(app: &AppHandle, title: String, body: String, goal: Goal) {
     use tauri_winrt_notification::Toast;
 
     // Windows only shows notifications of installed programs.
@@ -20,14 +21,14 @@ pub fn show(app: &AppHandle, title: String, body: String) {
         .title(&title)
         .text1(&body)
         .on_activated(move |_| {
-            window::show(&app);
+            window::reach(&app, goal.clone());
             Ok(())
         })
         .show();
 }
 
 #[cfg(not(windows))]
-pub fn show(app: &AppHandle, title: String, body: String) {
+pub fn show(app: &AppHandle, title: String, body: String, goal: Goal) {
     let app = app.clone();
     // Waits for the click.
     std::thread::spawn(move || {
@@ -44,7 +45,7 @@ pub fn show(app: &AppHandle, title: String, body: String) {
         if let Ok(shown) = notification.show() {
             shown.wait_for_action(|action| {
                 if action == "default" {
-                    window::show(&app);
+                    window::reach(&app, goal);
                 }
             });
         }

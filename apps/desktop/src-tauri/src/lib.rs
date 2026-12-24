@@ -5,6 +5,7 @@ mod store;
 mod tray;
 mod window;
 
+use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
     accounts, agy, backup, commits, desktop, editors, health, history, lang, launch, local, model,
@@ -681,6 +682,12 @@ async fn explained(app: AppHandle) {
     publish(&app);
 }
 
+/// Where the notification that was clicked leads, once.
+#[tauri::command]
+async fn take_goal(app: AppHandle) -> Option<Goal> {
+    shell(&app).goal.lock().unwrap().take()
+}
+
 /// The window isn't taken down while something in it is half done.
 #[tauri::command]
 async fn dialog_open(app: AppHandle, open: bool) {
@@ -986,6 +993,7 @@ pub fn run() {
             turn_extra,
             delete_conversations,
             explained,
+            take_goal,
             dialog_open,
             starts_at_login,
             start_at_login,

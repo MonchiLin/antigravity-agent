@@ -125,6 +125,28 @@ export function App() {
     setPage(next);
   }, []);
 
+  // A click on a notification leads here, also when the window was closed until then. What
+  // is being typed into a dialog is finished first.
+  const free = open === null;
+  useEffect(() => {
+    if (!free) return;
+    const look = () =>
+      backend.takeGoal().then(
+        (goal) => {
+          // With its account it isn't hidden by filters that were chosen before.
+          if (goal?.kind === "task") go({ name: "talks", id: goal.id, account: goal.accountId });
+          if (goal?.kind === "account") go({ name: "account", id: goal.id });
+          if (goal?.kind === "project") go({ name: "projects", id: goal.id });
+        },
+        () => {},
+      );
+    const stop = listen("goal", look);
+    stop.then(look);
+    return () => {
+      stop.then((unlisten) => unlisten());
+    };
+  }, [go, free]);
+
   // A new page is announced, and the keyboard goes on from its start.
   const seen = useRef(page);
   useEffect(() => {

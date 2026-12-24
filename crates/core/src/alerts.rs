@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::core::Core;
+use crate::core::{Core, Goal};
 use crate::lang::pick;
 use crate::model::{Account, Quota, QuotaBucket};
 
@@ -198,5 +198,8 @@ pub fn show(app: &Core, account: &Account, news: &[News]) {
         )
     };
     let lines: Vec<String> = news.iter().map(|n| text(n, app)).collect();
-    app.host().notify(title, lines.join("\n"));
+    let goal = Goal::Account {
+        id: account.id.clone(),
+    };
+    app.host().notify(title, lines.join("\n"), goal);
 }

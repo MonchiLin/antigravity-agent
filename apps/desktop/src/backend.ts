@@ -2,6 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Problem = { code: string; detail: string | null };
 
+/** What the notification that was clicked is about. */
+export type Goal =
+  | { kind: "task"; accountId: string; id: string }
+  | { kind: "account" | "project"; id: string };
+
 export type Bucket = {
   id: string;
   name: string;
@@ -366,6 +371,7 @@ export const backend = {
   startsAtLogin: () => invoke<boolean>("starts_at_login"),
   startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
   explained: () => invoke<void>("explained"),
+  takeGoal: () => invoke<Goal | null>("take_goal"),
   dialogOpen: (open: boolean) => invoke<void>("dialog_open", { open }),
   listExtras: (id: string) => invoke<Extras>("list_extras", { id }),
   turnExtra: (id: string, kind: "plugin" | "mcp", name: string, on: boolean) =>
