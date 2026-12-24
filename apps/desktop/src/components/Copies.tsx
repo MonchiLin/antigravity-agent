@@ -33,6 +33,8 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
   const notify = useContext(Notify);
   /** None without a repository. */
   const [copies, setCopies] = useState<Copy[] | null>(null);
+  /** Why the list couldn't be read. */
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [adding, setAdding] = useState(false);
   const [tidying, setTidying] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -44,8 +46,12 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
   const look = useCallback(() => {
     const mine = ++last.current;
     return backend.listCopies(project.id).then(
-      (list) => mine === last.current && setCopies(list),
-      () => mine === last.current && setCopies(null),
+      (list) => {
+        if (mine !== last.current) return;
+        setCopies(list);
+        setProblem(null);
+      },
+      (error) => mine === last.current && setProblem(toProblem(error)),
     );
   }, [project.id]);
   useEffect(() => {
@@ -69,7 +75,8 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
       text: t(complete ? "projectOpened" : "openedWithoutModel", { name, model: project.model?.name ?? "" }),
     });
 
-  if (!copies) return null;
+  const trouble = problem && <ProblemNote problem={problem} />;
+  if (!copies) return trouble && <Group title={t("copies")}>{trouble}</Group>;
   const inUse = (copy: Copy) =>
     state.tasks.some(
       (task) => task.state !== "idle" && task.folder !== null && plainPath(task.folder) === plainPath(copy.path),
@@ -92,6 +99,7 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
         </>
       }
     >
+      {trouble}
       {copies.length === 0 && <p className="details-note">{t("copiesHint")}</p>}
       {copies.map((copy) => {
         const name = nameOf(copy.path);
