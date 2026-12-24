@@ -317,6 +317,40 @@ pub struct RemovedProject {
     pub project: Project,
 }
 
+impl Data {
+    /// What is written next to the icon in the menu bar: how much the chosen account can
+    /// still use, or that it needs the user.
+    pub fn menu_bar(&self) -> Option<String> {
+        let wanted = self.settings.menu_bar.as_deref()?;
+        let account = if wanted == "recent" {
+            let usable = self.accounts.iter().filter(|a| !a.paused);
+            usable.max_by_key(|a| a.last_used_at)?
+        } else {
+            self.accounts.iter().find(|a| a.id == wanted)?
+        };
+        // A connection that is down says nothing about the account.
+        let trouble = account
+            .problem
+            .as_ref()
+            .is_some_and(|p| !["network", "proxy", "timeout"].contains(&p.code.as_str()));
+        if trouble {
+            return Some("!".into());
+        }
+        if account.paused {
+            return Some("–".into());
+        }
+        let quota = account
+            .quota
+            .as_ref()?
+            .without(&self.settings.hidden_models);
+        // Rounded down, like everywhere.
+        Some(quota.lowest().map_or_else(
+            || "–".into(),
+            |left| format!("{:.0}%", (left * 100.0).floor()),
+        ))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -351,6 +385,9 @@ pub struct Settings {
     pub guide_done: bool,
     /// Leave out addresses and user names, for screenshots.
     pub hide_private: bool,
+    /// The account whose quota is written next to the icon in the menu bar of macOS:
+    /// its id, "recent" for the one used last, or nothing.
+    pub menu_bar: Option<String>,
     /// Notify when quota runs low and when it is back.
     pub quota_alerts: bool,
     /// What is left, in percent, when a notification comes: first and last. Zero turns
@@ -383,6 +420,7 @@ impl Default for Settings {
             close_to_tray: true,
             mini_window: false,
             refresh_minutes: 15,
+            menu_bar: None,
             quota_alerts: true,
             alert_levels: [25, 10],
             account_alerts: true,

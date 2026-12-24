@@ -1,6 +1,6 @@
 import { type RefObject, useEffect } from "react";
 
-const MAC = /mac/i.test(navigator.platform);
+export const MAC = /mac/i.test(navigator.platform);
 
 /** How the shortcut is written on this system. "Mod" is Ctrl, or ⌘ on a Mac. */
 export function shortcut(keys: string): string {

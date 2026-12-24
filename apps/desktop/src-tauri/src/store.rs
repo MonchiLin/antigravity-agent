@@ -24,6 +24,9 @@ pub struct Shell {
     pub goal: Mutex<Option<Goal>>,
     /// The colour of the dot on the tray icon, and the text for the pointer.
     pub tray_mark: Mutex<Option<(Option<[u8; 3]>, String)>>,
+    /// What is written next to the tray icon.
+    #[cfg(target_os = "macos")]
+    pub tray_text: Mutex<Option<String>>,
     /// What the tray menu shows now.
     pub tray_menu: Mutex<Vec<tray::Entry>>,
 }
