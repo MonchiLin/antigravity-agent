@@ -2,8 +2,14 @@
 //! <https://ai.google.dev/gemini-api/docs/pricing>
 //! <https://platform.claude.com/docs/en/about-claude/pricing>
 //!
-//! Only models whose price is known for sure. The orchestrators mix several models, and
-//! the transcripts don't say how much each one did.
+//! Only models whose price is known for sure.
+//!
+//! The Orchestrator plans with one model and works with another, and the transcript has the
+//! model of each answer. Programs that use agy through ACP get names of their own there:
+//! `gemini-pro-orchestrator-neon` plans with Neon, `gemini-pro-orchestrator` with Carbon,
+//! and the same with `-argon` or `-g1-pro` with Argon. `gemini-flash-worker-agy` is
+//! Hydrogen. The first name that fits counts, so the one with `-neon` has to come before
+//! the one without anything.
 //!
 //! Requests to gemini-4-argon go to gemini-4-carbon since December 15, 2026, at its price.
 //!
