@@ -17,7 +17,7 @@ use crate::lang::pick;
 use crate::launch::Start;
 use crate::model::{now, Account, Data, Problem, Project, Quota, Result, Switch};
 use crate::store::Store;
-use crate::{accounts, agy, alerts, launch, remote};
+use crate::{accounts, agy, alerts, launch, remote, talks};
 
 /// Below this an account counts as used up.
 const EMPTY: f64 = 0.05;
@@ -386,16 +386,17 @@ async fn state(app: &Core, home: &Path, id: &str) -> Result<State> {
         return Ok(State::Closed);
     }
     let index = home.join(DATA).join("conversation_summaries.db");
-    let status = read_only(&index).and_then(|db| {
-        db.query_row(
-            "select status from conversation_summaries where conversation_id = ?1",
-            [id],
-            |row| row.get::<_, String>(0),
-        )
+    let over = read_only(&index).and_then(|db| {
+        let over = format!(
+            "select status = 'CASCADE_RUN_STATUS_IDLE' and not {}
+             from conversation_summaries where conversation_id = ?1",
+            talks::works(&db)
+        );
+        db.query_row(&over, [id], |row| row.get(0))
     });
     // Anything unknown counts as working, so a task is never interrupted.
-    Ok(match status.as_deref() {
-        Ok("CASCADE_RUN_STATUS_IDLE") => State::Waiting,
+    Ok(match over {
+        Ok(true) => State::Waiting,
         _ => State::Working,
     })
 }

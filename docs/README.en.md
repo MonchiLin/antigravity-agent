@@ -83,7 +83,7 @@ When a project's account is nearly used up, the project and its last conversatio
 **Google [doesn't support rotating accounts](https://antigravity.google/docs/faq), and accounts that take part may be suspended. Decide for yourself whether to use it.** The last conversation is copied to the other account, so don't mix work and personal accounts.
 
 - **Offer another account**: a switch button appears next to the project, and nothing happens until you select it.
-- **Switch automatically**: switches once the current task is done, then continues the conversation in a new terminal.
+- **Switch automatically**: switches once the current task is done, including commands and subagents in the background, then continues the conversation in a new terminal.
 
 It only affects projects opened from this app. The sign-in already on your computer and the desktop app stay as they are.
 

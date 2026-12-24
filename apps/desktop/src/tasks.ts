@@ -16,6 +16,8 @@ const TOOLS: Record<string, Key> = {
   search_web: "toolWeb",
   read_url_content: "toolWeb",
   ask_question: "toolAsk",
+  invoke_subagent: "toolHelper",
+  schedule: "toolTimer",
 };
 
 export const toolName = (tool: string): Key | null => TOOLS[tool] ?? null;
