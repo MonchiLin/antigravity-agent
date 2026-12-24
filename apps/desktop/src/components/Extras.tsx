@@ -10,6 +10,7 @@ import {
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
+import { PluginDialog } from "./PluginDialog";
 import { ServerDialog } from "./ServerDialog";
 import { ProblemNote } from "./ui";
 
@@ -19,7 +20,7 @@ export function Extras({ account }: { account: Account }) {
   const [extras, setExtras] = useState<Found | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"plugin" | "mcp" | null>(null);
   /** Asked about before it is removed. */
   const [leaving, setLeaving] = useState<string | null>(null);
 
@@ -48,12 +49,12 @@ export function Extras({ account }: { account: Account }) {
     title: string,
     kind: "plugin" | "mcp",
     list: Extra[],
-    more?: { add: ReactNode; ask: (name: string) => string; remove: (name: string) => Promise<void> },
+    more: { add: ReactNode; ask: (name: string) => string; remove: (name: string) => Promise<void> },
   ) => (
     <Options title={title}>
       {list.length === 0 && <p className="details-note">{t("extrasNone")}</p>}
       {list.map(({ name, on, shared }) =>
-        more && leaving === `${kind} ${name}` ? (
+        leaving === `${kind} ${name}` ? (
           <div key={name} className="extra-leaving" role="alert">
             <p>{more.ask(name)}</p>
             <Button small disabled={busy} onClick={() => setLeaving(null)}>
@@ -72,7 +73,7 @@ export function Extras({ account }: { account: Account }) {
               disabled={busy}
               onChange={(on) => act(() => backend.turnExtra(account.id, kind, name, on))}
             />
-            {more && !shared && (
+            {!shared && (
               <IconButton
                 small
                 name={t("removeNamed", { name })}
@@ -85,10 +86,11 @@ export function Extras({ account }: { account: Account }) {
           </div>
         ),
       )}
-      {more && <div className="extra-add">{more.add}</div>}
+      <div className="extra-add">{more.add}</div>
     </Options>
   );
 
+  const Adding = adding === "plugin" ? PluginDialog : ServerDialog;
   return (
     <div className="options">
       {problem && <ProblemNote problem={problem} />}
@@ -96,10 +98,18 @@ export function Extras({ account }: { account: Account }) {
       {!extras && !problem && <p className="details-note">{t("loading")}</p>}
       {extras && (
         <>
-          {switches(t("extrasPlugins"), "plugin", extras.plugins)}
+          {switches(t("extrasPlugins"), "plugin", extras.plugins, {
+            add: (
+              <Button small icon={<Plus />} onClick={() => setAdding("plugin")}>
+                {t("addPlugin")}
+              </Button>
+            ),
+            ask: (name) => t("removePluginAsk", { name }),
+            remove: (name) => backend.removePlugin(account.id, name),
+          })}
           {switches(t("extrasServers"), "mcp", extras.servers, {
             add: (
-              <Button small icon={<Plus />} onClick={() => setAdding(true)}>
+              <Button small icon={<Plus />} onClick={() => setAdding("mcp")}>
                 {t("addServer")}
               </Button>
             ),
@@ -119,11 +129,11 @@ export function Extras({ account }: { account: Account }) {
         </>
       )}
       {adding && (
-        <ServerDialog
+        <Adding
           account={account}
-          onClose={() => setAdding(false)}
+          onClose={() => setAdding(null)}
           onAdded={() => {
-            setAdding(false);
+            setAdding(null);
             look();
           }}
         />

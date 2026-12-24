@@ -888,6 +888,47 @@ pub async fn turn(app: &Core, home: &Path, kind: &str, name: &str, on: bool) -> 
     }
 }
 
+/// Installs a plugin from a folder or a Git address, with agy's own command. One of the
+/// same name is replaced, which is also how a plugin is updated.
+pub async fn install_plugin(app: &Core, home: &Path, source: &str) -> Result<()> {
+    let source = source.trim();
+    if !is_plugin_source(source) {
+        return Err(Problem::new("plugin_source"));
+    }
+    // Cloning a large repository takes a while.
+    let output = run(app, home, &["plugin", "install", source], 300).await?;
+    if output.success {
+        return Ok(());
+    }
+    let problem = classify(&output.text);
+    // A missing plugin or repository isn't a problem of agy itself.
+    Err(if problem.code == "agy_failed" {
+        Problem {
+            code: "plugin_failed".into(),
+            ..problem
+        }
+    } else {
+        problem
+    })
+}
+
+/// It becomes part of a command, and Git would run programs for some kinds of address.
+fn is_plugin_source(source: &str) -> bool {
+    let address = source.strip_prefix("https://").is_some_and(|rest| {
+        !rest.is_empty() && !rest.contains(|c: char| c.is_whitespace() || c.is_control())
+    });
+    address || (Path::new(source).is_absolute() && Path::new(source).is_dir())
+}
+
+pub async fn remove_plugin(app: &Core, home: &Path, name: &str) -> Result<()> {
+    let output = run(app, home, &["plugin", "uninstall", name], 60).await?;
+    if output.success {
+        Ok(())
+    } else {
+        Err(classify(&output.text))
+    }
+}
+
 pub async fn conversations(app: &Core, home: &Path) -> Result<Vec<Conversation>> {
     let output = run(app, home, &["conversations", "list", "--limit", "0"], 60).await?;
     if !output.success {
