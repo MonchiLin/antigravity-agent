@@ -477,6 +477,9 @@ pub struct Data {
     pub settings: Settings,
     /// The latest first.
     pub switches: Vec<Switch>,
+    /// Conversations that are listed first, the latest pinned one first. One keeps its id
+    /// when it goes on with another account.
+    pub pinned_talks: Vec<String>,
 }
 
 /// A project that went on with another account.
@@ -532,6 +535,7 @@ pub struct Snapshot {
     pub projects: Vec<Project>,
     pub settings: Settings,
     pub switches: Vec<Switch>,
+    pub pinned_talks: Vec<String>,
     pub agy: Option<AgyInfo>,
     /// Where the Antigravity desktop app is installed.
     pub app: Option<String>,

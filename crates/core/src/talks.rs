@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
+use crate::model::Problem;
 use crate::search::{folder, written};
 use crate::tasks::{last_step, open, WAITING};
 
@@ -67,6 +68,22 @@ pub struct Talk {
     pub changed: String,
     pub state: State,
     pub context: Option<Context>,
+}
+
+/// More than anybody finds again in a list. The oldest make room for new ones, so those
+/// of deleted conversations don't pile up.
+const PINS: usize = 100;
+
+pub fn pin(pins: &mut Vec<String>, id: &str, pinned: bool) -> crate::model::Result<()> {
+    if uuid::Uuid::parse_str(id).is_err() {
+        return Err(Problem::new("conversation_gone"));
+    }
+    pins.retain(|known| known != id);
+    if pinned {
+        pins.insert(0, id.to_owned());
+        pins.truncate(PINS);
+    }
+    Ok(())
 }
 
 /// All conversations, the latest first. One that was copied to another account is

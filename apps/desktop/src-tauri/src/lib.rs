@@ -527,6 +527,11 @@ async fn list_talks(app: AppHandle) -> Result<Vec<talks::Talk>> {
         .map_err(|e| Problem::with("unknown", e))
 }
 
+#[tauri::command]
+fn pin_talk(app: AppHandle, id: String, pinned: bool) -> Result<()> {
+    update(&app, |data| talks::pin(&mut data.pinned_talks, &id, pinned))
+}
+
 async fn talk(
     app: &AppHandle,
     account_id: &str,
@@ -1334,6 +1339,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             list_talks,
+            pin_talk,
             check_account,
             list_commits,
             list_changes,
