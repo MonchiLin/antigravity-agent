@@ -380,6 +380,9 @@ export const backend = {
   listExtras: (id: string) => invoke<Extras>("list_extras", { id }),
   turnExtra: (id: string, kind: "plugin" | "mcp", name: string, on: boolean) =>
     invoke<void>("turn_extra", { id, kind, name, on }),
+  /** From a folder or a Git address. */
+  installPlugin: (id: string, source: string) => invoke<void>("install_plugin", { id, source }),
+  removePlugin: (id: string, name: string) => invoke<void>("remove_plugin", { id, name }),
   addMcpServer: (id: string, server: NewServer) => invoke<void>("add_mcp_server", { id, server }),
   removeMcpServer: (id: string, name: string) => invoke<void>("remove_mcp_server", { id, name }),
   listConversations: (id: string) => invoke<Conversation[]>("list_conversations", { id }),

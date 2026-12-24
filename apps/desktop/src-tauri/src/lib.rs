@@ -741,6 +741,26 @@ async fn add_mcp_server(app: AppHandle, id: String, server: share::NewServer) ->
     share::add_server(&store(&app).account_home(&account.id), &server)
 }
 
+#[tauri::command]
+async fn install_plugin(app: AppHandle, id: String, source: String) -> Result<()> {
+    let account = accounts::find(core(&app), &id)?;
+    let home = store(&app).account_home(&account.id);
+    agy::install_plugin(core(&app), &home, &source).await
+}
+
+/// Only the account's own. A shared one belongs to the user's own Antigravity.
+#[tauri::command]
+async fn remove_plugin(app: AppHandle, id: String, name: String) -> Result<()> {
+    let account = accounts::find(core(&app), &id)?;
+    let home = store(&app).account_home(&account.id);
+    let own = agy::plugins(core(&app), &home).await?;
+    // Becomes part of a command, so only names that are really there are used.
+    if name.starts_with('-') || !own.iter().any(|p| p.name == name && !p.shared) {
+        return Err(Problem::new("extra_missing"));
+    }
+    agy::remove_plugin(core(&app), &home, &name).await
+}
+
 /// Only the account's own. A shared one is turned off in the options.
 #[tauri::command]
 async fn remove_mcp_server(app: AppHandle, id: String, name: String) -> Result<()> {
@@ -1007,6 +1027,8 @@ pub fn run() {
             list_conversations,
             list_extras,
             turn_extra,
+            install_plugin,
+            remove_plugin,
             add_mcp_server,
             remove_mcp_server,
             delete_conversations,
