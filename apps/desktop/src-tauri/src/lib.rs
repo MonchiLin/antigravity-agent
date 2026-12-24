@@ -36,7 +36,7 @@ use model::{
     AccountEdit, Model, PermissionMode, Problem, Project, RemovedProject, Result, Settings,
     Snapshot,
 };
-use store::{look_for_folders, publish, snapshot, store, update, Store};
+use store::{publish, shell, snapshot, store, update, Store};
 
 /// Given when the system starts the app at login.
 const IN_TRAY: &str = "--in-tray";
@@ -50,7 +50,7 @@ fn get_state(app: AppHandle) -> Snapshot {
 
 /// Keeps Google's page for a failed sign-in, which has no account to keep it.
 fn sign_in_result<T>(app: &AppHandle, result: Result<T>) -> Result<T> {
-    *store(app).sign_in_link.lock().unwrap() = result
+    *shell(app).sign_in_link.lock().unwrap() = result
         .as_ref()
         .err()
         .and_then(|problem| problem.link.clone());
@@ -272,7 +272,7 @@ async fn relocate_project(app: AppHandle, id: String, path: String) -> Result<()
         project.path = path;
         Ok(())
     })?;
-    look_for_folders(&app);
+    store(&app).look_for_folders();
     Ok(())
 }
 
@@ -564,8 +564,8 @@ async fn open_folder(app: AppHandle, id: String) -> Result<()> {
 /// Runs on the main thread, because on Linux the text is gone with its owner.
 #[tauri::command]
 fn copy_text(app: AppHandle, text: String) -> Result<()> {
-    let store = store(&app);
-    let mut clipboard = store.clipboard.lock().unwrap();
+    let shell = shell(&app);
+    let mut clipboard = shell.clipboard.lock().unwrap();
     if clipboard.is_none() {
         *clipboard = Some(arboard::Clipboard::new().map_err(|e| Problem::with("copy_failed", e))?);
     }
@@ -694,7 +694,7 @@ async fn explained(app: AppHandle) {
 /// The window isn't taken down while something in it is half done.
 #[tauri::command]
 async fn dialog_open(app: AppHandle, open: bool) {
-    store(&app).dialog_open.store(open, Ordering::SeqCst);
+    shell(&app).dialog_open.store(open, Ordering::SeqCst);
 }
 
 #[derive(serde::Serialize)]
@@ -886,13 +886,13 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            let store = Store::open(app.path().app_local_data_dir()?, app.path().home_dir()?)?;
-            app.manage(store);
+            let saved = Store::open(app.path().app_local_data_dir()?, app.path().home_dir()?)?;
+            store::connect(app.handle(), saved);
             let handle = app.handle().clone();
             let windows = handle.clone();
             let folders = handle.clone();
             std::thread::spawn(move || loop {
-                look_for_folders(&folders);
+                store(&folders).look_for_folders();
                 std::thread::sleep(Duration::from_secs(10));
             });
             std::thread::spawn(move || loop {

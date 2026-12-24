@@ -6,7 +6,13 @@ use std::process::Command;
 
 use tauri::AppHandle;
 
-use crate::model::{now, Problem, Result, Terminal};
+pub use antigravity_agent_core::terminals::terminals;
+#[cfg(windows)]
+use antigravity_agent_core::terminals::windows_terminal;
+#[cfg(target_os = "linux")]
+use antigravity_agent_core::terminals::LINUX_TERMINALS;
+
+use crate::model::{now, Problem, Result};
 use crate::store::{store, update};
 use crate::{accounts, agy, git, remote, share};
 
@@ -207,30 +213,6 @@ pub async fn open_as(
 }
 
 #[cfg(windows)]
-pub fn terminals() -> Vec<Terminal> {
-    let mut found = Vec::new();
-    if windows_terminal().is_some() {
-        found.push(Terminal {
-            id: "wt",
-            label: "Windows Terminal",
-        });
-    }
-    found.push(Terminal {
-        id: "console",
-        label: "PowerShell",
-    });
-    found
-}
-
-#[cfg(windows)]
-fn windows_terminal() -> Option<std::path::PathBuf> {
-    let path = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-        .join("Microsoft/WindowsApps/wt.exe");
-    // This is an app alias: opening it fails, but its metadata is readable.
-    std::fs::symlink_metadata(&path).is_ok().then_some(path)
-}
-
-#[cfg(windows)]
 fn open(
     terminal: &str,
     title: &str,
@@ -326,45 +308,6 @@ fn powershell_quote(text: &str) -> String {
     }
     quoted.push('\'');
     quoted
-}
-
-#[cfg(target_os = "macos")]
-pub fn terminals() -> Vec<Terminal> {
-    let mut found = vec![Terminal {
-        id: "Terminal",
-        label: "Terminal",
-    }];
-    if Path::new("/Applications/iTerm.app").exists() {
-        found.push(Terminal {
-            id: "iTerm",
-            label: "iTerm",
-        });
-    }
-    found
-}
-
-#[cfg(target_os = "linux")]
-const LINUX_TERMINALS: &[(&str, &str, &[&str])] = &[
-    ("gnome-terminal", "GNOME Terminal", &["--"]),
-    ("ptyxis", "Ptyxis", &["--"]),
-    ("konsole", "Konsole", &["-e"]),
-    ("xfce4-terminal", "Xfce Terminal", &["-x"]),
-    ("kitty", "kitty", &[]),
-    ("alacritty", "Alacritty", &["-e"]),
-    ("foot", "foot", &[]),
-    ("x-terminal-emulator", "System default", &["-e"]),
-    ("xterm", "xterm", &["-e"]),
-];
-
-#[cfg(target_os = "linux")]
-pub fn terminals() -> Vec<Terminal> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let dirs: Vec<_> = std::env::split_paths(&path).collect();
-    LINUX_TERMINALS
-        .iter()
-        .filter(|(id, _, _)| dirs.iter().any(|dir| dir.join(id).is_file()))
-        .map(|(id, label, _)| Terminal { id, label })
-        .collect()
 }
 
 #[cfg(unix)]

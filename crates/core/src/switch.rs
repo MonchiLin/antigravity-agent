@@ -9,8 +9,9 @@ use std::time::Duration;
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
-use crate::alerts;
 use crate::model::{Account, Data, Project, Quota};
+use crate::store::Store;
+use crate::{alerts, remote};
 
 /// Below this an account counts as used up.
 const EMPTY: f64 = 0.05;
@@ -44,7 +45,7 @@ pub fn suggestions(data: &Data) -> HashMap<String, String> {
 
 pub fn target<'a>(data: &'a Data, project: &Project) -> Option<&'a Account> {
     // The conversation is on the other system and wouldn't come along.
-    if crate::remote::place(&project.path).is_some() {
+    if remote::place(&project.path).is_some() {
         return None;
     }
     let takes_part = |a: &&Account| data.settings.switch_accounts.contains(&a.id);
@@ -199,4 +200,21 @@ fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
 /// Forgets a removed account.
 pub fn forget(data: &mut Data, id: &str) {
     data.settings.switch_accounts.retain(|other| other != id);
+}
+
+/// Projects that have a conversation to go on with.
+pub fn resumable(store: &Store, data: &Data) -> Vec<String> {
+    data.projects
+        .iter()
+        // Their conversations are on the other system.
+        .filter(|project| remote::place(&project.path).is_none())
+        .filter(|project| {
+            project.account_id.as_deref().is_some_and(|account| {
+                let home = store.account_home(account);
+                last_conversation(&home, Path::new(&project.path))
+                    .is_some_and(|id| file(&home, &id).is_file())
+            })
+        })
+        .map(|project| project.id.clone())
+        .collect()
 }

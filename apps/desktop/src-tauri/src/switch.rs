@@ -11,8 +11,8 @@ use tauri::AppHandle;
 
 use crate::lang::pick;
 use crate::launch::Start;
-use crate::model::{now, Account, Data, Problem, Project, Result, Switch};
-use crate::store::{store, update, Store};
+use crate::model::{now, Account, Problem, Project, Result, Switch};
+use crate::store::{store, update};
 use crate::{accounts, agy, alerts, launch};
 
 /// Moves the project and its last conversation, then opens it.
@@ -238,23 +238,6 @@ pub async fn can_resume(app: &AppHandle, account_id: &str, id: &str) -> Result<(
         return Err(Problem::new("conversation_open"));
     }
     Ok(())
-}
-
-/// Projects that have a conversation to go on with.
-pub fn resumable(store: &Store, data: &Data) -> Vec<String> {
-    data.projects
-        .iter()
-        // Their conversations are on the other system.
-        .filter(|project| crate::remote::place(&project.path).is_none())
-        .filter(|project| {
-            project.account_id.as_deref().is_some_and(|account| {
-                let home = store.account_home(account);
-                last_conversation(&home, Path::new(&project.path))
-                    .is_some_and(|id| file(&home, &id).is_file())
-            })
-        })
-        .map(|project| project.id.clone())
-        .collect()
 }
 
 /// Only accounts that still exist can take part.

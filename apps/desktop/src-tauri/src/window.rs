@@ -12,7 +12,7 @@ use tauri::{
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
 use crate::model::{Problem, Result, Theme};
-use crate::store::{publish, store, update};
+use crate::store::{publish, shell, store, update};
 
 pub const MAIN: &str = "main";
 pub const MINI: &str = "mini";
@@ -43,7 +43,7 @@ pub fn show(app: &AppHandle) {
     // Windows are made on the main thread, one after another.
     let _ = app.run_on_main_thread(move || {
         let app = &handle;
-        store(app).hides.fetch_add(1, Ordering::SeqCst);
+        shell(app).hides.fetch_add(1, Ordering::SeqCst);
         let window = match app.get_webview_window(MAIN) {
             Some(window) => window,
             None => match create(app) {
@@ -396,24 +396,24 @@ pub fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN) {
         let _ = window.hide();
     }
-    let turn = store(app).hides.fetch_add(1, Ordering::SeqCst) + 1;
+    let turn = shell(app).hides.fetch_add(1, Ordering::SeqCst) + 1;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(KEEP_HIDDEN).await;
-            let store = store(&app);
-            if store.hides.load(Ordering::SeqCst) != turn {
+            let shell = shell(&app);
+            if shell.hides.load(Ordering::SeqCst) != turn {
                 return;
             }
             // The user is in the browser and comes back to paste the code.
-            if store.sign_in.lock().await.is_none() && !store.dialog_open.load(Ordering::SeqCst) {
+            if shell.sign_in.lock().await.is_none() && !shell.dialog_open.load(Ordering::SeqCst) {
                 break;
             }
         }
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             // It may have been opened again since.
-            if store(&handle).hides.load(Ordering::SeqCst) == turn {
+            if shell(&handle).hides.load(Ordering::SeqCst) == turn {
                 if let Some(window) = handle.get_webview_window(MAIN) {
                     let _ = window.destroy();
                 }

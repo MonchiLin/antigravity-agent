@@ -12,7 +12,7 @@ use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout};
 use uuid::Uuid;
 
 use crate::model::{Problem, Result};
-use crate::store::{store, update};
+use crate::store::{shell, store, update};
 use crate::{accounts, agy, desktop, history};
 
 pub struct Session {
@@ -58,7 +58,7 @@ pub async fn start(app: &AppHandle, account_id: Option<String>, name: String) ->
                 session_id: session.id.clone(),
                 url: session.url.clone(),
             };
-            *store(app).sign_in.lock().await = Some(session);
+            *shell(app).sign_in.lock().await = Some(session);
             Ok(started)
         }
         Err(problem) => {
@@ -147,7 +147,7 @@ async fn drain(mut stdout: ChildStdout, mut stderr: ChildStderr) -> String {
 }
 
 pub async fn open_browser(app: &AppHandle) -> Result<()> {
-    let guard = store(app);
+    let guard = shell(app);
     let session = guard.sign_in.lock().await;
     let url = &session
         .as_ref()
@@ -166,7 +166,7 @@ pub async fn finish(app: &AppHandle, session_id: &str, code: &str) -> Result<Str
         return Err(Problem::new("bad_code"));
     }
     let mut session = {
-        let guard = store(app);
+        let guard = shell(app);
         let mut slot = guard.sign_in.lock().await;
         match slot.take() {
             Some(session) if session.id == session_id => session,
@@ -244,7 +244,7 @@ async fn complete(app: &AppHandle, session: &mut Session, code: &str) -> Result<
 }
 
 pub async fn cancel(app: &AppHandle) {
-    let session = store(app).sign_in.lock().await.take();
+    let session = shell(app).sign_in.lock().await.take();
     if let Some(mut session) = session {
         let _ = session.child.kill().await;
         if session.new_name.is_some() {

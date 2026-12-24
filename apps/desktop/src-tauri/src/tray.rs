@@ -4,7 +4,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, PhysicalRect, Wry};
 
 use crate::lang::pick;
-use crate::store::store;
+use crate::store::{shell, store};
 use crate::talks::State;
 use crate::{accounts, alerts, desktop, switch, tasks, window};
 
@@ -40,7 +40,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
-    *store(app).tray_menu.lock().unwrap() = entries;
+    *shell(app).tray_menu.lock().unwrap() = entries;
     Ok(())
 }
 
@@ -54,12 +54,12 @@ pub fn rebuild(app: &AppHandle) {
         let app = &handle;
         mark(app);
         let entries = entries(app);
-        if *store(app).tray_menu.lock().unwrap() == entries {
+        if *shell(app).tray_menu.lock().unwrap() == entries {
             return;
         }
         if let (Some(tray), Ok(menu)) = (app.tray_by_id(ID), build(app, &entries)) {
             if tray.set_menu(Some(menu)).is_ok() {
-                *store(app).tray_menu.lock().unwrap() = entries;
+                *shell(app).tray_menu.lock().unwrap() = entries;
             }
         }
     });
@@ -107,7 +107,7 @@ fn mark(app: &AppHandle) {
         }
         text = text + "\n" + &line;
     }
-    let state = store(app);
+    let state = shell(app);
     let mut shown = state.tray_mark.lock().unwrap();
     if *shown == Some((mark, text.clone())) {
         return;
