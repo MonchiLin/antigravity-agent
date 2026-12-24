@@ -103,7 +103,7 @@ const checkedText = (account) =>
 function explain(error) {
   if (!(error instanceof Missing)) return void vscode.window.showErrorMessage(error.message);
   const [download, set] = [t("Download"), t("Set Path")];
-  const text = t("Antigravity Agent wasn't found. Install version 2.1 or later, or set its path.");
+  const text = t("Antigravity Agent wasn't found. Install version 2.0 or later, or set its path.");
   vscode.window.showWarningMessage(text, download, set).then((choice) => {
     if (choice === download) vscode.env.openExternal(vscode.Uri.parse(DOWNLOAD));
     if (choice === set)

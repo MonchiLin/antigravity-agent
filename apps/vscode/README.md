@@ -6,7 +6,7 @@ Shows the quota of the Antigravity accounts you use in [Antigravity Agent](https
 - **Show Accounts and Quota**: all accounts with their limits. Choose one to use it for the open folder.
 - **Open Folder in agy**: opens the folder in a terminal, with its account.
 
-Needs Antigravity Agent 2.1 or later on the same computer. The extension only runs its `antigravity-agent-cli`: it sees no sign-ins and doesn't go online. The numbers are from the app's last check.
+Needs Antigravity Agent 2.0 or later on the same computer. The extension only runs its `antigravity-agent-cli`: it sees no sign-ins and doesn't go online. The numbers are from the app's last check.
 
 ---
 
@@ -16,4 +16,4 @@ Needs Antigravity Agent 2.1 or later on the same computer. The extension only ru
 - **查看账号和额度**：列出全部账号的额度，选择一个就用于当前文件夹。
 - **用 agy 打开文件夹**：在终端里用这个文件夹的账号打开。
 
-需要在同一台电脑上安装 Antigravity Agent 2.1 或更高版本。扩展只运行它的 `antigravity-agent-cli`，接触不到登录信息，也不联网。显示的是软件上次查询的结果。
+需要在同一台电脑上安装 Antigravity Agent 2.0 或更高版本。扩展只运行它的 `antigravity-agent-cli`，接触不到登录信息，也不联网。显示的是软件上次查询的结果。
