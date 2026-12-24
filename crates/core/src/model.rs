@@ -283,7 +283,8 @@ pub struct Project {
     pub args: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Only the id says which one it is. Google changes the names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Model {
     pub id: String,
     pub name: String,
