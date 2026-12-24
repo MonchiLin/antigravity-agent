@@ -27,7 +27,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Found, onSsh, type Problem, toProblem } from "../backend";
 import { type Key, translator, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { left, needsUser, percent } from "../quota";
+import { byQuota, left, needsUser, percent } from "../quota";
 import { score } from "../score";
 import { type Section, useShell } from "../shell";
 import { Notify, ProblemNote } from "./ui";
@@ -94,11 +94,11 @@ function useCommands(): Command[] {
     const { settings } = state;
     const usable = accounts
       .filter((a) => !a.paused && !needsUser(a))
-      .sort((a, b) => left(b) - left(a));
+      .sort(byQuota);
     const quota = (id: string | null) => {
       const account = accounts.find((a) => a.id === id);
-      const rest = account && left(account);
-      return account && rest !== undefined && account.quota ? percent(rest) : null;
+      const rest = account ? left(account) : null;
+      return rest === null ? null : percent(rest);
     };
 
     const recent = [...state.projects].sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));

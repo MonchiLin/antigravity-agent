@@ -190,6 +190,12 @@
   border-radius: 5px;
 }
 
+/* It can't be used yet either. */
+.best[data-later] {
+  color: var(--ui-mid);
+  background: color-mix(in srgb, var(--ui-mid) 11%, transparent);
+}
+
 /* A meter with its number and reset. The reset gives way first. */
 .left {
   display: flex;

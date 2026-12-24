@@ -117,11 +117,15 @@ function useTodo(): Item[] {
     const from = accounts.find((a) => a.id === project.accountId);
     const to = accounts.find((a) => a.id === state.suggestions[project.id]);
     if (!from || !to) return [];
+    const rest = left(to);
     return [
       {
         id: `move ${project.id}`, icon: ArrowRightLeft,
         title: project.name,
-        text: t("moveHintLow", { from: from.name, to: to.name, percent: percent(left(to)) }),
+        text:
+          rest === null
+            ? t("switchLow", { name: from.name })
+            : t("moveHintLow", { from: from.name, to: to.name, percent: percent(rest) }),
         action: (
           <Button
             small

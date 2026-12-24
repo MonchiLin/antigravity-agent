@@ -29,7 +29,7 @@ import {
 } from "../backend";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { percent, tightest } from "../quota";
+import { isUsedUp, left, percent } from "../quota";
 import { useShell } from "../shell";
 import { RulesDialog } from "./RulesDialog";
 import { Notify, ProblemNote } from "./ui";
@@ -39,10 +39,8 @@ export function AccountPicker({ project }: { project: Project }) {
   const { t } = useI18n();
   const { accounts, run } = useShell();
   const account = accounts.find((a) => a.id === project.accountId);
-  const left = (a: (typeof accounts)[number]) =>
-    a.paused || a.problem ? undefined : tightest(a.quota)?.bucket.remaining;
   const most = Math.max(...accounts.map((a) => left(a) ?? 0));
-  const compared = accounts.filter((a) => left(a) !== undefined).length > 1;
+  const compared = !isUsedUp(most) && accounts.filter((a) => left(a) !== null).length > 1;
   return (
       <Select
         label={t("account")}
@@ -63,7 +61,7 @@ export function AccountPicker({ project }: { project: Project }) {
             <option key={a.id} value={a.id} disabled={a.paused && a.id !== project.accountId}>
               {a.paused
                 ? `${a.name} (${t("paused")})`
-                : remaining === undefined
+                : remaining === null
                   ? a.name
                   : t(compared && remaining === most ? "mostLeft" : "someLeft", {
                       name: a.name,
