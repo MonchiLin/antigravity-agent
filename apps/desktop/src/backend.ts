@@ -500,6 +500,9 @@ export const backend = {
   /** Goes on with a conversation from the terminal, as the account that has it. */
   resumeFound: (accountId: string, conversationId: string, folder: string) =>
     invoke<boolean>("resume_found", { accountId, conversationId, folder }),
+  /** A new terminal in which the user can import a conversation of the desktop app. */
+  openForImport: (accountId: string, folder: string) =>
+    invoke<boolean>("open_for_import", { accountId, folder }),
   listPermissions: (id: string) => invoke<PermissionRule[]>("list_permissions", { id }),
   addPermission: (id: string, effect: Effect, rule: string) => invoke<void>("add_permission", { id, effect, rule }),
   removePermission: (id: string, effect: Effect, rule: string) =>

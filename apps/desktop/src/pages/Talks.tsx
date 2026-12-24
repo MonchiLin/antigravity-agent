@@ -2,6 +2,7 @@ import {
   Button,
   Cell,
   Details,
+  Dialog,
   Empty,
   Group,
   IconSelect,
@@ -35,6 +36,7 @@ import {
   PinOff,
   Play,
   Search,
+  SquareTerminal,
   Tag,
   Trash2,
   Users,
@@ -443,6 +445,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   const [content, setContent] = useState<TalkContent | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [asking, setAsking] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [whole, setWhole] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -527,6 +530,12 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   const isPinned = state.pinnedTalks.includes(talk.id);
   const isAway = state.away.some((a) => a.id === talk.id && a.changed === talk.changed);
   const items: (MenuItem | false)[] = [
+    !terminal && talk.folder !== null && {
+      label: t("importTalk"),
+      icon: <SquareTerminal />,
+      disabled: !ready || !idle || account.paused,
+      onSelect: () => setImporting(true),
+    },
     !!project && {
       label: t("showProject"),
       icon: <Folder />,
@@ -632,6 +641,9 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
         </>
       }
     >
+      {importing && talk.folder !== null && (
+        <ImportDialog talk={talk} folder={talk.folder} onClose={() => setImporting(false)} />
+      )}
       {finding && <FindBar area={text} version={content} onClose={() => setFinding(false)} />}
       <div className="reading" ref={text} data-finding={finding || undefined}>
         {asking && (
@@ -688,6 +700,47 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
         {content && blocks.length === 0 && <p className="details-note">{t("talkEmpty")}</p>}
       </div>
     </Details>
+  );
+}
+
+/** Says how to bring a conversation of the desktop app into the terminal, which only agy
+ * itself can do. */
+function ImportDialog({ talk, folder, onClose }: { talk: Talk; folder: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const shown = usePrivate();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const open = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await backend.openForImport(talk.accountId, folder);
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+    setBusy(false);
+  };
+  const title = shown(talk.title).split("\n")[0] || t("untitled");
+  return (
+    <Dialog
+      title={t("importTalk")}
+      close={t("close")}
+      onClose={onClose}
+      actions={
+        <Button kind="main" icon={<SquareTerminal />} busy={busy} onClick={open}>
+          {t("importOpen")}
+        </Button>
+      }
+    >
+      {problem && <ProblemNote problem={problem} />}
+      <p>{t("importHint")}</p>
+      <ol className="import-steps">
+        <li>{t("importOpenStep")}</li>
+        <li>{t("importList")}</li>
+        <li>{t("importChoose", { title })}</li>
+        <li>{t("importConfirm")}</li>
+      </ol>
+    </Dialog>
   );
 }
 
