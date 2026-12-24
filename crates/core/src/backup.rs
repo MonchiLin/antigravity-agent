@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::accounts;
 use crate::core::Core;
+use crate::messages;
 use crate::model::{
     AccountOrder, Effort, Model, PermissionMode, Problem, Project, ProjectOrder, Result, Theme,
 };
@@ -27,6 +28,7 @@ struct Backup {
     version: u32,
     accounts: Vec<AccountCopy>,
     projects: Vec<ProjectCopy>,
+    messages: Vec<MessageCopy>,
     settings: SettingsCopy,
 }
 
@@ -73,6 +75,15 @@ struct ProjectCopy {
     sandbox: bool,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct MessageCopy {
+    name: String,
+    text: String,
+    /// The folder of the project it is for.
+    project: Option<String>,
+}
+
 /// Left out are paths and keys that belong to one computer, and switching accounts
 /// by itself, whose risk has to be accepted anew.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -106,6 +117,11 @@ pub struct Restored {
 pub fn save(app: &Core, path: &Path) -> Result<()> {
     let data = app.store().data().clone();
     let settings = data.settings;
+    let paths: std::collections::HashMap<String, String> = data
+        .projects
+        .iter()
+        .map(|p| (p.id.clone(), p.path.clone()))
+        .collect();
     let backup = Backup {
         kind: KIND.into(),
         version: VERSION,
@@ -136,6 +152,15 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
                 mode: p.mode,
                 effort: p.effort,
                 sandbox: p.sandbox,
+            })
+            .collect(),
+        messages: data
+            .messages
+            .into_iter()
+            .map(|m| MessageCopy {
+                project: m.project_id.and_then(|id| paths.get(&id).cloned()),
+                name: m.name,
+                text: m.text,
             })
             .collect(),
         settings: SettingsCopy {
@@ -261,6 +286,19 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                 // Could make agy do more than the user expects from a list of names.
                 args: String::new(),
             });
+        }
+
+        for copy in &backup.messages {
+            let project = copy.project.as_ref().map(|path| {
+                let wanted = plain(Path::new(path));
+                let there = |p: &&Project| plain(Path::new(&p.path)) == wanted;
+                data.projects.iter().find(there).map(|p| p.id.clone())
+            });
+            // One for a project that isn't there would never be offered.
+            if let None | Some(Some(_)) = project {
+                // One with the same name stays as it is.
+                let _ = messages::save(data, None, &copy.name, &copy.text, project.flatten());
+            }
         }
 
         let (new, old) = (&backup.settings, &mut data.settings);

@@ -1,6 +1,7 @@
 import { CommandPalette } from "@antigravity-agent/ui";
 import {
   AppWindow,
+  Bookmark,
   ChartColumn,
   CodeXml,
   Eye,
@@ -128,6 +129,19 @@ function useCommands(): Command[] {
           also: english?.("openNamedMessage", { name }),
           run: () => openWith(project),
         });
+        for (const m of state.messages) {
+          if (m.projectId !== null && m.projectId !== id) continue;
+          list.push({
+            id: `say ${id} ${m.id}`,
+            group: "projects",
+            icon: Bookmark,
+            title: t("openNamedSaved", { name, message: m.name }),
+            hint: own.name,
+            color: own.color,
+            also: english?.("openNamedSaved", { name, message: m.name }),
+            run: () => openWith(project, m.text),
+          });
+        }
         if (state.resumable.includes(id))
           list.push({
             id: `resume ${id}`,
@@ -182,7 +196,7 @@ function useCommands(): Command[] {
     });
 
     // What is done most comes first, for all projects.
-    const kinds = ["open", "resume", "tell", "as", "edit", "project"];
+    const kinds = ["open", "resume", "tell", "say", "as", "edit", "project"];
     const kind = ({ id }: Command) => kinds.indexOf(id.split(" ")[0]);
     projects.sort((a, b) => kind(a) - kind(b));
 

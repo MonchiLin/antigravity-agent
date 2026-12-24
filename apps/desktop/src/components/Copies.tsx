@@ -7,6 +7,7 @@ import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { folderName, plainPath } from "../talks";
 import { Changes } from "./Changes";
+import { SavedMessages } from "./SavedMessages";
 import { Notify, ProblemNote } from "./ui";
 
 /** The folder that was made for a copy. The project can be further inside. */
@@ -263,6 +264,7 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
           disabled={made !== null}
           onChange={(event) => setName(event.target.value)}
         />
+        <SavedMessages project={project} text={text} onChoose={setText} onProblem={setProblem} />
         <TextArea
           label={t("copyMessage")}
           rows={4}

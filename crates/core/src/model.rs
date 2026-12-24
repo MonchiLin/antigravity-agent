@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::again::Again;
 use crate::alerts::{is_past, Alert};
+use crate::messages::Message;
 use crate::switch::Mode;
 use crate::tasks::Task;
 
@@ -480,6 +481,8 @@ pub struct Data {
     /// Conversations that are listed first, the latest pinned one first. One keeps its id
     /// when it goes on with another account.
     pub pinned_talks: Vec<String>,
+    /// First messages the user saved.
+    pub messages: Vec<Message>,
 }
 
 /// A project that went on with another account.
@@ -536,6 +539,7 @@ pub struct Snapshot {
     pub settings: Settings,
     pub switches: Vec<Switch>,
     pub pinned_talks: Vec<String>,
+    pub messages: Vec<Message>,
     pub agy: Option<AgyInfo>,
     /// Where the Antigravity desktop app is installed.
     pub app: Option<String>,

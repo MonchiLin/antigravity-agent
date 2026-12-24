@@ -22,6 +22,7 @@ pub mod hub;
 pub mod lang;
 pub mod launch;
 pub mod local;
+pub mod messages;
 pub mod model;
 pub mod permissions;
 pub mod prices;

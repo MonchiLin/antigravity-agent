@@ -3,14 +3,20 @@ import { type FormEvent, type KeyboardEvent, useContext, useId, useState } from 
 import { backend, type Problem, type Project, toProblem } from "../backend";
 import { useI18n } from "../i18n";
 import { useShell } from "../shell";
+import { SavedMessages } from "./SavedMessages";
 import { Notify, ProblemNote } from "./ui";
 
 /** Opens a project with a first message for agy. */
-export function MessageDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+export function MessageDialog({ project, first = "", onClose }: {
+  project: Project;
+  /** Stands in the field at the beginning. */
+  first?: string;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const { accounts } = useShell();
   const notify = useContext(Notify);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(first);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const form = useId();
@@ -59,6 +65,7 @@ export function MessageDialog({ project, onClose }: { project: Project; onClose:
     >
       {problem && <ProblemNote problem={problem} />}
       <form id={form} className="dialog-form" onSubmit={send}>
+        <SavedMessages project={project} text={text} onChoose={setText} onProblem={setProblem} />
         <TextArea
           data-autofocus=""
           label={t("message")}
