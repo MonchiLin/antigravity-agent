@@ -5,6 +5,8 @@
 //! Only models whose price is known for sure. The orchestrators mix several models, and
 //! the transcripts don't say how much each one did.
 //!
+//! Requests to gemini-4-argon go to gemini-4-carbon since December 15, 2026, at its price.
+//!
 //! The table is part of the program. The app also reads the one on the main branch now
 //! and then, so a new price doesn't have to wait for a release, and keeps it in a file.
 
