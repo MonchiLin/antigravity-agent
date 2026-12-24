@@ -479,7 +479,9 @@ export const backend = {
   removeCopy: (id: string, path: string, force: boolean) => invoke<void>("remove_copy", { id, path, force }),
   listPrices: () => invoke<Prices>("list_prices"),
   tokenUsage: () => invoke<Used[]>("token_usage"),
-  searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
+  /** A new search from the same place ends the one before, which then has only a part. */
+  searchConversations: (text: string, place: "page" | "palette") =>
+    invoke<Found[]>("search_conversations", { text, place }),
   /** Adds one, or changes the one with this id. Gives back its id. */
   saveMessage: (id: string | null, name: string, text: string, projectId: string | null) =>
     invoke<string>("save_message", { id, name, text, projectId }),

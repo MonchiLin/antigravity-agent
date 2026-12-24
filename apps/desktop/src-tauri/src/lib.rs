@@ -13,8 +13,10 @@ use antigravity_agent_core::{
     history, lang, launch, leftovers, local, messages, model, permissions, plugins, remote, report,
     rules, search, share, signin, switch, talks, tasks, usage,
 };
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
@@ -523,9 +525,22 @@ async fn resume_project(app: AppHandle, id: String) -> Result<bool> {
     switch::resume(core(&app), &id).await
 }
 
-/// Looks through the conversations of all accounts.
+/// Looks through the conversations of all accounts. Each place in the interface that searches
+/// has a name of its own: a new search ends the one before from the same place, because
+/// nobody waits for that any more.
 #[tauri::command]
-async fn search_conversations(app: AppHandle, text: String) -> Result<Vec<search::Found>> {
+async fn search_conversations(
+    app: AppHandle,
+    text: String,
+    place: String,
+) -> Result<Vec<search::Found>> {
+    static LATEST: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
+    let mine = {
+        let mut latest = LATEST.lock().unwrap();
+        let count = latest.entry(place.clone()).or_default();
+        *count += 1;
+        *count
+    };
     let accounts: Vec<_> = {
         let store = store(&app);
         let accounts = store.data().accounts.clone();
@@ -535,9 +550,12 @@ async fn search_conversations(app: AppHandle, text: String) -> Result<Vec<search
             .map(|(home, account)| (account, home))
             .collect()
     };
-    tauri::async_runtime::spawn_blocking(move || search::search(&accounts, &text))
-        .await
-        .map_err(|e| Problem::with("unknown", e))
+    tauri::async_runtime::spawn_blocking(move || {
+        let over = || LATEST.lock().unwrap().get(&place) != Some(&mine);
+        search::search(&accounts, &text, &over)
+    })
+    .await
+    .map_err(|e| Problem::with("unknown", e))
 }
 
 /// The accounts with their folders.
