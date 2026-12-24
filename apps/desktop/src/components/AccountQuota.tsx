@@ -6,7 +6,7 @@ import { limitName, mainLimits } from "../limits";
 import { useShell } from "../shell";
 import { LimitCurve, useHistory } from "./LimitCurve";
 import { ProblemNote } from "./ui";
-import { Worth } from "./Worth";
+import { PlanWorth, Worth } from "./Worth";
 
 const RANGES = [1, 7, 30];
 
@@ -58,6 +58,7 @@ export function AccountQuota({ account }: { account: Account }) {
         </p>
       )}
       <p className="details-note">{t("historyHint")}</p>
+      {account.price && <PlanWorth account={account} price={account.price} />}
       {points && <Worth account={account} points={points} />}
     </div>
   );

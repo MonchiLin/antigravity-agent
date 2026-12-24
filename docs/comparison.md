@@ -50,6 +50,7 @@
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
+| 订阅费用和用量比较 | Token Monitor、cockpit-tools 用户的提议 | #400 |
 | 移除账号后保留用量 | cockpit-tools 用户的提议、Token Monitor | #397 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
@@ -73,5 +74,4 @@
 按大致的价值排列。开始做之前先建 issue。
 
 - **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。
-- **订阅是否回本**：用户填写每月费用，和折算的 API 费用比较（Token Monitor）。
 - **别的语言的货币**：现在只有美元和人民币（Token Monitor、agy-powertools）。

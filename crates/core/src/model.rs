@@ -99,6 +99,9 @@ pub struct Account {
     /// The plan as agy names it, such as "Google AI Pro".
     #[serde(default)]
     pub plan: Option<Plan>,
+    /// What the user pays for the plan. Never guessed.
+    #[serde(default)]
+    pub price: Option<PlanPrice>,
     /// AI credits left, for accounts that have any.
     #[serde(default)]
     pub credits: Option<f64>,
@@ -138,6 +141,22 @@ pub struct AccountEdit {
     pub ssh_key: Option<String>,
     pub proxy: String,
     pub folders: Vec<String>,
+    pub price: Option<PlanPrice>,
+}
+
+/// For a month.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlanPrice {
+    pub amount: f64,
+    /// In Chinese yuan instead of US dollars.
+    pub yuan: bool,
+}
+
+impl PlanPrice {
+    /// Nothing for a number that can't be a price.
+    pub fn valid(self) -> Option<Self> {
+        (self.amount > 0.0 && self.amount <= 1_000_000.0).then_some(self)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

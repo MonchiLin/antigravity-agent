@@ -38,6 +38,7 @@ export const editOf = (account: Account): AccountEdit => ({
   sshKey: account.sshKey,
   proxy: account.proxy,
   folders: account.folders,
+  price: account.price,
 });
 
 /** What can be chosen for an account. Everything is saved at once. */
@@ -46,7 +47,7 @@ export function AccountOptions({ account }: { account: Account }) {
   const shown = usePrivate();
   const hidden = useContext(Privacy);
   const notify = useContext(Notify);
-  const { accounts, go, signIn } = useShell();
+  const { accounts, go, signIn, state } = useShell();
   const others = accounts.filter((a) => a.id !== account.id);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -67,6 +68,14 @@ export function AccountOptions({ account }: { account: Account }) {
     }
   };
   const saved = t("saved");
+  const [yuan, setYuan] = useState(account.price?.yuan ?? state.settings.yuan);
+  const savePrice = (text: string) => {
+    if (!text) return change({ price: null }, saved);
+    // Some write 19,99.
+    const amount = Number(text.replace(/^[^\d]+/, "").replace(/,(\d{1,2})$/, ".$1").replace(/,/g, ""));
+    if (amount > 0 && amount <= 1_000_000) change({ price: { amount, yuan } }, saved);
+    else setProblem({ code: "price_invalid", detail: null });
+  };
 
   const copyFrom = (id: string) => {
     const other = others.find((a) => a.id === id);
@@ -125,6 +134,30 @@ export function AccountOptions({ account }: { account: Account }) {
             value={account.note}
             onSave={(note) => change({ note }, saved)}
           />
+        </Option>
+        <Option label={t("planPrice")} hint={t("planPriceHint")}>
+          <span className="plan-price">
+            <SavedField
+              label={t("planPrice")}
+              inputMode="decimal"
+              maxLength={12}
+              value={account.price ? String(account.price.amount) : ""}
+              onSave={savePrice}
+            />
+            <Select
+              hideLabel
+              label={t("currency")}
+              value={yuan ? "yuan" : "dollar"}
+              onChange={(event) => {
+                const yuan = event.target.value === "yuan";
+                setYuan(yuan);
+                if (account.price) change({ price: { ...account.price, yuan } }, saved);
+              }}
+            >
+              <option value="dollar">{t("dollar")}</option>
+              <option value="yuan">{t("yuan")}</option>
+            </Select>
+          </span>
         </Option>
       </Options>
 

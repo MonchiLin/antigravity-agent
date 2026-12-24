@@ -497,6 +497,14 @@
   font: var(--ui-text-title);
 }
 
+/* As wide as the other fields. */
+.plan-price {
+  width: 260px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
 .worth caption {
   padding: 4px 0;
   font: var(--ui-text-small);
