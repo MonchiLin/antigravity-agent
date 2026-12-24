@@ -1492,6 +1492,12 @@ p.page-note {
   border-radius: 12px 12px 4px 12px;
 }
 
+.tidy {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
 .import-steps {
   display: grid;
   gap: 8px;

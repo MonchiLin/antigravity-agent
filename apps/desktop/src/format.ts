@@ -47,3 +47,13 @@ export function formats(language: Language, yuan?: number | null) {
     },
   };
 }
+
+export function sizeText(bytes: number): string {
+  const [value, unit] =
+    bytes >= 1024 ** 3
+      ? [bytes / 1024 ** 3, "GB"]
+      : bytes >= 1024 ** 2
+        ? [bytes / 1024 ** 2, "MB"]
+        : [bytes / 1024, "KB"];
+  return `${value.toFixed(1)} ${unit}`;
+}
