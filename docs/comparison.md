@@ -27,6 +27,7 @@
 | [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-24 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
 | [Quotio](https://github.com/nguyenphutrong/quotio) | 2026-12-24 | macOS 菜单栏查看额度，管理本地反代 |
+| [Supacode](https://github.com/supabitapp/supacode)、[agent-manager](https://github.com/wainmann/agent-manager)、[agentbox](https://github.com/savannahfeder/agentbox) | 2026-12-24 | 每个任务一个 worktree，只看了 issue |
 
 ## 采用的功能
 
@@ -52,6 +53,7 @@
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
 | 一次移除多个工作副本 | Vibe Kanban 用户的提议 | #424 |
+| 继续对话时沿用原来的模型 | `agy` 用户的提议 | #428 |
 | 每个问题改了哪些文件 | Emdash 用户的提议 | #418 |
 | 桌面 App 的对话在终端里继续 | `agy` 用户的提议 | #414 |
 | 每周额度和匀速使用比较 | ZeroG、agy-powertools | #412 |
@@ -61,6 +63,8 @@
 | 移除账号后保留用量 | cockpit-tools 用户的提议、Token Monitor | #397 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
+
+从一个对话分出新对话（`/fork`）时，新对话的记录里只有分出之后的回答，所以用量不会重复计算。用 `agy` 1.6.4 的 ACP 接口实测过，没有试终端里的 `/fork`。
 
 ## 没采用的功能
 
@@ -81,5 +85,10 @@
 
 按大致的价值排列。开始做之前先建 issue。
 
+- **规则太长时提醒**：单个规则文件超过 24,000 字节的部分会被 `agy` 截掉（[官方说明](https://antigravity.google/docs/rules)，1.6.4 实测 29,000 字节的文件少了最后约 5,000 字节），现在编辑时没有提示（`agy` 用户的提议）。
+- **Orchestrator 的费用**：规划和执行用不同的模型，记录里每次回答都写了模型名，但价格表里没有 `gemini-pro-orchestrator-neon`、`gemini-flash-worker-agy` 这类名字，所以没有折算费用（antigravity-usage-monitor）。名字来自官方仓库的 issue，还没有用真实账号核对。
+- **从已有的分支建工作副本**：现在只能从当前提交新建分支（Supacode、Orca 用户的提议）。
+- **有任务在运行时不让电脑睡眠**：桌面 App 有这个设置，`agy` 里没找到（T3 Code、Orca）。
+- **用 PowerShell 7 打开终端**：Windows 上现在总是用自带的 5.1（CC Switch 用户的提议）。
 - **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。
 - **别的语言的货币**：现在只有美元和人民币（Token Monitor、agy-powertools）。

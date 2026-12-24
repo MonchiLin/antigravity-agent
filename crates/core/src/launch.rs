@@ -11,8 +11,8 @@ use crate::terminals::windows_terminal;
 use crate::terminals::LINUX_TERMINALS;
 
 use crate::core::Core;
-use crate::model::{now, Account, Problem, Result};
-use crate::{accounts, agents, agy, copies, git, remote, share};
+use crate::model::{now, Account, Problem, Project, Result};
+use crate::{accounts, agents, agy, copies, git, remote, share, switch, talks};
 
 #[derive(Clone, Copy)]
 pub enum Start<'a> {
@@ -130,6 +130,16 @@ fn message(text: &str) -> Result<String> {
     Ok(format!("--prompt-interactive={text}"))
 }
 
+/// Whether the user decided about the model of this project, also with arguments. agy
+/// doesn't start with an effort that contradicts its model.
+fn chooses_model(project: &Project, more: &[String]) -> bool {
+    let typed = more.iter().any(|arg| {
+        let name = arg.trim_start_matches('-').split('=').next();
+        arg.starts_with('-') && matches!(name, Some("effort" | "settings"))
+    });
+    typed || project.model.is_some() || project.effort.is_some()
+}
+
 /// Opens the project in a terminal. Tells whether it got the model that was chosen
 /// for it.
 pub async fn open_project_at(app: &Core, project_id: &str, start: Start<'_>) -> Result<bool> {
@@ -231,6 +241,18 @@ pub async fn open_as(
         args.extend(["--model", &model.id]);
     }
     let more = arguments(&project.args)?;
+    // agy would go on with the account's default, which is what was chosen last anywhere.
+    let before = match start {
+        Start::Conversation(id) if !chooses_model(&project, &more) => {
+            talks::last_model(&home.join(switch::DATA), id)
+        }
+        _ => None,
+    };
+    if let Some(before) = &before {
+        if agy::valid_model(before) && agy::has_model(app, &home, before).await {
+            args.extend(["--model", before]);
+        }
+    }
     // agy refuses these for its web page. Leaving them out without a word could
     // give it more freedom than the user chose for this project.
     if matches!(start, Start::Browser)
