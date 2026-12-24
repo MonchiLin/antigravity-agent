@@ -37,9 +37,11 @@ import {
   type Found,
   type Problem,
   type Talk,
+  type Tool,
   type TalkContent,
   toProblem,
 } from "../backend";
+import { Diff } from "../components/Diff";
 import { ContextRing } from "../components/Context";
 import { Markdown } from "../components/Markdown";
 import { Notify, ProblemNote } from "../components/ui";
@@ -564,6 +566,7 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
   const at = Number.isNaN(time) ? undefined : new Date(time).toLocaleString(language);
   if (block.kind === "tools") {
     const { tools } = block;
+    const failed = tools.filter((tool) => tool.failed !== null).length;
     return (
       <li data-kind="tools">
         <details className="fold">
@@ -573,13 +576,11 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
               {t("toolsUsed", { n: tools.length })}
               <small>{shown(tools[tools.length - 1].about || tools[tools.length - 1].name)}</small>
             </span>
+            {failed > 0 && <b className="bad">{t("toolsFailed", { n: failed })}</b>}
           </summary>
           <ul>
             {tools.map((tool, i) => (
-              <li key={i}>
-                <span>{tool.name}</span>
-                <code title={shown(tool.about)}>{shown(tool.about)}</code>
-              </li>
+              <Step key={i} tool={tool} shown={shown} />
             ))}
           </ul>
         </details>
@@ -593,6 +594,34 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
       ) : (
         <p>{shown(block.text)}</p>
       )}
+    </li>
+  );
+}
+
+/** One use of a tool. What it changed and why it failed can be opened. */
+function Step({ tool, shown }: { tool: Tool; shown: (text: string) => string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { name, about, failed, stopped, changes } = tool;
+  const line = (
+    <>
+      <span>{name}</span>
+      <code title={shown(about)}>{shown(about)}</code>
+      {failed !== null && <b className="bad">{t("stepFailed")}</b>}
+      {stopped && <b>{t("stepStopped")}</b>}
+    </>
+  );
+  if (!failed && changes.length === 0) return <li>{line}</li>;
+  return (
+    <li data-opens="">
+      <details className="fold" onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary>
+          <ChevronRight />
+          {line}
+        </summary>
+        {open && failed && <pre className="step-why">{shown(failed)}</pre>}
+        {open && changes.length > 0 && <Diff changes={changes} shown={shown} />}
+      </details>
     </li>
   );
 }
