@@ -46,6 +46,7 @@ import {
   type Found,
   type Problem,
   type Talk,
+  type TalkTokens,
   type Tool,
   type TalkContent,
   toProblem,
@@ -58,7 +59,7 @@ import { allTags, TagField } from "../components/Tags";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
-import { cost, usePrices } from "../prices";
+import { cost, type Prices, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
@@ -486,15 +487,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
 
   if (!account) return null;
   const { short, exact, money } = formats(language, state.settings.yuan ? prices.yuan : null);
-  const sum = none();
-  let spent = 0;
-  let known = true;
-  for (const item of content?.tokens ?? []) {
-    add(sum, item);
-    const part = cost(prices, item.model, item);
-    if (part === null) known = false;
-    else spent += part;
-  }
+  const { sum, spent, known } = worthOf(prices, content?.tokens ?? []);
   const idle = talk.state === "idle";
   const terminal = talk.place === "terminal";
   const act = async (action: () => Promise<unknown>) => {
@@ -688,7 +681,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
         <Finding value={finding}>
           <ol className="said">
             {blocks.slice(hidden).map((block, i) => (
-              <Said key={hidden + i} block={block} shown={shown} />
+              <Said key={hidden + i} block={block} shown={shown} helpers={!!content?.helpers} />
             ))}
           </ol>
         </Finding>
@@ -739,7 +732,44 @@ function within(path: string, folder: string | null) {
   return plainPath(path).startsWith(start) ? path.replace(/^\\\\\?\\/, "").slice(start.length) : path;
 }
 
-function Said({ block, shown }: { block: Block; shown: (text: string) => string }) {
+/** All tokens together, and what they would have cost as far as the prices are known. */
+function worthOf(prices: Prices, tokens: TalkTokens[]) {
+  const sum = none();
+  let spent = 0;
+  let known = true;
+  for (const item of tokens) {
+    add(sum, item);
+    const part = cost(prices, item.model, item);
+    if (part === null) known = false;
+    else spent += part;
+  }
+  return { sum, spent, known };
+}
+
+/** What agy used for one message of the user. */
+function UsedFor({ used, helpers }: { used: TalkTokens[]; helpers: boolean }) {
+  const { t, language } = useI18n();
+  const { state } = useShell();
+  const prices = usePrices();
+  const { sum, spent, known } = worthOf(prices, used);
+  if (all(sum) === 0) return null;
+  const { short, exact, money } = formats(language, state.settings.yuan ? prices.yuan : null);
+  const details = [
+    t("usedForThis"),
+    `${t("tokensInput")}: ${exact(sum.input)}`,
+    `${t("tokensCached")}: ${exact(sum.cached)}`,
+    `${t("tokensOutput")}: ${exact(sum.output)}`,
+    ...used.map(({ model }) => model).filter(Boolean),
+    ...(helpers ? [t("usedNoHelpers")] : []),
+  ];
+  return (
+    <small className="used-for" title={details.join("\n")}>
+      {short(all(sum))} token{known && ` · ${money(spent)}`}
+    </small>
+  );
+}
+
+function Said({ block, shown, helpers }: { block: Block; shown: (text: string) => string; helpers: boolean }) {
   const { t, language } = useI18n();
   const time = Date.parse(block.at);
   const at = Number.isNaN(time) ? undefined : new Date(time).toLocaleString(language);
@@ -776,6 +806,7 @@ function Said({ block, shown }: { block: Block; shown: (text: string) => string 
       <span className="copy-message">
         <CopyButton name={t("copyMessageText")} text={shown(block.text)} />
       </span>
+      {block.kind === "user" && <UsedFor used={block.used} helpers={helpers} />}
     </li>
   );
 }
