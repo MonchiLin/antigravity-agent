@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 
 use crate::core::Core;
 use crate::model::{
@@ -22,7 +22,7 @@ use crate::model::{
 };
 use crate::proxy;
 use crate::share::Extra;
-use crate::{leftovers, usage};
+use crate::{alone, leftovers, usage};
 
 /// First version with `login --no-browser` and `usage --json` as used here.
 pub const MINIMUM: (u32, u32, u32) = (1, 5, 28);
@@ -92,9 +92,12 @@ pub fn environment(
     env
 }
 
-/// Every agy that works for an account starts here, so that none forgets its proxy.
 pub fn command(app: &Core, binary: &Path, home: &Path) -> Command {
-    let mut command = Command::new(binary);
+    for_account(app, home, Command::new(binary))
+}
+
+/// Every agy that works for an account goes through here, so that none forgets its proxy.
+fn for_account(app: &Core, home: &Path, mut command: Command) -> Command {
     command
         .current_dir(home)
         .envs(environment(home, &app.store().real_home, false))
@@ -592,12 +595,55 @@ struct Output {
 
 async fn run(app: &Core, home: &Path, args: &[&str], seconds: u64) -> Result<Output> {
     let binary = ready(app).await?;
-    let mut command = command(app, &binary, home);
-    command.args(args);
-    let output = tokio::time::timeout(Duration::from_secs(seconds), command.output())
+    finish(command(app, &binary, home), args, seconds, |_| {}).await
+}
+
+/// Asks for something that agy knows without other programs, so it doesn't get to start
+/// the account's MCP servers. `read` makes sense of the answer.
+async fn ask<T>(
+    app: &Core,
+    home: &Path,
+    args: &[&str],
+    seconds: u64,
+    read: impl Fn(&Output) -> Result<T>,
+) -> Result<T> {
+    let binary = ready(app).await?;
+    let works = &app.store().agy_alone;
+    let known = *works.lock().unwrap();
+    if known != Some(false) {
+        let command = for_account(app, home, alone::command(&binary));
+        let output = finish(command, args, seconds, alone::started).await;
+        match output.and_then(|output| read(&output)) {
+            // Being alone may be the reason. Starting it as usual can tell.
+            Err(problem) if known.is_none() && problem.code == "agy_failed" => {}
+            answer => {
+                if answer.is_ok() {
+                    *works.lock().unwrap() = Some(true);
+                }
+                return answer;
+            }
+        }
+    }
+    let answer = read(&finish(command(app, &binary, home), args, seconds, |_| {}).await?);
+    if answer.is_ok() {
+        *works.lock().unwrap() = Some(false);
+    }
+    answer
+}
+
+async fn finish(
+    mut command: Command,
+    args: &[&str],
+    seconds: u64,
+    started: impl Fn(&Child),
+) -> Result<Output> {
+    let failed = |e| Problem::with("agy_failed", e);
+    let child = command.args(args).spawn().map_err(failed)?;
+    started(&child);
+    let output = tokio::time::timeout(Duration::from_secs(seconds), child.wait_with_output())
         .await
         .map_err(|_| Problem::new("timeout"))?
-        .map_err(|e| Problem::with("agy_failed", e))?;
+        .map_err(failed)?;
     Ok(Output {
         success: output.status.success(),
         text: format!(
@@ -646,6 +692,7 @@ pub async fn detect(app: &Core) {
     let found = look(app).await;
     let state = app.store();
     *state.agy.lock().unwrap() = found;
+    *state.agy_alone.lock().unwrap() = None;
     state.detecting.store(false, Ordering::SeqCst);
 }
 
@@ -786,23 +833,34 @@ pub async fn email(app: &Core, home: &Path) -> Result<String> {
 }
 
 pub async fn quota(app: &Core, home: &Path) -> Result<Quota> {
-    let output = run(app, home, &["usage", "--json"], 45).await?;
-    if !output.success {
-        return Err(classify(&output.text));
-    }
-    parse_quota(&output.stdout).ok_or_else(|| classify(&output.text))
+    ask(app, home, &["usage", "--json"], 45, |output| {
+        parse_quota(&output.stdout)
+            .filter(|_| output.success)
+            .ok_or_else(|| classify(&output.text))
+    })
+    .await
 }
 
 /// The account's plan. `agy usage` leaves it out, but agy's server for editors
 /// (ACP) reports it when a client signs in. No message is sent to a model.
 pub async fn plan(app: &Core, home: &Path) -> Option<Plan> {
     let binary = ready(app).await.ok()?;
-    let mut child = command(app, &binary, home)
+    // The quota was asked for just before, so it is known whether this works.
+    let limited = *app.store().agy_alone.lock().unwrap() == Some(true);
+    let mut command = if limited {
+        for_account(app, home, alone::command(&binary))
+    } else {
+        command(app, &binary, home)
+    };
+    let mut child = command
         .arg("acp")
         .stdin(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
+    if limited {
+        alone::started(&child);
+    }
     let mut stdin = child.stdin.take()?;
     let mut lines = BufReader::new(child.stdout.take()?).lines();
     let ask = async {
@@ -898,20 +956,23 @@ pub async fn models(app: &Core, home: &Path) -> Result<Vec<Model>> {
     if let Some(known) = Models::saved(home, DAY) {
         return Ok(known);
     }
-    let output = run(app, home, &["models"], 60).await?;
-    let models: Vec<Model> = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        // Other lines tell what agy is doing.
-        .filter_map(|line| line.split_once('\t'))
-        .map(|(id, name)| Model {
-            id: id.trim().to_owned(),
-            name: name.trim().to_owned(),
-        })
-        .filter(|model| valid_model(&model.id) && !model.name.is_empty())
-        .collect();
-    if !output.success || models.is_empty() {
-        return Err(classify(&output.text));
-    }
+    let models = ask(app, home, &["models"], 60, |output| {
+        let models: Vec<Model> = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            // Other lines tell what agy is doing.
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(id, name)| Model {
+                id: id.trim().to_owned(),
+                name: name.trim().to_owned(),
+            })
+            .filter(|model| valid_model(&model.id) && !model.name.is_empty())
+            .collect();
+        if !output.success || models.is_empty() {
+            return Err(classify(&output.text));
+        }
+        Ok(models)
+    })
+    .await?;
     // Neither is a reason to do without the list.
     let _ = Models::save(home, &models);
     let _ = rename(app, &models);
@@ -941,22 +1002,19 @@ fn rename(app: &Core, models: &[Model]) -> Result<()> {
 /// AI credits left. agy answers this by itself: no model is asked, and no
 /// conversation is left behind. An error also means that the account has none.
 pub async fn credits(app: &Core, home: &Path) -> Result<Option<f64>> {
-    let output = run(
-        app,
-        home,
-        &["--print", "/credits", "--output-format", "json"],
-        40,
-    )
-    .await?;
-    let reply: Value =
-        serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))?;
-    if reply["status"] == "SUCCESS" && reply["command"]["name"] == "credits" {
-        return Ok(reply["command"]["data"]["remaining_credits"].as_f64());
-    }
-    if output.text.contains("no credit information") {
-        return Ok(None);
-    }
-    Err(classify(&output.text))
+    let args = ["--print", "/credits", "--output-format", "json"];
+    ask(app, home, &args, 40, |output| {
+        let reply: Value =
+            serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))?;
+        if reply["status"] == "SUCCESS" && reply["command"]["name"] == "credits" {
+            return Ok(reply["command"]["data"]["remaining_credits"].as_f64());
+        }
+        if output.text.contains("no credit information") {
+            return Ok(None);
+        }
+        Err(classify(&output.text))
+    })
+    .await
 }
 
 #[derive(Deserialize)]
