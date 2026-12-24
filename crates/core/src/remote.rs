@@ -98,6 +98,7 @@ pub fn command(
     place: &Place,
     account: &Account,
     args: &[&str],
+    compact: Option<&str>,
     texts: &Texts,
 ) -> Result<(&'static str, Vec<String>)> {
     // Both only work on this computer. Leaving them out would use another network or
@@ -106,7 +107,7 @@ pub fn command(
         return Err(Problem::new("remote_local_only"));
     }
     let run = |folder: &str| {
-        let script = script(folder, account, args, texts);
+        let script = script(folder, account, args, compact, texts);
         let encoded = base64::engine::general_purpose::STANDARD.encode(script);
         // Encoded, so that no shell on the way changes it, and not through a pipe,
         // because agy needs the terminal.
@@ -149,7 +150,13 @@ pub struct Texts {
     pub stopped: String,
 }
 
-fn script(folder: &str, account: &Account, args: &[&str], texts: &Texts) -> String {
+fn script(
+    folder: &str,
+    account: &Account,
+    args: &[&str],
+    compact: Option<&str>,
+    texts: &Texts,
+) -> String {
     let folder = match folder.strip_prefix('~') {
         Some(rest) => format!("\"$HOME\"{}", quote(rest)),
         None => quote(folder),
@@ -206,9 +213,12 @@ fn script(folder: &str, account: &Account, args: &[&str], texts: &Texts) -> Stri
         }
     }
     let args: String = args.iter().map(|arg| format!(" {}", quote(arg))).collect();
+    if let Some(at) = compact {
+        lines.push(format!("export {}={}", agy::COMPACT, quote(at)));
+    }
     lines.push(format!("run{args}"));
     // The shell that stays open is the user's own again.
-    lines.push("unset GIT_CONFIG_GLOBAL; leave".to_owned());
+    lines.push(format!("unset GIT_CONFIG_GLOBAL {}; leave", agy::COMPACT));
     lines.join("\n")
 }
 

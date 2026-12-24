@@ -232,6 +232,7 @@ export function useProjectMenu(project: Project) {
   return { items, windows, change: () => setWindow("start") };
 }
 
+const COMPACT_AT = [30, 50, 70, 80, 90];
 const EFFORTS: Effort[] = ["low", "medium", "high"];
 export const EFFORT = { low: "effortLow", medium: "effortMedium", high: "effortHigh" } as const;
 
@@ -252,6 +253,7 @@ function StartDialog({
   const [remoteControl, setRemoteControl] = useState(project.remoteControl);
   const [agents, setAgents] = useState<{ name: string; about: string }[] | null>(null);
   const [agent, setAgent] = useState(project.agent);
+  const [compactAt, setCompactAt] = useState(project.compactAt);
   const [sandbox, setSandbox] = useState(project.sandbox);
   const [moreFolders, setMoreFolders] = useState(project.moreFolders);
   const [args, setArgs] = useState(project.args);
@@ -279,6 +281,7 @@ function StartDialog({
         mode,
         effort: model ? null : effort,
         remoteControl,
+        compactAt,
         agent,
         sandbox,
         moreFolders,
@@ -366,6 +369,22 @@ function StartDialog({
             ))}
           </Select>
         )}
+        <Select
+          label={t("compactAt")}
+          hint={t("compactAtHint")}
+          value={compactAt ?? ""}
+          onChange={(event) => setCompactAt(event.target.value ? Number(event.target.value) : null)}
+        >
+          <option value="">{t("modelDefault")}</option>
+          {/* One from a backup may be another number. */}
+          {[...new Set([...COMPACT_AT, ...(compactAt === null ? [] : [compactAt])])]
+            .sort((a, b) => a - b)
+            .map((n) => (
+              <option key={n} value={n}>
+                {t("compactAtPart", { percent: n })}
+              </option>
+            ))}
+        </Select>
         <Switch label={t("sandbox")} hint={t("sandboxHint")} checked={sandbox} onChange={setSandbox} />
         {/* Those of another computer can't be chosen here, only removed. */}
         {(!isRemote(project.path) || moreFolders.length > 0) && (

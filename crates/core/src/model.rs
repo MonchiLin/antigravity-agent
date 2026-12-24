@@ -246,6 +246,9 @@ pub struct Project {
     /// backups, because it lets others with the account work on this computer.
     #[serde(default)]
     pub remote_control: bool,
+    /// How full the context may be, in percent, before agy sums up the conversation.
+    #[serde(default)]
+    pub compact_at: Option<u8>,
     /// The custom agent new conversations begin with.
     #[serde(default)]
     pub agent: Option<String>,
