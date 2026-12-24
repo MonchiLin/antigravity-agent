@@ -1,4 +1,13 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, useEffect, useId, useRef } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { IconButton } from "./Button";
 
 /** The window: the way to the pages, and the page. */
@@ -284,6 +293,13 @@ export function List({ label, columns, tall, raised, children }: {
   );
 }
 
+/** A click on a text with a title is meant for the line, as next to it. */
+const pass = (event: MouseEvent<HTMLElement>) => {
+  const at = event.target as HTMLElement;
+  if (at.closest("button, a, input, select, label")) return;
+  event.currentTarget.querySelector<HTMLElement>(":scope > .ui-line-open")?.click();
+};
+
 /** A line that opens as a whole. Buttons in it still work on their own. */
 export function Line({ name, open, chosen, faded, item, ref, children }: {
   /** What is read aloud for the line. */
@@ -305,6 +321,7 @@ export function Line({ name, open, chosen, faded, item, ref, children }: {
       data-id={item?.id}
       data-chosen={chosen || undefined}
       data-faded={faded || undefined}
+      onClick={open && pass}
     >
       {open && (
         <button

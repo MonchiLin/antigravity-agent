@@ -462,7 +462,8 @@
   pointer-events: none;
 }
 
-.ui-cell :is(button, a, input, select, label) {
+/* Those with a title show it when the pointer is on them. A click on them opens the line. */
+.ui-cell :is(button, a, input, select, label, [title]) {
   pointer-events: auto;
 }
 
