@@ -9,8 +9,9 @@ mod window;
 use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
-    accounts, agy, alerts, backup, commits, desktop, editors, health, history, lang, launch, local,
-    model, remote, report, rules, search, share, signin, switch, talks, tasks, usage,
+    accounts, agy, alerts, backup, commits, copies, desktop, editors, health, history, lang,
+    launch, local, model, remote, report, rules, search, share, signin, switch, talks, tasks,
+    usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -404,7 +405,7 @@ async fn open_project(
         // Only this time: the project keeps its account.
         Some(account) => {
             let start = message.map_or(launch::Start::New, launch::Start::Message);
-            launch::open_as(core(&app), &id, start, Some(&account)).await
+            launch::open_as(core(&app), &id, start, Some(&account), None).await
         }
         None => switch::open_project(core(&app), &id, message).await,
     }
@@ -525,6 +526,67 @@ async fn list_changes(
     })
 }
 
+/// The copies of a project. None without a repository.
+#[tauri::command]
+async fn list_copies(app: AppHandle, id: String) -> Result<Option<Vec<copies::Copy>>> {
+    let Some(folder) = local_folder(&app, &id)? else {
+        return Ok(None);
+    };
+    match copies::list(&folder).await {
+        Err(problem) if problem.code == "copy_no_repository" => Ok(None),
+        copies => copies.map(Some),
+    }
+}
+
+fn repository(app: &AppHandle, id: &str) -> Result<PathBuf> {
+    local_folder(app, id)?.ok_or_else(|| Problem::new("copy_no_repository"))
+}
+
+#[tauri::command]
+async fn make_copy(app: AppHandle, id: String, name: String) -> Result<String> {
+    copies::make(&repository(&app, &id)?, &name).await
+}
+
+#[tauri::command]
+async fn open_copy(
+    app: AppHandle,
+    id: String,
+    path: String,
+    message: Option<String>,
+) -> Result<bool> {
+    let copy = copies::find(&repository(&app, &id)?, &path).await?;
+    let start = message
+        .as_deref()
+        .map_or(launch::Start::New, launch::Start::Message);
+    launch::open_as(core(&app), &id, start, None, Some(Path::new(&copy.path))).await
+}
+
+#[tauri::command]
+async fn show_copy(app: AppHandle, id: String, path: String) -> Result<()> {
+    let copy = copies::find(&repository(&app, &id)?, &path).await?;
+    app.opener()
+        .open_path(copy.path, None::<&str>)
+        .map_err(|e| Problem::with("folder_failed", e))
+}
+
+/// Without `force` only when no work would be lost.
+#[tauri::command]
+async fn remove_copy(app: AppHandle, id: String, path: String, force: bool) -> Result<()> {
+    let folder = repository(&app, &id)?;
+    let wanted = switch::plain(Path::new(&path));
+    let busy = store(&app).tasks.lock().unwrap().iter().any(|task| {
+        task.state != talks::State::Idle
+            && task
+                .folder
+                .as_deref()
+                .is_some_and(|folder| switch::plain(Path::new(folder)) == wanted)
+    });
+    if busy {
+        return Err(Problem::new("copy_busy"));
+    }
+    copies::remove(&folder, &path, force).await
+}
+
 /// The project's folder, unless it is on another computer.
 fn local_folder(app: &AppHandle, id: &str) -> Result<Option<PathBuf>> {
     let path = store(app)
@@ -584,22 +646,24 @@ async fn resume_found(
     folder: String,
 ) -> Result<bool> {
     switch::can_resume(core(&app), &account_id, &conversation_id).await?;
-    let known = store(&app)
-        .data()
-        .projects
-        .iter()
-        .find(|p| switch::plain(Path::new(&p.path)) == switch::plain(Path::new(&folder)))
-        .map(|p| p.id.clone());
-    let project = match known {
-        Some(id) => id,
+    let at = PathBuf::from(&folder);
+    let known = copies::project(&store(&app).data().projects, &at).map(|(p, _)| {
+        (
+            p.id.clone(),
+            switch::plain(Path::new(&p.path)) != switch::plain(&at),
+        )
+    });
+    let (project, copied) = match known {
+        Some(known) => known,
         None => {
             let id = add_project(app.clone(), folder).await?;
             assign_project(app.clone(), id.clone(), account_id.clone()).await?;
-            id
+            (id, false)
         }
     };
     let start = launch::Start::Conversation(&conversation_id);
-    launch::open_as(core(&app), &project, start, Some(&account_id)).await
+    let copy = copied.then_some(at.as_path());
+    launch::open_as(core(&app), &project, start, Some(&account_id), copy).await
 }
 
 /// Brings the terminal of a task to the front.
@@ -1124,6 +1188,11 @@ pub fn run() {
             check_account,
             list_commits,
             list_changes,
+            list_copies,
+            make_copy,
+            open_copy,
+            show_copy,
+            remove_copy,
             show_terminal,
             read_talk,
             export_talk,

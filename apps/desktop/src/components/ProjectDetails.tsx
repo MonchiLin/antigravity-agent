@@ -7,9 +7,10 @@ import { ago, useI18n } from "../i18n";
 import { usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
-import { changedAt, plainPath, useTalks } from "../talks";
+import { changedAt, projectOf, useTalks } from "../talks";
 import { Changes } from "./Changes";
 import { ContextRing } from "./Context";
+import { Copies } from "./Copies";
 import { HeatMap } from "./HeatMap";
 import { allTags, TagField } from "./Tags";
 import { AccountPicker, EFFORT, ProjectNotes, useProjectMenu } from "./project";
@@ -77,7 +78,10 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
         // Its conversations are on the other computer, and nothing here reads them.
         <p className="details-note">{t("remoteDetails")}</p>
       ) : (
-        <Work project={project} used={used} />
+        <>
+          <Copies key={project.id} project={project} usable={usable} />
+          <Work project={project} used={used} />
+        </>
       )}
       <Group
         title={t("tabOptions")}
@@ -154,7 +158,9 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
   const [look, setLook] = useState<string | null>(null);
   const [most, setMost] = useState(STEP);
   const [kind, setKind] = useState<"all" | Event["kind"]>("all");
-  const path = plainPath(project.path);
+  // Also what was done in one of its copies.
+  const { projects } = state;
+  const { id } = project;
 
   useEffect(() => {
     let current = true;
@@ -171,10 +177,10 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
     };
   }, [project.id]);
 
-  const mine = useMemo(() => used.filter((u) => u.folder !== null && plainPath(u.folder) === path), [used, path]);
+  const mine = useMemo(() => used.filter((u) => projectOf(projects, u.folder)?.id === id), [used, projects, id]);
   const events = useMemo(() => {
     const list: Event[] = (talks ?? [])
-      .filter((talk) => talk.folder !== null && plainPath(talk.folder) === path)
+      .filter((talk) => projectOf(projects, talk.folder)?.id === id)
       .map((talk) => ({
         at: changedAt(talk),
         kind: "talk",
@@ -185,7 +191,7 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
       }));
     for (const commit of commits ?? []) list.push({ at: commit.at * 1000, kind: "commit", commit });
     return list.sort((a, b) => b.at - a.at);
-  }, [talks, commits, accounts, path]);
+  }, [talks, commits, accounts, projects, id]);
 
   const prices = usePrices();
   const { short, exact, money, share } = formats(language, state.settings.yuan ? prices.yuan : null);

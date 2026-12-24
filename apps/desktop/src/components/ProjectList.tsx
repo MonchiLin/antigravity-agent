@@ -20,7 +20,7 @@ import { mainLimits } from "../limits";
 import { usePrivate } from "../privacy";
 import { needsUser, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
-import { plainPath } from "../talks";
+import { placeOf, plainPath, projectOf } from "../talks";
 import { useProjectMenu } from "./project";
 import { Grip } from "./ui";
 
@@ -42,6 +42,7 @@ export function ProjectList({ projects, used, chosen, onChoose, full, reorder }:
   reorder?: (project: Project, index: number) => Reorder;
 }) {
   const { t } = useI18n();
+  const { state } = useShell();
   const days = useMemo(() => {
     const first = new Date(dayOf(Date.now()));
     first.setDate(first.getDate() - DAYS + 1);
@@ -49,13 +50,13 @@ export function ProjectList({ projects, used, chosen, onChoose, full, reorder }:
     for (const item of used) {
       const day = Math.round((dayOf(item.at * 1000) - first.getTime()) / DAY);
       if (item.folder === null || day < 0) continue;
-      const key = plainPath(item.folder);
+      const key = placeOf(state.projects, item.folder);
       const list = byFolder.get(key) ?? Array<number>(DAYS).fill(0);
       list[day] += item.input + item.cached + item.output;
       byFolder.set(key, list);
     }
     return byFolder;
-  }, [used]);
+  }, [used, state.projects]);
   const columns: Column[] = [
     ...(reorder ? [{ id: "grip", width: "16px" }] : []),
     { id: "name", width: "minmax(0, 1.2fr)" },
@@ -99,7 +100,7 @@ function ProjectLine({ project, days, chosen, full, onOpen, reorder }: {
   const account = accounts.find((a) => a.id === project.accountId);
   const missing = state.missing.includes(project.id);
   const task = state.tasks.find(
-    (item) => item.state !== "idle" && item.folder !== null && plainPath(item.folder) === plainPath(project.path),
+    (item) => item.state !== "idle" && projectOf(state.projects, item.folder)?.id === project.id,
   );
   const usable = ready && !!account && !missing;
   const start = async (how?: "resume") => {

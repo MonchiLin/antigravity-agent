@@ -11,6 +11,7 @@ use serde::Serialize;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+use crate::copies;
 use crate::core::{Core, Goal};
 use crate::lang::pick;
 use crate::model::{now, Account};
@@ -314,14 +315,12 @@ pub async fn show(app: &Core, account_id: &str, id: &str) -> bool {
             .find(|t| t.account_id == account_id && t.id == id && t.place == Place::Terminal);
         let account = data.accounts.iter().find(|a| a.id == account_id);
         task.zip(account).map(|(task, account)| {
-            let project = task.folder.as_deref().and_then(|folder| {
-                let wanted = crate::switch::plain(Path::new(folder));
-                data.projects
-                    .iter()
-                    .find(|p| crate::switch::plain(Path::new(&p.path)) == wanted)
-            });
+            let project = task
+                .folder
+                .as_deref()
+                .and_then(|folder| copies::project(&data.projects, Path::new(folder)));
             (
-                crate::launch::title(project.map_or("", |p| &p.name), &account.name),
+                crate::launch::title(project.as_ref().map_or("", |(_, name)| name), &account.name),
                 store.account_home(account_id).join(Place::Terminal.data()),
                 data.settings.terminal.clone(),
             )
@@ -347,13 +346,7 @@ fn tell(app: &Core, account: &Account, task: &Task, waits: bool) {
         let store = app.store();
         let data = store.data();
         let folder = task.folder.as_deref().map(Path::new);
-        let known = folder.and_then(|folder| {
-            let wanted = crate::switch::plain(folder);
-            data.projects
-                .iter()
-                .find(|p| crate::switch::plain(Path::new(&p.path)) == wanted)
-                .map(|p| p.name.clone())
-        });
+        let known = folder.and_then(|folder| Some(copies::project(&data.projects, folder)?.1));
         let name = known.or_else(|| {
             folder
                 .and_then(Path::file_name)

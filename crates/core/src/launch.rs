@@ -12,7 +12,7 @@ use crate::terminals::LINUX_TERMINALS;
 
 use crate::core::Core;
 use crate::model::{now, Problem, Result};
-use crate::{accounts, agy, git, remote, share};
+use crate::{accounts, agy, copies, git, remote, share};
 
 #[derive(Clone, Copy)]
 pub enum Start<'a> {
@@ -133,15 +133,17 @@ fn message(text: &str) -> Result<String> {
 /// Opens the project in a terminal. Tells whether it got the model that was chosen
 /// for it.
 pub async fn open_project_at(app: &Core, project_id: &str, start: Start<'_>) -> Result<bool> {
-    open_as(app, project_id, start, None).await
+    open_as(app, project_id, start, None, None).await
 }
 
-/// The same, but with another account than the project's. The project keeps its own.
+/// The same, but with another account than the project's, or in one of its copies. The
+/// project keeps its own.
 pub async fn open_as(
     app: &Core,
     project_id: &str,
     start: Start<'_>,
     account: Option<&str>,
+    copy: Option<&Path>,
 ) -> Result<bool> {
     let (project, terminal) = {
         let store = app.store();
@@ -156,16 +158,16 @@ pub async fn open_as(
     };
     let account_id = account
         .map(str::to_owned)
-        .or(project.account_id)
+        .or_else(|| project.account_id.clone())
         .ok_or_else(|| Problem::new("account_required"))?;
     let account = accounts::usable(app, &account_id)?;
-    let folder = Path::new(&project.path);
+    let folder = copy.unwrap_or(Path::new(&project.path));
     let place = remote::place(&project.path);
     if place.is_some() && !matches!(start, Start::New | Start::Message(_)) {
         return Err(Problem::new("remote_new_only"));
     }
     if place.is_none() && !folder.is_dir() {
-        return Err(Problem::with("folder_missing", &project.path));
+        return Err(Problem::with("folder_missing", folder.display()));
     }
     let binary = agy::ready(app).await?;
     let (home, env) = {
@@ -180,7 +182,9 @@ pub async fn open_as(
         .filter(|id| terminals.iter().any(|t| t.id == id))
         .or_else(|| terminals.first().map(|t| t.id.to_owned()))
         .ok_or_else(|| Problem::new("terminal_missing"))?;
-    let title = title(&project.name, &account.name);
+    let name = copies::project(std::slice::from_ref(&project), folder)
+        .map_or_else(|| project.name.clone(), |(_, name)| name);
+    let title = title(&name, &account.name);
     let mut args: Vec<&str> = Vec::new();
     let port;
     match start {

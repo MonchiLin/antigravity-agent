@@ -28,6 +28,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 - **Projects tied to accounts**: choose an account for a folder, then select Open to start `agy` there in a terminal. You can set a default model and permissions, or have the account chosen by folder.
 - **Project details**: the conversations and Git commits of a project on one timeline, with the tokens and cost.
+- **Working copies**: when several tasks change a project at the same time, each gets a Git worktree with a folder and branch of its own. Before one is removed, it is checked for work that is nowhere else.
 - **WSL and SSH**: for projects in WSL or on another computer, `agy` runs there, with accounts kept apart in the same way.
 - **Conversations**: read and search those of all accounts in one place, continue them with the account they belong to, or export them as Markdown. You see when the context is nearly full.
 - **Tasks**: see what runs, waits for you or has ended, for all accounts, and go to its terminal with one click. Waiting tasks also appear in the overview and the panel of the tray icon, and notifications can be turned on.

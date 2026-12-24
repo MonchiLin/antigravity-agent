@@ -183,6 +183,16 @@ export type Used = {
 };
 
 /** A conversation that contains what was searched for. */
+/** A Git worktree of a project. */
+export type Copy = {
+  path: string;
+  branch: string | null;
+  /** Files that aren't committed. None when git couldn't tell. */
+  open: number | null;
+  /** Commits that only this branch has. */
+  ahead: number | null;
+};
+
 export type Commit = {
   id: string;
   author: string;
@@ -386,6 +396,15 @@ export const backend = {
   listCommits: (id: string) => invoke<Commit[] | null>("list_commits", { id }),
   /** What a commit changed, or without one what isn't committed yet. */
   listChanges: (id: string, commit: string | null) => invoke<Changes | null>("list_changes", { id, commit }),
+  /** None without a repository. */
+  listCopies: (id: string) => invoke<Copy[] | null>("list_copies", { id }),
+  /** Gives back the folder of the project in the new copy. */
+  makeCopy: (id: string, name: string) => invoke<string>("make_copy", { id, name }),
+  openCopy: (id: string, path: string, message?: string) =>
+    invoke<boolean>("open_copy", { id, path, message: message ?? null }),
+  showCopy: (id: string, path: string) => invoke<void>("show_copy", { id, path }),
+  /** Without `force` only when no work would be lost. */
+  removeCopy: (id: string, path: string, force: boolean) => invoke<void>("remove_copy", { id, path, force }),
   listPrices: () => invoke<Prices>("list_prices"),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),

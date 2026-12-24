@@ -1,0 +1,322 @@
+//! Working copies of a project for tasks that run at the same time: Git worktrees, each
+//! with a branch of its own. The project's own files and branch are never touched.
+//!
+//! They are next to the project, in a folder with its name and ".copies", because tools
+//! that look at every file of the project would otherwise find everything twice.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde::Serialize;
+use tokio::process::Command;
+
+use crate::commits;
+use crate::model::{Problem, Project, Result};
+use crate::switch::plain;
+
+/// Checking out a large repository takes a while.
+const LONGEST: Duration = Duration::from_secs(300);
+const ENDING: &str = ".copies";
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Copy {
+    pub path: String,
+    /// Nothing while it isn't on a branch.
+    pub branch: Option<String>,
+    /// Files with changes that aren't committed. Nothing when git couldn't tell.
+    pub open: Option<u32>,
+    /// Commits that only this branch has.
+    pub ahead: Option<u32>,
+}
+
+/// The folder that a folder in a copy stands for, and the name of the copy.
+fn origin(folder: &Path) -> Option<(PathBuf, String)> {
+    let text = folder.to_string_lossy().replace('\\', "/");
+    let mut parts: Vec<&str> = text.trim_end_matches('/').split('/').collect();
+    let at = parts.iter().rposition(|part| {
+        part.strip_suffix(ENDING)
+            .is_some_and(|name| !name.is_empty())
+    })?;
+    if at + 1 >= parts.len() {
+        return None;
+    }
+    let name = parts.remove(at + 1).to_owned();
+    parts[at] = parts[at].strip_suffix(ENDING)?;
+    Some((PathBuf::from(parts.join("/")), name))
+}
+
+/// The project a folder belongs to, also when it is in a copy, and what to call it.
+pub fn project<'a>(projects: &'a [Project], folder: &Path) -> Option<(&'a Project, String)> {
+    let at = |folder: &Path| {
+        let wanted = plain(folder);
+        projects
+            .iter()
+            .find(|p| plain(Path::new(&p.path)) == wanted)
+    };
+    if let Some(project) = at(folder) {
+        return Some((project, project.name.clone()));
+    }
+    let (folder, copy) = origin(folder)?;
+    let project = at(&folder)?;
+    Some((project, format!("{} / {copy}", project.name)))
+}
+
+fn git(folder: &Path) -> Command {
+    let mut command = Command::new("git");
+    command
+        .arg("-C")
+        .arg(folder)
+        .args(["-c", "core.fsmonitor=false"])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    command
+}
+
+/// What git says, or why it didn't work.
+async fn run(command: &mut Command) -> Result<String> {
+    let output = tokio::time::timeout(LONGEST, command.output())
+        .await
+        .map_err(|_| Problem::new("timeout"))?
+        .map_err(|e| Problem::with("copy_git", e))?;
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+    let text = String::from_utf8_lossy(&output.stderr);
+    let why = text
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| line.starts_with("fatal:") || line.starts_with("error:"))
+        .unwrap_or_default();
+    Err(Problem::with("copy_git", why))
+}
+
+/// The folder of the repository a project is in, and where the project is in it.
+async fn place(project: &Path) -> Result<(PathBuf, PathBuf)> {
+    let none = || Problem::new("copy_no_repository");
+    let mut ask = git(project);
+    ask.args(["rev-parse", "--show-toplevel", "--show-prefix"]);
+    let text = run(&mut ask).await.map_err(|_| none())?;
+    let mut lines = text.lines();
+    let top = lines
+        .next()
+        .filter(|top| !top.is_empty())
+        .ok_or_else(none)?;
+    Ok((
+        PathBuf::from(top),
+        PathBuf::from(lines.next().unwrap_or_default()),
+    ))
+}
+
+/// Where the copies of a repository are.
+fn home(top: &Path) -> Option<PathBuf> {
+    let name = top.file_name()?.to_string_lossy().into_owned();
+    Some(top.with_file_name(format!("{name}{ENDING}")))
+}
+
+/// A name for a branch and a folder: letters, digits and dashes, whatever was typed.
+fn name(text: &str) -> Option<String> {
+    let mut name = String::new();
+    for c in text.trim().chars() {
+        if c.is_alphanumeric() || c == '_' {
+            name.push(c);
+        } else if !name.is_empty() && !name.ends_with('-') {
+            name.push('-');
+        }
+        if name.chars().count() >= 60 {
+            break;
+        }
+    }
+    let name = name.trim_end_matches('-').to_owned();
+    // Windows has devices with these names.
+    let taken = ["con", "prn", "aux", "nul"].contains(&name.to_lowercase().as_str());
+    (!name.is_empty() && !taken).then_some(name)
+}
+
+/// The copies that were made here. Worktrees from elsewhere aren't this app's business.
+pub async fn list(project: &Path) -> Result<Vec<Copy>> {
+    let (top, inside) = place(project).await?;
+    let Some(home) = home(&top) else {
+        return Ok(Vec::new());
+    };
+    let mut ask = git(&top);
+    ask.args(["worktree", "list", "--porcelain", "-z"]);
+    let text = run(&mut ask).await?;
+    let mut copies = Vec::new();
+    for entry in text.split("\0\0") {
+        let mut fields = entry.split('\0');
+        let folder = fields
+            .next()
+            .and_then(|f| f.trim().strip_prefix("worktree "));
+        let Some(folder) = folder.map(PathBuf::from) else {
+            continue;
+        };
+        if !folder.starts_with(&home) || !folder.is_dir() {
+            continue;
+        }
+        let branch = fields.find_map(|f| f.strip_prefix("branch refs/heads/"));
+        copies.push(Copy {
+            // One that is broken doesn't hide the others.
+            open: changed(&folder).await.ok(),
+            ahead: ahead(&folder, branch).await.ok(),
+            path: written(&folder, &inside),
+            branch: branch.map(str::to_owned),
+        });
+    }
+    Ok(copies)
+}
+
+/// The project's folder in a copy, always written the same way.
+fn written(folder: &Path, inside: &Path) -> String {
+    let path: PathBuf = folder.join(inside).components().collect();
+    path.to_string_lossy().into_owned()
+}
+
+async fn changed(folder: &Path) -> Result<u32> {
+    // Looking happens on its own, so nothing the repository names may run.
+    let filters = commits::filters(folder)
+        .await
+        .ok_or_else(|| Problem::new("copy_git"))?;
+    let mut ask = commits::git(folder, &filters);
+    ask.args(["status", "--porcelain=v1", "-z", "--no-renames"])
+        .env("GIT_OPTIONAL_LOCKS", "0");
+    let count = run(&mut ask)
+        .await?
+        .split('\0')
+        .filter(|f| !f.is_empty())
+        .count();
+    Ok(u32::try_from(count).unwrap_or(u32::MAX))
+}
+
+/// Commits that no other branch has, here or on a server.
+async fn ahead(folder: &Path, branch: Option<&str>) -> Result<u32> {
+    let mut ask = git(folder);
+    ask.args(["rev-list", "--count", "HEAD", "--not"]);
+    if let Some(branch) = branch {
+        // Together with --branches this has to be without refs/heads/.
+        ask.arg(format!("--exclude={branch}"));
+    }
+    ask.args(["--branches", "--remotes"]);
+    Ok(run(&mut ask).await?.trim().parse().unwrap_or(u32::MAX))
+}
+
+/// Makes a copy with a new branch from what is committed now, and gives back the folder
+/// of the project in it.
+pub async fn make(project: &Path, wanted: &str) -> Result<String> {
+    let name = name(wanted).ok_or_else(|| Problem::new("copy_name"))?;
+    let (top, inside) = place(project).await?;
+    let folder = home(&top)
+        .ok_or_else(|| Problem::new("copy_no_repository"))?
+        .join(&name);
+    if folder.exists() {
+        return Err(Problem::with("copy_taken", &name));
+    }
+    let mut known = git(&top);
+    known.args(["rev-parse", "--verify", "-q", &format!("refs/heads/{name}")]);
+    if run(&mut known).await.is_ok() {
+        return Err(Problem::with("copy_taken", &name));
+    }
+    let mut first = git(&top);
+    first.args(["rev-parse", "--verify", "-q", "HEAD"]);
+    if run(&mut first).await.is_err() {
+        return Err(Problem::new("copy_empty"));
+    }
+    // The repository's own hooks and filters run, as with every checkout of the user.
+    let mut add = git(&top);
+    add.args(["worktree", "add", "-b", &name, "--no-track", "--"])
+        .arg(&folder)
+        .arg("HEAD");
+    run(&mut add).await?;
+    Ok(written(&folder, &inside))
+}
+
+/// The copy in this folder. The window only names it, so nothing else can be meant.
+pub async fn find(project: &Path, path: &str) -> Result<Copy> {
+    list(project)
+        .await?
+        .into_iter()
+        .find(|copy| copy.path == path)
+        .ok_or_else(|| Problem::new("copy_gone"))
+}
+
+/// Whether a program works in this folder. Unix would delete it all the same. When that
+/// can't be found out, it counts as in use.
+#[cfg(unix)]
+async fn in_use(folder: &Path) -> bool {
+    let Ok(folder) = folder.canonicalize() else {
+        return true;
+    };
+    let places = places().await;
+    // This app is somewhere itself, so an empty list means that asking didn't work.
+    places.is_empty() || places.iter().any(|place| place.starts_with(&folder))
+}
+
+/// The folders that the user's programs are in.
+#[cfg(target_os = "linux")]
+async fn places() -> Vec<PathBuf> {
+    let Ok(all) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    all.flatten()
+        .filter_map(|process| std::fs::read_link(process.path().join("cwd")).ok())
+        .collect()
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+async fn places() -> Vec<PathBuf> {
+    let mut ask = Command::new("/usr/sbin/lsof");
+    ask.args(["-w", "-n", "-P", "-d", "cwd", "-Fn"])
+        .kill_on_drop(true);
+    // It also reports a failure when only some programs couldn't be read.
+    match tokio::time::timeout(Duration::from_secs(20), ask.output()).await {
+        Ok(Ok(output)) => String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter_map(|line| line.strip_prefix('n').map(PathBuf::from))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Removes a copy and the branch made for it. Without `force` only when nothing would be lost.
+pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
+    let copy = find(project, path).await?;
+    if !force && (copy.open != Some(0) || copy.ahead != Some(0)) {
+        return Err(Problem::new("copy_work"));
+    }
+    let (top, inside) = place(project).await?;
+    let folder = Path::new(path)
+        .ancestors()
+        .nth(inside.components().count())
+        .unwrap_or(Path::new(path))
+        .to_owned();
+    #[cfg(unix)]
+    if in_use(&folder).await {
+        return Err(Problem::new("copy_busy"));
+    }
+    // Windows doesn't move a folder that a program is in. Git would find out only after
+    // it has deleted half of it.
+    let aside = folder.with_extension("removing");
+    std::fs::rename(&folder, &aside).map_err(|_| Problem::new("copy_busy"))?;
+    std::fs::rename(&aside, &folder).map_err(|e| Problem::with("copy_git", e))?;
+    let mut away = git(&top);
+    away.args(["worktree", "remove"]);
+    if force {
+        away.arg("--force");
+    }
+    run(away.arg("--").arg(&folder)).await?;
+    // Another branch that was checked out there later is the user's own and stays.
+    let own = folder.file_name().map(|name| name.to_string_lossy());
+    if let Some(branch) = copy.branch.filter(|b| Some(b.as_str()) == own.as_deref()) {
+        // Checked above: its commits are elsewhere, or the user gave them up.
+        let mut delete = git(&top);
+        delete.args(["branch", "-D", "--", &branch]);
+        run(&mut delete).await?;
+    }
+    // Only when it was the last one.
+    if let Some(home) = home(&top) {
+        let _ = std::fs::remove_dir(home);
+    }
+    Ok(())
+}
