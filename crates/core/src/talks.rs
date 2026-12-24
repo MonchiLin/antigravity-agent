@@ -96,6 +96,31 @@ pub fn pin(pins: &mut Vec<String>, id: &str, pinned: bool) -> crate::model::Resu
     Ok(())
 }
 
+/// A conversation the user has put away, and when it had been changed last by then. Once it
+/// goes on, the time is another one and it is listed again.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Away {
+    pub id: String,
+    pub changed: String,
+}
+
+/// Many more than anybody puts away by hand. The oldest are listed again then.
+const AWAY: usize = 5000;
+
+/// Puts these conversations away, or lists them again.
+pub fn put_away(all: &mut Vec<Away>, talks: Vec<Away>, away: bool) -> crate::model::Result<()> {
+    if talks.iter().any(|t| uuid::Uuid::parse_str(&t.id).is_err()) {
+        return Err(Problem::new("conversation_gone"));
+    }
+    let ids: HashSet<&str> = talks.iter().map(|t| t.id.as_str()).collect();
+    all.retain(|known| !ids.contains(known.id.as_str()));
+    if away {
+        all.splice(0..0, talks);
+        all.truncate(AWAY);
+    }
+    Ok(())
+}
+
 /// All conversations, the latest first. One that was copied to another account is
 /// only listed where it went on.
 ///
