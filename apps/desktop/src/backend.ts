@@ -414,8 +414,8 @@ export const backend = {
   listChanges: (id: string, commit: string | null) => invoke<Changes | null>("list_changes", { id, commit }),
   /** None without a repository. */
   listCopies: (id: string) => invoke<Copy[] | null>("list_copies", { id }),
-  /** Gives back the folder of the project in the new copy. */
-  makeCopy: (id: string, name: string) => invoke<string>("make_copy", { id, name }),
+  /** Gives back the folder of the project in the new copy, and files that couldn't be copied along. */
+  makeCopy: (id: string, name: string) => invoke<{ path: string; missed: string[] }>("make_copy", { id, name }),
   openCopy: (id: string, path: string, message?: string) =>
     invoke<boolean>("open_copy", { id, path, message: message ?? null }),
   showCopy: (id: string, path: string) => invoke<void>("show_copy", { id, path }),

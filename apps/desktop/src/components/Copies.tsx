@@ -1,4 +1,4 @@
-import { Button, Dialog, Group, IconButton, TextArea, TextField } from "@antigravity-agent/ui";
+import { Button, Dialog, Group, IconButton, Note, TextArea, TextField } from "@antigravity-agent/ui";
 import { FolderOpen, Trash2 } from "lucide-react";
 import { type FormEvent, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { backend, type Copy, type Problem, type Project, toProblem } from "../backend";
@@ -165,6 +165,8 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
   const [problem, setProblem] = useState<Problem | null>(null);
   /** Made, but not opened yet because of a problem. */
   const [made, setMade] = useState<string | null>(null);
+  const [missed, setMissed] = useState<string[]>([]);
+  const shown = usePrivate();
   const form = useId();
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -174,9 +176,16 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
     try {
       let path = made;
       if (path === null) {
-        path = await backend.makeCopy(project.id, name);
+        const copy = await backend.makeCopy(project.id, name);
+        path = copy.path;
         setMade(path);
         onMade();
+        if (copy.missed.length > 0) {
+          // The user may want to copy them first. The same button opens it then.
+          setMissed(copy.missed);
+          setBusy(false);
+          return;
+        }
       }
       const complete = await backend.openCopy(project.id, path, text.trim() ? text : undefined);
       onClose();
@@ -204,6 +213,11 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
       }
     >
       {problem && <ProblemNote problem={problem} />}
+      {missed.length > 0 && (
+        <Note kind="care">
+          {t("copyMissed", { files: missed.slice(0, 5).map(shown).join(", "), n: missed.length })}
+        </Note>
+      )}
       <p>{t("copyHint")}</p>
       <form id={form} className="dialog-form" onSubmit={send}>
         <TextField

@@ -4,6 +4,7 @@
 //! They are next to the project, in a folder with its name and ".copies", because tools
 //! that look at every file of the project would otherwise find everything twice.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -202,9 +203,65 @@ async fn ahead(folder: &Path, branch: Option<&str>) -> Result<u32> {
     Ok(run(&mut ask).await?.trim().parse().unwrap_or(u32::MAX))
 }
 
-/// Makes a copy with a new branch from what is committed now, and gives back the folder
-/// of the project in it.
-pub async fn make(project: &Path, wanted: &str) -> Result<String> {
+/// Files that Git ignores but new copies need, such as .env. Other tools use the same name.
+const INCLUDE: &str = ".worktreeinclude";
+
+#[derive(Debug, Serialize)]
+pub struct Made {
+    /// The folder of the project in the copy.
+    pub path: String,
+    /// Files of the list that couldn't be copied.
+    pub missed: Vec<String>,
+}
+
+/// The files that are both in the list and ignored. Only their paths, as git writes them.
+async fn included(top: &Path) -> Result<Vec<String>> {
+    if !top.join(INCLUDE).is_file() {
+        return Ok(Vec::new());
+    }
+    let mut ask = git(top);
+    // None of these is tracked.
+    ask.args(["ls-files", "--others", "--ignored", "-z"])
+        .arg(format!("--exclude-from={INCLUDE}"));
+    let listed = run(&mut ask).await?;
+    let mut ask = git(top);
+    ask.args([
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "-z",
+    ]);
+    let ignored = run(&mut ask).await?;
+    let ignored: HashSet<&str> = ignored.split('\0').collect();
+    Ok(listed
+        .split('\0')
+        .filter(|file| !file.is_empty() && ignored.contains(file))
+        .map(str::to_owned)
+        .collect())
+}
+
+/// Copies them and gives back those that didn't work.
+fn bring(from: &Path, to: &Path, files: Vec<String>) -> Vec<String> {
+    let copy = |file: &str| -> std::io::Result<()> {
+        let (from, to) = (from.join(file), to.join(file));
+        // Something the checkout made itself stays.
+        if to.symlink_metadata().is_ok() {
+            return Ok(());
+        }
+        if let Some(folder) = to.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::copy(from, to).map(drop)
+    };
+    files
+        .into_iter()
+        .filter(|file| copy(file).is_err())
+        .collect()
+}
+
+/// Makes a copy with a new branch from what is committed now.
+pub async fn make(project: &Path, wanted: &str) -> Result<Made> {
     let name = name(wanted).ok_or_else(|| Problem::new("copy_name"))?;
     let (top, inside) = place(project).await?;
     let folder = home(&top)
@@ -229,7 +286,20 @@ pub async fn make(project: &Path, wanted: &str) -> Result<String> {
         .arg(&folder)
         .arg("HEAD");
     run(&mut add).await?;
-    Ok(written(&folder, &inside))
+    // The copy is there, so a problem from here on is only told.
+    let missed = match included(&top).await {
+        Ok(files) => {
+            let (from, to) = (top.clone(), folder.clone());
+            tokio::task::spawn_blocking(move || bring(&from, &to, files))
+                .await
+                .unwrap_or_else(|_| vec![INCLUDE.to_owned()])
+        }
+        Err(_) => vec![INCLUDE.to_owned()],
+    };
+    Ok(Made {
+        path: written(&folder, &inside),
+        missed,
+    })
 }
 
 /// The copy in this folder. The window only names it, so nothing else can be meant.
