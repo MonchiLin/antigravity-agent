@@ -11,7 +11,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::model::{Account, Problem, Result};
@@ -206,6 +206,100 @@ pub fn refresh_mcp(home: &Path, real_home: &Path, account: &Account) -> Result<(
         .cloned()
         .collect();
     set_mcp(home, real_home, &kept, &kept).map(drop)
+}
+
+/// An MCP server as the user describes it. Its values are saved for agy and never go back
+/// to the window.
+#[derive(Deserialize)]
+pub struct NewServer {
+    pub name: String,
+    /// A program, or an address that starts with http.
+    pub target: String,
+    /// One for each line, so spaces need no quotes.
+    pub args: String,
+    /// `NAME=value` for a program, `Name: value` for an address, one for each line.
+    pub values: String,
+}
+
+/// The server in agy's own format. The problem names the line, but not what is in it,
+/// because it can be a key.
+fn describe(new: &NewServer) -> Result<Value> {
+    let target = new.target.trim();
+    if target.is_empty() || target.chars().any(char::is_control) {
+        return Err(Problem::new("server_target"));
+    }
+    let remote = ["http://", "https://"]
+        .iter()
+        .any(|start| target.to_lowercase().starts_with(start));
+    let mut values = Map::new();
+    for (i, line) in new.values.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let split = if remote { ':' } else { '=' };
+        let pair = line
+            .split_once(split)
+            .map(|(name, value)| (name.trim(), value.trim()))
+            .filter(|(name, _)| !name.is_empty() && !name.contains(char::is_whitespace));
+        let Some((name, value)) = pair else {
+            return Err(Problem::with("server_values", i + 1));
+        };
+        values.insert(name.to_owned(), value.into());
+    }
+    let mut server = Map::new();
+    if remote {
+        server.insert("serverUrl".into(), target.into());
+    } else {
+        let args: Vec<&str> = new
+            .args
+            .lines()
+            .map(str::trim)
+            .filter(|a| !a.is_empty())
+            .collect();
+        server.insert("command".into(), target.into());
+        if !args.is_empty() {
+            server.insert("args".into(), args.into());
+        }
+    }
+    if !values.is_empty() {
+        server.insert(if remote { "headers" } else { "env" }.into(), values.into());
+    }
+    Ok(Value::Object(server))
+}
+
+/// Adds a server to the account. Written here instead of with `agy mcp add`, because every
+/// program on the computer can read the arguments of a command, and these can hold keys.
+pub fn add_server(home: &Path, new: &NewServer) -> Result<()> {
+    let name = new.name.trim();
+    let allowed = |c: char| c.is_alphanumeric() || "-_. ".contains(c);
+    if name.is_empty() || name.len() > 64 || name.starts_with('-') || !name.chars().all(allowed) {
+        return Err(Problem::new("server_name"));
+    }
+    let server = describe(new)?;
+    let failed = |e| Problem::with("mcp_failed", e);
+    let file = home.join(MCP);
+    let mut root = read(&file).map_err(failed)?;
+    let mut own = servers(&root);
+    if own.contains_key(name) {
+        return Err(Problem::with("server_taken", name));
+    }
+    own.insert(name.to_owned(), server);
+    root.insert(SERVERS.into(), own.into());
+    fs::create_dir_all(home.join(".gemini/config")).map_err(failed)?;
+    write(&file, &root).map_err(failed)
+}
+
+pub fn remove_server(home: &Path, name: &str) -> Result<()> {
+    let failed = |e| Problem::with("mcp_failed", e);
+    let file = home.join(MCP);
+    let mut root = read(&file).map_err(failed)?;
+    let mut own = servers(&root);
+    if own.remove(name).is_none() {
+        return Err(Problem::new("extra_missing"));
+    }
+    root.insert(SERVERS.into(), own.into());
+    write(&file, &root).map_err(failed)
 }
 
 /// Something an account has, by name only.

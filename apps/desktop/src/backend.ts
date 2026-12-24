@@ -241,6 +241,8 @@ export type Extra = {
   /** Comes from the user's own Antigravity. */
   shared: boolean;
 };
+/** An MCP server as the user describes it. Arguments and values have a line each. */
+export type NewServer = { name: string; target: string; args: string; values: string };
 export type Extras = { skills: Extra[]; plugins: Extra[]; servers: Extra[] };
 
 /** One of an account's saved conversations in agy. */
@@ -378,6 +380,8 @@ export const backend = {
   listExtras: (id: string) => invoke<Extras>("list_extras", { id }),
   turnExtra: (id: string, kind: "plugin" | "mcp", name: string, on: boolean) =>
     invoke<void>("turn_extra", { id, kind, name, on }),
+  addMcpServer: (id: string, server: NewServer) => invoke<void>("add_mcp_server", { id, server }),
+  removeMcpServer: (id: string, name: string) => invoke<void>("remove_mcp_server", { id, name }),
   listConversations: (id: string) => invoke<Conversation[]>("list_conversations", { id }),
   deleteConversations: (id: string, ids: string[]) =>
     invoke<void>("delete_conversations", { id, ids }),

@@ -736,6 +736,22 @@ async fn turn_extra(
 }
 
 #[tauri::command]
+async fn add_mcp_server(app: AppHandle, id: String, server: share::NewServer) -> Result<()> {
+    let account = accounts::find(core(&app), &id)?;
+    share::add_server(&store(&app).account_home(&account.id), &server)
+}
+
+/// Only the account's own. A shared one is turned off in the options.
+#[tauri::command]
+async fn remove_mcp_server(app: AppHandle, id: String, name: String) -> Result<()> {
+    let account = accounts::find(core(&app), &id)?;
+    if account.shared_mcp.contains(&name) {
+        return Err(Problem::new("extra_missing"));
+    }
+    share::remove_server(&store(&app).account_home(&account.id), &name)
+}
+
+#[tauri::command]
 async fn list_conversations(app: AppHandle, id: String) -> Result<Vec<agy::Conversation>> {
     let home = store(&app).account_home(&accounts::find(core(&app), &id)?.id);
     agy::conversations(core(&app), &home).await
@@ -991,6 +1007,8 @@ pub fn run() {
             list_conversations,
             list_extras,
             turn_extra,
+            add_mcp_server,
+            remove_mcp_server,
             delete_conversations,
             explained,
             take_goal,
