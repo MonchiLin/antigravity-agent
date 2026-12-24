@@ -70,6 +70,7 @@ struct ProjectCopy {
     model: Option<Model>,
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
+    sandbox: bool,
 }
 
 /// Left out are paths and keys that belong to one computer, and switching accounts
@@ -134,6 +135,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
                 model: p.model,
                 mode: p.mode,
                 effort: p.effort,
+                sandbox: p.sandbox,
             })
             .collect(),
         settings: SettingsCopy {
@@ -252,6 +254,8 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
                 mode: copy.mode,
                 effort: copy.effort,
                 remote_control: false,
+                sandbox: copy.sandbox,
+                more_folders: Vec::new(),
                 // Could make agy do more than the user expects from a list of names.
                 args: String::new(),
             });

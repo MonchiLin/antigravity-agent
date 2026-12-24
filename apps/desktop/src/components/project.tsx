@@ -1,10 +1,11 @@
-import { Button, Dialog, type MenuItem, Note, Select, Switch, TextField } from "@antigravity-agent/ui";
+import { Button, Dialog, IconButton, type MenuItem, Note, Select, Switch, TextField } from "@antigravity-agent/ui";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
   CodeXml,
   Copy,
   FolderOpen,
+  FolderPlus,
   Globe,
   Pencil,
   Pin,
@@ -26,6 +27,7 @@ import {
   toProblem,
 } from "../backend";
 import { useI18n } from "../i18n";
+import { usePrivate } from "../privacy";
 import { percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { RulesDialog } from "./RulesDialog";
@@ -248,7 +250,10 @@ function StartDialog({
   const [mode, setMode] = useState(project.mode);
   const [effort, setEffort] = useState(project.effort);
   const [remoteControl, setRemoteControl] = useState(project.remoteControl);
+  const [sandbox, setSandbox] = useState(project.sandbox);
+  const [moreFolders, setMoreFolders] = useState(project.moreFolders);
   const [args, setArgs] = useState(project.args);
+  const shown = usePrivate();
   const notify = useContext(Notify);
   const [problem, setProblem] = useState<Problem | null>(null);
   const form = useId();
@@ -257,10 +262,22 @@ function StartDialog({
   }, [accountId]);
   // Chosen for another account, or gone since.
   const missing = model && models && !models.some((m) => m.id === model.id);
+  const addFolder = async () => {
+    const path = await pickPath({ directory: true });
+    if (path && !moreFolders.includes(path)) setMoreFolders([...moreFolders, path]);
+  };
   const save = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await backend.setProjectStart(project.id, { model, mode, effort: model ? null : effort, remoteControl, args });
+      await backend.setProjectStart(project.id, {
+        model,
+        mode,
+        effort: model ? null : effort,
+        remoteControl,
+        sandbox,
+        moreFolders,
+        args,
+      });
       onClose();
       notify({ text: t("saved") });
     } catch (error) {
@@ -325,6 +342,31 @@ function StartDialog({
           <option value="accept-edits">{t("modeEdits")}</option>
           <option value="auto">{t("modeAuto")}</option>
         </Select>
+        <Switch label={t("sandbox")} hint={t("sandboxHint")} checked={sandbox} onChange={setSandbox} />
+        {/* Those of another computer can't be chosen here, only removed. */}
+        {(!isRemote(project.path) || moreFolders.length > 0) && (
+          <div className="more-folders" role="group" aria-label={t("moreFolders")}>
+            <span>
+              {t("moreFolders")}
+              <small>{t("moreFoldersHint")}</small>
+            </span>
+            {moreFolders.map((folder) => (
+              <div key={folder}>
+                <span title={shown(folder)}>{shown(folder)}</span>
+                <IconButton
+                  small
+                  name={t("removeFolder", { name: shown(folder) })}
+                  onClick={() => setMoreFolders(moreFolders.filter((f) => f !== folder))}
+                >
+                  <X />
+                </IconButton>
+              </div>
+            ))}
+            <Button small icon={<FolderPlus />} onClick={addFolder}>
+              {t("addProject")}
+            </Button>
+          </div>
+        )}
         <Switch
           label={t("remoteControl")}
           hint={t("remoteControlHint")}

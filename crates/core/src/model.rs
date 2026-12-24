@@ -243,6 +243,13 @@ pub struct Project {
     /// backups, because it lets others with the account work on this computer.
     #[serde(default)]
     pub remote_control: bool,
+    /// agy runs its commands in its own sandbox.
+    #[serde(default)]
+    pub sandbox: bool,
+    /// Folders agy may work in besides the project's. Not in backups, because on another
+    /// computer they may hold something else.
+    #[serde(default)]
+    pub more_folders: Vec<String>,
     /// More arguments for agy, as the user typed them.
     #[serde(default)]
     pub args: String,

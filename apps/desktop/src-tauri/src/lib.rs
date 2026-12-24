@@ -155,6 +155,8 @@ fn save_project(app: &AppHandle, path: String) -> Result<String> {
             mode: None,
             effort: None,
             remote_control: false,
+            sandbox: false,
+            more_folders: Vec::new(),
             args: String::new(),
         };
         let id = project.id.clone();
@@ -260,17 +262,35 @@ async fn write_rules(
     rules::write(&rules_folder(&app, &id)?, &name, &seen, &text)
 }
 
-/// How agy starts in this project.
-#[tauri::command]
-async fn set_project_start(
-    app: AppHandle,
-    id: String,
+/// How agy starts in a project.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectStart {
     model: Option<Model>,
     mode: Option<PermissionMode>,
     effort: Option<Effort>,
     remote_control: bool,
+    sandbox: bool,
+    more_folders: Vec<String>,
     args: String,
-) -> Result<()> {
+}
+
+#[tauri::command]
+async fn set_project_start(app: AppHandle, id: String, start: ProjectStart) -> Result<()> {
+    let ProjectStart {
+        model,
+        mode,
+        effort,
+        remote_control,
+        sandbox,
+        mut more_folders,
+        args,
+    } = start;
+    if let Some(gone) = more_folders.iter().find(|f| !Path::new(f).is_dir()) {
+        return Err(Problem::with("more_folder_missing", gone));
+    }
+    let mut known = std::collections::HashSet::new();
+    more_folders.retain(|folder| known.insert(switch::plain(Path::new(folder))));
     let args = args.trim().to_owned();
     launch::arguments(&args)?;
     let model = model.filter(|model| agy::valid_model(&model.id));
@@ -280,9 +300,15 @@ async fn set_project_start(
             .iter_mut()
             .find(|p| p.id == id)
             .ok_or_else(|| Problem::new("project_missing"))?;
+        if remote::place(&project.path).is_some() && !more_folders.is_empty() {
+            // They would be looked for on the other computer.
+            return Err(Problem::new("more_folders_remote"));
+        }
         // A chosen model has its effort in its name.
         project.effort = effort.filter(|_| model.is_none());
         project.remote_control = remote_control;
+        project.sandbox = sandbox;
+        project.more_folders = more_folders;
         (project.model, project.mode, project.args) = (model, mode, args);
         Ok(())
     })

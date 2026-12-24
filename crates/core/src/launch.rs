@@ -169,6 +169,14 @@ pub async fn open_as(
     if place.is_none() && !folder.is_dir() {
         return Err(Problem::with("folder_missing", folder.display()));
     }
+    // The project may have moved there since they were chosen.
+    if place.is_some() && !project.more_folders.is_empty() {
+        return Err(Problem::new("more_folders_remote"));
+    }
+    // agy only warns about one that is gone, and works without it.
+    if let Some(gone) = project.more_folders.iter().find(|f| !Path::new(f).is_dir()) {
+        return Err(Problem::with("more_folder_missing", gone));
+    }
     let binary = agy::ready(app).await?;
     let (home, env) = {
         let store = app.store();
@@ -216,7 +224,10 @@ pub async fn open_as(
     // agy refuses these for its web page. Leaving them out without a word could
     // give it more freedom than the user chose for this project.
     if matches!(start, Start::Browser)
-        && (project.mode.is_some() || project.effort.is_some() || !more.is_empty())
+        && (project.mode.is_some()
+            || project.effort.is_some()
+            || project.sandbox
+            || !more.is_empty())
     {
         return Err(Problem::new("browser_options"));
     }
@@ -226,6 +237,12 @@ pub async fn open_as(
     // Next to a model agy refuses it. One the user typed comes later and wins.
     if let (None, Some(effort)) = (&project.model, project.effort) {
         args.extend(["--effort", effort.flag()]);
+    }
+    if project.sandbox {
+        args.push("--sandbox");
+    }
+    for folder in &project.more_folders {
+        args.extend(["--add-dir", folder]);
     }
     // Its web page is reachable by itself, so there it isn't needed.
     if project.remote_control && !matches!(start, Start::Browser) {

@@ -86,6 +86,12 @@ export type McpServer = {
   taken: boolean;
 };
 
+/** How agy starts in a project. */
+export type ProjectStart = Pick<
+  Project,
+  "model" | "mode" | "effort" | "remoteControl" | "sandbox" | "moreFolders" | "args"
+>;
+
 export type Project = {
   id: string;
   name: string;
@@ -102,6 +108,10 @@ export type Project = {
   effort: Effort | null;
   /** The conversation can go on in a browser with the same Google account. */
   remoteControl: boolean;
+  /** agy runs its commands in its own sandbox. */
+  sandbox: boolean;
+  /** Folders agy may work in besides the project's. */
+  moreFolders: string[];
   /** More arguments for agy, as typed. */
   args: string;
 };
@@ -422,8 +432,7 @@ export const backend = {
   /** Goes on with a conversation from the terminal, as the account that has it. */
   resumeFound: (accountId: string, conversationId: string, folder: string) =>
     invoke<boolean>("resume_found", { accountId, conversationId, folder }),
-  setProjectStart: (id: string, start: Pick<Project, "model" | "mode" | "effort" | "remoteControl" | "args">) =>
-    invoke<void>("set_project_start", { id, ...start }),
+  setProjectStart: (id: string, start: ProjectStart) => invoke<void>("set_project_start", { id, start }),
   listModels: (accountId: string) => invoke<Model[]>("list_models", { accountId }),
   switchProject: (id: string) => invoke<void>("switch_project", { id }),
   openApp: (accountId: string) => invoke<void>("open_app", { accountId }),

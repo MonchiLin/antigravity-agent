@@ -438,6 +438,33 @@
   margin: 0;
 }
 
+.more-folders {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.more-folders small {
+  display: block;
+  color: var(--ui-soft);
+}
+
+.more-folders > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.more-folders > div > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .copy {
   display: flex;
   align-items: center;
