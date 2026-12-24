@@ -1343,6 +1343,32 @@
   border-radius: var(--ui-round);
 }
 
+/* Out of the way until the message is pointed at or has the focus. */
+.code,
+.said > li:not([data-kind="tools"]) {
+  position: relative;
+}
+
+.code > .ui-icon-button,
+.copy-message {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--ui-panel);
+  border-radius: var(--ui-round);
+  opacity: 0;
+}
+
+.copy-message {
+  top: -14px;
+  right: 0;
+  white-space: normal;
+}
+
+:is(.code, .said > li):is(:hover, :focus-within) > :is(.ui-icon-button, .copy-message) {
+  opacity: 1;
+}
+
 .markdown {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
