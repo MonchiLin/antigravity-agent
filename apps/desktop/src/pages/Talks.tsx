@@ -60,6 +60,7 @@ import { CopyButton, Markdown } from "../components/Markdown";
 import { allTags, TagField } from "../components/Tags";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
+import { ShowAll, useFilters } from "../filters";
 import { ago, daysTo, type Language, type Translate, useI18n } from "../i18n";
 import { cost, type Prices, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
@@ -94,6 +95,8 @@ function inTime(when: string, time: number, today: number) {
   return when === "older" ? time < start.getTime() : time >= start.getTime();
 }
 
+const NONE = { text: "", account: "", folder: "", place: "", when: "", tag: "" };
+
 /** The conversations of all accounts, and one of them next to the list. */
 export function Talks({ id, account: from, folder: inside }: { id?: string; account?: string; folder?: string }) {
   const { t, language } = useI18n();
@@ -102,12 +105,13 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   // Stays, so closing a conversation keeps the filters.
   const page = { account: from, folder: inside };
   const { talks, problem, look } = useTalks();
-  const [text, setText] = useState("");
-  const [account, setAccount] = useState(from ?? "");
-  const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
-  const [place, setPlace] = useState("");
-  const [when, setWhen] = useState("");
-  const [tag, setTag] = useState("");
+  const linked = id !== undefined || from !== undefined || inside !== undefined;
+  const [filters, choose] = useFilters(
+    "talks",
+    NONE,
+    linked ? { account: from ?? "", folder: inside === undefined ? "" : plainPath(inside) } : undefined,
+  );
+  const { text, when, tag } = filters;
   const [most, setMost] = useState(STEP);
   const wanted = text.trim();
   const { found, problem: broken } = useFound(wanted);
@@ -134,8 +138,13 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
     () => allTags((talks ?? []).map(({ id }) => ({ tags: state.talkTags[id] ?? [] }))),
     [talks, state.talkTags],
   );
-  // The last conversation with the chosen tag may have lost it.
+  // What was chosen may be gone by now, such as the last conversation with a tag.
   const tagged = tags.includes(tag) ? tag : "";
+  const account = accounts.some((a) => a.id === filters.account) ? filters.account : "";
+  const known = filters.folder === "none" || folders.some(([id]) => id === filters.folder);
+  const folder = !talks || known ? filters.folder : "";
+  const mixed = new Set((talks ?? []).map((talk) => talk.place)).size > 1;
+  const place = mixed || away.size > 0 ? filters.place : "";
   const list = useMemo(
     () =>
       (talks ?? []).filter(
@@ -179,7 +188,6 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
     document.querySelector("main .ui-line[data-chosen]")?.scrollIntoView({ block: "nearest" });
   }, [id, ready]);
 
-  const mixed = new Set((talks ?? []).map((talk) => talk.place)).size > 1;
   const groups: { title: string; talks: Talk[] }[] = pinned.length > 0 ? [{ title: t("pinned"), talks: pinned }] : [];
   for (const talk of visible) {
     const title = span(t, language, changedAt(talk), now);
@@ -203,7 +211,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
             title={`${t("searchTalks")} (${shortcut("Mod+F")})`}
             clear={t("clearSearch")}
             value={text}
-            onChange={setText}
+            onChange={(text) => choose({ text })}
           />
           {accounts.length > 1 && (
             <Filter
@@ -212,7 +220,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               label={t("account")}
               value={account}
               options={[{ id: "", label: t("allAccounts") }, ...accounts.map(({ id, name }) => ({ id, label: name }))]}
-              onChange={setAccount}
+              onChange={(account) => choose({ account })}
             />
           )}
           {folders.length > 0 && (
@@ -226,7 +234,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
                 ...folders.map(([id, label]) => ({ id, label })),
                 ...(talks.some((talk) => talk.folder === null) ? [{ id: "none", label: t("noFolder") }] : []),
               ]}
-              onChange={setFolder}
+              onChange={(folder) => choose({ folder })}
             />
           )}
           {(mixed || away.size > 0) && (
@@ -241,7 +249,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
                 { id: "app", label: t("desktopApp") },
                 ...(away.size > 0 || place === "away" ? [{ id: "away", label: t("awayTalks", { n: away.size }) }] : []),
               ]}
-              onChange={setPlace}
+              onChange={(place) => choose({ place })}
             />
           )}
           {tags.length > 0 && (
@@ -251,7 +259,7 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               label={t("tags")}
               value={tagged}
               options={[{ id: "", label: t("allTags") }, ...tags.map((one) => ({ id: one, label: one }))]}
-              onChange={setTag}
+              onChange={(tag) => choose({ tag })}
             />
           )}
           <Filter
@@ -266,8 +274,11 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
               { id: "30", label: t("lastDays", { n: 30 }) },
               { id: "older", label: t("olderDays", { n: 30 }) },
             ]}
-            onChange={setWhen}
+            onChange={(when) => choose({ when })}
           />
+          {(wanted || account || folder || place || tagged || when) && (
+            <ShowAll small={!!chosen} onClick={() => choose(NONE)} />
+          )}
         </div>
       )}
       {broken && <ProblemNote problem={broken} />}

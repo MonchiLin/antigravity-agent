@@ -20,6 +20,7 @@ import { HeatMap } from "../components/HeatMap";
 import { Review } from "../components/Review";
 import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
+import { ShowAll, useFilters } from "../filters";
 import { moment, useI18n } from "../i18n";
 import { cost, usePrices } from "../prices";
 import { isOther, ownersOf, REMOVED } from "../owners";
@@ -44,6 +45,8 @@ const dayFrom = (text: string) => {
   return time && written(time) === text ? time : null;
 };
 const WEEKS = 26;
+/** Everything of the chosen time. */
+const NONE = { account: "", folder: "", model: "" };
 /** Conversations that are listed at first, and how many more each time. */
 const TALKS = 5;
 
@@ -63,12 +66,13 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const notify = useContext(Notify);
   const [used, setUsed] = useState<Used[] | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [chosenRange, setRange] = useState<number | "week" | "dates">(30);
-  /** As they are in the fields, also while they are being typed. */
-  const [dates, setDates] = useState({ from: "", to: "" });
-  const [account, setAccount] = useState("");
-  const [model, setModel] = useState("");
-  const [folder, setFolder] = useState(inside === undefined ? "" : plainPath(inside));
+  const [filters, choose] = useFilters(
+    "usage",
+    { ...NONE, range: 30 as number | "week" | "dates", dates: { from: "", to: "" } },
+    inside === undefined ? undefined : { folder: plainPath(inside) },
+  );
+  /** The dates are as in the fields, also while they are being typed. */
+  const { range: chosenRange, dates } = filters;
 
   const { projects } = state;
   /** Conversations without a folder are kept apart, those of a copy count for its project. */
@@ -89,6 +93,11 @@ export function Usage({ folder: inside }: { folder?: string }) {
   }, [usageEverywhere, forgotten]);
   // Only those that were used are worth a choice.
   const active = owners.filter(({ id }) => !isOther(id) || used?.some((u) => u.accountId === id));
+  const models = [...new Set((used ?? []).map((u) => u.model))].sort();
+  // What was chosen may be gone by now.
+  const account = active.some(({ id }) => id === filters.account) ? filters.account : "";
+  const model = models.includes(filters.model) ? filters.model : "";
+  const { folder } = filters;
 
   /** The current week of each weekly quota, by account and group of models. The hidden
    * groups count as well, because their usage is shown here. */
@@ -160,7 +169,6 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const usedToday = sumOf(view.wanted.filter((u) => u.at * 1000 >= today));
   const spent = price(prices, view.inside);
   const rate = hits(total);
-  const models = [...new Set((used ?? []).map((u) => u.model))].sort();
   const byAccount = [...grouped(view.inside, (u) => u.accountId)]
     .map(([id, list]) => ({
       id,
@@ -256,7 +264,6 @@ export function Usage({ folder: inside }: { folder?: string }) {
 
   const [review, setReview] = useState(false);
   const day = new Intl.DateTimeFormat(language, { year: "numeric", month: "short", day: "numeric" });
-  const known = active.some(({ id }) => id === account);
 
   const [forgetting, setForgetting] = useState(false);
   const forget = async () => {
@@ -299,8 +306,8 @@ export function Usage({ folder: inside }: { folder?: string }) {
           ]}
           onChange={(next) => {
             // Goes on from what is shown now.
-            if (next === "dates") setDates({ from: written(from), to: written(to) });
-            setRange(next);
+            const dates = { from: written(from), to: written(to) };
+            choose(next === "dates" ? { range: next, dates } : { range: next });
           }}
         />
         {range === "dates" && (
@@ -314,7 +321,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                 title={t(end === "from" ? "dateFrom" : "dateTo")}
                 max={written(today)}
                 value={dates[end]}
-                onChange={(event) => setDates({ ...dates, [end]: event.target.value })}
+                onChange={(event) => choose({ dates: { ...dates, [end]: event.target.value } })}
               />
             ))}
           </span>
@@ -323,8 +330,8 @@ export function Usage({ folder: inside }: { folder?: string }) {
           <Select
             hideLabel
             label={t("account")}
-            value={active.some(({ id }) => id === account) ? account : ""}
-            onChange={(event) => setAccount(event.target.value)}
+            value={account}
+            onChange={(event) => choose({ account: event.target.value })}
           >
             <option value="">{t("allAccounts")}</option>
             {active.map(({ id, name }) => (
@@ -335,7 +342,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
           </Select>
         )}
         {folders.length > 1 && (
-          <Select hideLabel label={t("project")} value={folder} onChange={(event) => setFolder(event.target.value)}>
+          <Select hideLabel label={t("project")} value={folder} onChange={(event) => choose({ folder: event.target.value })}>
             <option value="">{t("allProjects")}</option>
             {folders.map(([id, name]) => (
               <option key={id} value={id}>
@@ -345,7 +352,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
           </Select>
         )}
         {models.length > 1 && (
-          <Select hideLabel label={t("model")} value={model} onChange={(event) => setModel(event.target.value)}>
+          <Select hideLabel label={t("model")} value={model} onChange={(event) => choose({ model: event.target.value })}>
             <option value="">{t("allModels")}</option>
             {models.filter(Boolean).map((id) => (
               <option key={id} value={id}>
@@ -354,6 +361,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
             ))}
           </Select>
         )}
+        {(account || folder || model) && <ShowAll onClick={() => choose(NONE)} />}
       </div>
       {range === "week" && <p className="page-note">{t("quotaWeekHint")}</p>}
       {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
@@ -364,7 +372,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
             range === "week" && t("quotaWeek"),
             day.formatRange(from, to),
             // Whose they are stays a secret, but not that something is left out.
-            known && t("reviewOneAccount"),
+            account && t("reviewOneAccount"),
             folder && t("reviewOneProject"),
           ]
             .filter(Boolean)
@@ -447,7 +455,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                   name: <span title={path === null ? undefined : shown(path)}>{name}</span>,
                   talks,
                   active: folder === id,
-                  onChoose: () => setFolder(folder === id ? "" : id),
+                  onChoose: () => choose({ folder: folder === id ? "" : id }),
                   sum,
                   price: partly(price),
                 }))}
@@ -483,7 +491,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                       t("accountGone")
                     ),
                     active: account === id,
-                    onChoose: one && (() => setAccount(account === id ? "" : id)),
+                    onChoose: one && (() => choose({ account: account === id ? "" : id })),
                     sum,
                     price: partly(price),
                   };
@@ -497,7 +505,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                   id: id || "-",
                   name: id || t("modelUnknown"),
                   active: model === id,
-                  onChoose: id ? () => setModel(model === id ? "" : id) : undefined,
+                  onChoose: id ? () => choose({ model: model === id ? "" : id }) : undefined,
                   sum,
                   price: price === null ? "–" : money(price),
                 }))}
@@ -512,7 +520,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                 rows={speeds.map(({ id, answers, wait, took, output }) => ({
                   id: id || "-",
                   chosen: model === id,
-                  choose: id ? () => setModel(model === id ? "" : id) : undefined,
+                  choose: id ? () => choose({ model: model === id ? "" : id }) : undefined,
                   hint: t(model === id ? "showAll" : "showOnly"),
                   cells: [
                     id || t("modelUnknown"),

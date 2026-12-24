@@ -1,11 +1,12 @@
 import { Button, Empty, IconButton, IconSelect, Page, SearchField, Select } from "@antigravity-agent/ui";
 import { ArrowDownWideNarrow, FolderPlus, Server } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { backend, type Project } from "../backend";
 import { Guide, type Step } from "../components/Guide";
 import { ProjectDetails } from "../components/ProjectDetails";
 import { ProjectList } from "../components/ProjectList";
 import { allTags } from "../components/Tags";
+import { ShowAll, useFilters } from "../filters";
 import { useI18n } from "../i18n";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
@@ -32,8 +33,7 @@ export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
   const { t } = useI18n();
   const { accounts, state, run, save, go, addProject, addSshProject } = useShell();
   const used = useUsed();
-  const [search, setSearch] = useState("");
-  const [tag, setTag] = useState("");
+  const [{ search, tag }, choose] = useFilters("projects", { search: "", tag: "" }, id === undefined ? undefined : {});
   const all = useProjects();
   const order = state.settings.projectOrder;
   const many = all.length >= MANY;
@@ -117,11 +117,11 @@ export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
                   title={`${t("searchProjects")} (${shortcut("Mod+F")})`}
                   clear={t("clearSearch")}
                   value={search}
-                  onChange={setSearch}
+                  onChange={(search) => choose({ search })}
                 />
               )}
               {tags.length > 0 && (
-                <Select hideLabel label={t("tags")} value={only} onChange={(event) => setTag(event.target.value)}>
+                <Select hideLabel label={t("tags")} value={only} onChange={(event) => choose({ tag: event.target.value })}>
                   <option value="">{t("allTags")}</option>
                   {tags.map((name) => (
                     <option key={name} value={name}>
@@ -130,6 +130,7 @@ export function Projects({ id, steps }: { id?: string; steps: Step[] | null }) {
                   ))}
                 </Select>
               )}
+              {(wanted || only) && <ShowAll onClick={() => choose({ search: "", tag: "" })} />}
             </div>
           )}
           {shown.length === 0 ? (
