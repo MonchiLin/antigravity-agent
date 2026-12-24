@@ -52,6 +52,8 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 
 On macOS, run one command before you open the app for the first time. See [Installing on macOS](macos.md).
 
+**Only personal Google accounts are known to work.** Enterprise accounts and pay-as-you-go Google Cloud projects haven't been tested: signing in, quota and opening projects may not work. Signing in with an API key or Application Default Credentials isn't supported.
+
 ## How sign-ins are stored
 
 - **Sign in with Google**: the official `agy` handles it and writes the sign-in to that account's folder. This app doesn't read it.
