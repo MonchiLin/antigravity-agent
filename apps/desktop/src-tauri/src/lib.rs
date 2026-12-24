@@ -703,6 +703,16 @@ async fn show_copy(app: AppHandle, id: String, path: String) -> Result<()> {
         .map_err(|e| Problem::with("folder_failed", e))
 }
 
+/// Opens a terminal in the folder of the project, or in that of a copy.
+#[tauri::command]
+async fn open_shell(app: AppHandle, id: String, copy: Option<String>) -> Result<()> {
+    let copy = match copy {
+        Some(path) => Some(copies::find(&repository(&app, &id)?, &path).await?.path),
+        None => None,
+    };
+    launch::open_shell(core(&app), &id, copy.as_deref().map(Path::new))
+}
+
 /// Without `force` only when no work would be lost.
 #[tauri::command]
 async fn remove_copy(app: AppHandle, id: String, path: String, force: bool) -> Result<()> {
@@ -1454,6 +1464,7 @@ pub fn run() {
             make_copy,
             open_copy,
             show_copy,
+            open_shell,
             copy_changes,
             remove_copy,
             show_terminal,

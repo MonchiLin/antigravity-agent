@@ -50,6 +50,7 @@
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
+| 在项目和工作副本里打开终端 | CCManager 用户的提议 | #402 |
 | 订阅费用和用量比较 | Token Monitor、cockpit-tools 用户的提议 | #400 |
 | 移除账号后保留用量 | cockpit-tools 用户的提议、Token Monitor | #397 |
 
@@ -67,6 +68,7 @@
 | 上传用量，和别人比较 | quotanerf | 这个软件不发送用户的数据 |
 | 从网上读取额度重置的公告 | AntigravityManager 用户的提议 | 要依赖一个不是官方的网站 |
 | 缓存快过期时自动压缩对话 | antigravity-usage-monitor | 用户没有操作时发送请求，还会用掉额度 |
+| 从某条回复分出新对话 | agy-powertools | `agy` 1.6.4 只能在对话里用 `/fork`，命令行没有对应的参数，直接改它的数据库可能损坏对话 |
 | 创建 worktree 后自动运行命令 | CCManager | 仓库里的配置能让电脑运行任意命令，需要先想好怎么确认 |
 
 ## 还没做的想法
