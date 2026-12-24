@@ -2826,15 +2826,16 @@ export function duration(language: Language, milliseconds: number): string {
 }
 
 /** A time, such as "tomorrow 09:30", "Tue 09:30" or "Dec 3 09:30". A weekday is always
- * one to come. */
-export function moment(language: Language, time: number, now: number): string {
+ * one to come. The short form has the weekday for tomorrow, too, because that word is long
+ * in some languages. */
+export function moment(language: Language, time: number, now: number, short = false): string {
   const day = (value: number) => new Date(value).setHours(0, 0, 0, 0);
   // Rounded, because days are an hour longer or shorter when the clocks change.
   const days = Math.round((day(time) - day(now)) / 86_400_000);
   const clock = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(time);
   if (days === 0) return clock;
   const date =
-    days === 1
+    days === 1 && !short
       ? new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(1, "day")
       : new Intl.DateTimeFormat(
           language,

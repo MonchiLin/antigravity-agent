@@ -248,7 +248,7 @@ export function Home({ steps }: { steps: Step[] | null }) {
                   <strong title={title}>{title}</strong>
                 </Cell>
                 <Cell soft from={440}>
-                  <span>{text}</span>
+                  <span title={typeof text === "string" ? text : undefined}>{text}</span>
                 </Cell>
                 <Cell end>{action}</Cell>
               </Line>

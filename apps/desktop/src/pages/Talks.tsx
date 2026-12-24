@@ -405,7 +405,10 @@ function TalkLine({ talk, snippet, away, chosen, onOpen }: {
             ) : (
               <>
                 {/* What the other columns say, while there is no room for them. */}
-                <small className="talk-more">{[owner?.name, when].filter(Boolean).join(" · ")}</small>
+                <small className="talk-more" title={[owner?.name, when].filter(Boolean).join(" · ")}>
+                  {owner && <span>{owner.name}</span>}
+                  <b>{owner ? ` · ${when}` : when}</b>
+                </small>
                 {place && <small title={shown(talk.folder ?? "")}>{place}</small>}
               </>
             )}

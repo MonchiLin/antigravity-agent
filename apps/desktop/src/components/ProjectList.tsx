@@ -60,7 +60,7 @@ export function ProjectList({ projects, used, chosen, onChoose, full, reorder }:
   const columns: Column[] = [
     ...(reorder ? [{ id: "grip", width: "16px" }] : []),
     { id: "name", width: "minmax(0, 1.2fr)" },
-    { id: "state", width: "minmax(0, 1fr)", from: 360 },
+    { id: "state", width: "minmax(92px, 1fr)", from: 360 },
     { id: "days", width: "68px", from: 600 },
     { id: "at", width: "76px", from: 440 },
     { id: "open", width: "96px", end: true, from: full ? 360 : undefined },
@@ -144,12 +144,15 @@ function ProjectLine({ project, days, chosen, full, onOpen, reorder }: {
       </Cell>
       <Cell from={360}>
         {missing ? (
-          <span className="bad">{t("folderGone")}</span>
-        ) : task ? (
-          <span className={task.state === "waiting" ? "soon" : "at-work"}>
-            {t(task.state === "waiting" ? "talkWaiting" : "talkWorking")}{" "}
-            {duration(language, now - (task.changed ?? task.since) * 1000)}
+          <span className="bad" title={t("folderGone")}>
+            {t("folderGone")}
           </span>
+        ) : task ? (
+          <Since
+            kind={task.state === "waiting" ? "soon" : "at-work"}
+            text={t(task.state === "waiting" ? "talkWaiting" : "talkWorking")}
+            time={duration(language, now - (task.changed ?? task.since) * 1000)}
+          />
         ) : account ? (
           <>
             <Letter name={account.name} hue={account.color} />
@@ -169,7 +172,9 @@ function ProjectLine({ project, days, chosen, full, onOpen, reorder }: {
             )}
           </>
         ) : (
-          <span className="soon">{t("chooseAccount")}</span>
+          <span className="soon" title={t("chooseAccount")}>
+            {t("chooseAccount")}
+          </span>
         )}
       </Cell>
       <Cell from={600}>{days && <Spark name={t("lastDays", { n: DAYS })} values={days} />}</Cell>
@@ -204,6 +209,16 @@ function ProjectLine({ project, days, chosen, full, onOpen, reorder }: {
         </Cell>
       )}
     </Line>
+  );
+}
+
+/** What a task does and since when. */
+function Since({ kind, text, time }: { kind: "soon" | "at-work"; text: string; time: string }) {
+  return (
+    <span className={`since ${kind}`} title={`${text} ${time}`}>
+      <span>{text}</span>
+      <span>{time}</span>
+    </span>
   );
 }
 
