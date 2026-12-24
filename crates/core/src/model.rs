@@ -400,6 +400,8 @@ pub struct Settings {
     pub yuan: bool,
     /// A version the user doesn't want to hear about again.
     pub skipped_version: Option<String>,
+    /// The same for agy, such as "1.6". It has a new version almost every day.
+    pub skipped_agy: Option<String>,
     /// Shows or hides the window from anywhere, such as "Control+Alt+KeyG".
     pub hotkey: Option<String>,
     /// The steps for new users were closed or finished.
@@ -453,6 +455,7 @@ impl Default for Settings {
             hotkey: None,
             check_updates: true,
             skipped_version: None,
+            skipped_agy: None,
             zoom: 100,
             theme: Theme::System,
             hidden_models: Vec::new(),
@@ -536,6 +539,8 @@ pub struct Snapshot {
     pub recovery: Option<Recovery>,
     /// This agy can also be used in the browser.
     pub has_browser: bool,
+    /// A version of agy that is newer than the installed one.
+    pub newer_agy: Option<String>,
     /// Projects whose folder isn't there at the moment.
     pub missing: Vec<String>,
     /// Projects that don't use the account of the folder they are in, with that

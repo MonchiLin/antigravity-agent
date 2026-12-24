@@ -80,13 +80,14 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 | `apps/gallery` | 组件预览页，在浏览器里查看，不随软件发布 |
 | `apps/vscode` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
 
-下面的路径从 `apps/desktop` 算起。没写目录的 `.rs` 文件大多在 `crates/core/src`；`hotkey.rs`、`lib.rs`、`notify.rs`、`shortcut.rs`、`tray.rs` 和 `window.rs` 在 `src-tauri/src`。`store.rs` 两边都有。
+下面的路径从 `apps/desktop` 算起。没写目录的 `.rs` 文件大多在 `crates/core/src`；`hotkey.rs`、`lib.rs`、`news.rs`、`notify.rs`、`shortcut.rs`、`tray.rs` 和 `window.rs` 在 `src-tauri/src`。`store.rs` 两边都有。
 
 | 文件 | 职责 |
 |---|---|
 | `store.rs` | 核心里的读写 `state.json`，每次改动后通知监听者，不知道窗口和托盘。桌面端的把通知接到界面和托盘，并保存只有窗口需要的状态 |
 | `alerts.rs`、`lang.rs` | 额度提醒，以及托盘和通知的文字语言 |
 | `agy.rs` | 查找和运行 `agy`，把它的报错归类 |
+| `news.rs` | 打开了“检查更新”时，每天各看一次最新的价格表和 `agy` 的最新版本，不发送任何用户信息。`agy` 的版本号取自 GitHub 发布页的跳转地址。它几乎每天都有新版，所以前两段数字变了才在窗口里提示，其余只写在设置里 |
 | `accounts.rs` | 账号的增删改和额度刷新 |
 | `launch.rs` | 在各系统的终端里打开项目 |
 | `desktop.rs`、`hub.rs` | 打开桌面 App，核对它登录的账号 |

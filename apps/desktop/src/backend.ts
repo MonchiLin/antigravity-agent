@@ -158,6 +158,8 @@ export type Settings = {
   hotkey: string | null;
   checkUpdates: boolean;
   skippedVersion: string | null;
+  /** The same for agy, such as "1.6". */
+  skippedAgy: string | null;
   theme: "system" | "light" | "dark";
   /** Size of the interface in percent. */
   zoom: number;
@@ -338,6 +340,8 @@ export type State = {
   recovery: "restored" | "lost" | null;
   /** This agy can also be used in the browser. */
   hasBrowser: boolean;
+  /** A version of agy that is newer than the installed one. */
+  newerAgy: string | null;
   /** Projects whose folder isn't there at the moment. */
   missing: string[];
   /** The account of the folder a project is in, for projects that use another one. */

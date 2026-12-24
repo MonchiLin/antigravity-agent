@@ -1,6 +1,6 @@
 mod hotkey;
+mod news;
 mod notify;
-mod prices;
 mod shortcut;
 mod store;
 mod tray;
@@ -1246,7 +1246,7 @@ pub fn run() {
             hotkey::restore(&handle);
             window::follow_mini(&handle);
             tray::create(&handle)?;
-            tauri::async_runtime::spawn(prices::follow(handle.clone()));
+            tauri::async_runtime::spawn(news::follow(handle.clone()));
             let args: Vec<String> = std::env::args().collect();
             let quiet = shortcut::follow(&handle, &args);
             if !quiet && !args.iter().any(|arg| arg == IN_TRAY) {
