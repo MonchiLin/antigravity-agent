@@ -1145,3 +1145,125 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* The panel at the tray icon */
+.panel-frame {
+  height: 100vh;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+  background: var(--ui-panel);
+}
+
+.panel {
+  display: block;
+  padding: 6px 4px 8px;
+}
+
+.panel > header,
+.mini > header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.panel > header {
+  height: 34px;
+  padding: 0 6px 0 12px;
+}
+
+.panel h1 {
+  flex: 1;
+  margin: 0;
+  font: 600 13px/20px var(--ui-font);
+}
+
+.panel .ui-group h2,
+.panel ul,
+.mini ul {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  list-style: none;
+}
+
+.panel > .ui-note {
+  margin: 4px 8px 8px;
+}
+
+.panel .ui-list + .ui-group,
+.panel .ui-group + .ui-list {
+  margin-top: 8px;
+}
+
+.panel .value[data-faded] {
+  width: auto;
+}
+
+.panel .ui-cell > .value {
+  width: 24px;
+  flex: none;
+}
+
+/* Takes the place of the limits */
+.panel-why {
+  grid-column: 2 / -1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The small window */
+.mini {
+  display: block;
+  /* A zoomed width is rounded, and must not become something to scroll. */
+  overflow: hidden;
+  padding: 4px 4px 8px;
+  font: var(--ui-text);
+  color: var(--ui-ink);
+  background: var(--ui-panel);
+  user-select: none;
+}
+
+.mini > header {
+  height: 28px;
+  padding-left: 8px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.mini > header > span {
+  flex: 1;
+}
+
+.mini li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 52px 24px;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+}
+
+.mini li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini li > small {
+  grid-column: 3 / -1;
+  overflow: hidden;
+  font-size: 12px;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini li > small:not(.bad) {
+  color: var(--ui-soft);
+}
