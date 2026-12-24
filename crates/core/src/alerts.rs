@@ -1,5 +1,5 @@
-//! Tells the user when an account is about to run out, and when it can be used
-//! again.
+//! Tells the user when an account is about to run out, when it can be used again, and
+//! when it can't be used because of a problem.
 
 use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
@@ -72,6 +72,65 @@ pub fn update(alerts: &mut Vec<Alert>, quota: &Quota) -> Vec<News> {
         }
     }
     news
+}
+
+/// The problems only the user can solve, and what the notification says about them.
+fn told_about(code: &str) -> Option<[&'static str; 3]> {
+    Some(match code {
+        "signed_out" => [
+            "Signed out. Sign in again to keep using it.",
+            "已退出登录，重新登录后可以继续使用。",
+            "已登出，重新登入後可以繼續使用。",
+        ],
+        "blocked" => [
+            "Google has suspended Antigravity access for this account.",
+            "Google 已停用这个账号的 Antigravity 权限。",
+            "Google 已停用這個帳號的 Antigravity 權限。",
+        ],
+        "verify" => [
+            "Google wants you to verify this account.",
+            "Google 要求验证这个账号。",
+            "Google 要求驗證這個帳號。",
+        ],
+        "region" => [
+            "Antigravity isn't available in this location.",
+            "当前地区不能使用 Antigravity。",
+            "目前地區無法使用 Antigravity。",
+        ],
+        _ => return None,
+    })
+}
+
+/// Whether the user has to hear about the account's problem, and remembers that they did.
+/// A check that failed for another reason, such as without a connection, says nothing new.
+pub fn is_new_problem(account: &mut Account) -> bool {
+    let Some(code) = account.problem.as_ref().map(|p| p.code.clone()) else {
+        account.told_problem = None;
+        return false;
+    };
+    if told_about(&code).is_none() || account.told_problem.as_ref() == Some(&code) {
+        return false;
+    }
+    account.told_problem = Some(code);
+    true
+}
+
+pub fn show_problem(app: &Core, account: &Account) {
+    let texts = account.problem.as_ref().and_then(|p| told_about(&p.code));
+    let Some(texts) = texts else { return };
+    let name = &account.name;
+    let title = pick(
+        app,
+        [
+            format!("{name} needs your attention"),
+            format!("{name} 需要处理"),
+            format!("{name} 需要處理"),
+        ],
+    );
+    let goal = Goal::Account {
+        id: account.id.clone(),
+    };
+    app.host().notify(title, pick(app, texts).to_owned(), goal);
 }
 
 fn same_period(before: Option<&str>, after: Option<&str>) -> bool {

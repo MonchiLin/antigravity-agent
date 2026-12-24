@@ -69,6 +69,7 @@ const SETTINGS: [Key, Section][] = [
   ["zoom", "look"],
   ["refreshEvery", "quota"],
   ["quotaAlerts", "quota"],
+  ["accountAlerts", "quota"],
   ["taskAlerts", "quota"],
   ["shownModels", "quota"],
   ["switchMode", "switching"],

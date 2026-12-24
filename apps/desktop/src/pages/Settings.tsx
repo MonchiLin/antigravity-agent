@@ -279,6 +279,12 @@ export function Settings({ section = "general" }: { section?: Section }) {
                   onChange={(quotaAlerts) => change({ quotaAlerts })}
                 />
                 <Switch
+                  label={t("accountAlerts")}
+                  hint={t("accountAlertsHint")}
+                  checked={settings.accountAlerts}
+                  onChange={(accountAlerts) => change({ accountAlerts })}
+                />
+                <Switch
                   label={t("taskAlerts")}
                   hint={t("taskAlertsHint")}
                   checked={settings.taskAlerts}
