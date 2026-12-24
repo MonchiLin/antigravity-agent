@@ -250,7 +250,10 @@ impl Other {
                 } else {
                     ".config/orca"
                 };
-                below(real_home.join(data).join("agy-sessions"))
+                let mut all = below(real_home.join(data).join("agy-sessions"));
+                // Where it keeps them when its own folder is on another drive.
+                all.extend(below(real_home.join(".gemini/sessions")));
+                all
             }
         }
     }
