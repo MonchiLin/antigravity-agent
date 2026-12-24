@@ -206,7 +206,8 @@
 }
 
 .ui-bars ol i {
-  flex: none;
+  /* The gaps between the parts would push a full bar over the top. */
+  flex: 0 1 auto;
   width: min(24px, 100% - 2px);
   box-sizing: border-box;
   min-height: 2px;

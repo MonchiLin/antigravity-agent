@@ -997,3 +997,40 @@
 .reference {
   color: var(--ui-teal);
 }
+
+/* Usage */
+.usage > .numbers {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  padding: 8px 12px 16px;
+}
+
+.usage > .numbers dd {
+  font: 600 20px/28px var(--ui-font);
+  letter-spacing: -0.02em;
+}
+
+.usage-chart,
+.usage-heat {
+  padding: 0 12px;
+}
+
+.usage-chart {
+  padding-bottom: 8px;
+}
+
+.usage > * + .ui-group,
+.usage > .usage-pair {
+  margin-top: 12px;
+}
+
+.usage-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.usage-pair > .ui-group {
+  min-width: 0;
+  margin: 0;
+}
