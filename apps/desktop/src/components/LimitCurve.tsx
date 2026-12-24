@@ -2,13 +2,16 @@ import { Curve, levelOf, type Point } from "@antigravity-agent/ui";
 import { useEffect, useState } from "react";
 import { type Account, backend, type Bucket, type Problem, type QuotaPoint, toProblem } from "../backend";
 import { ago, duration, moment, useI18n } from "../i18n";
-import { aheadOf, lowestDaily, pastOf, resetTime } from "../limits";
+import { aheadOf, evenAt, evenLine, lowestDaily, pastOf, resetTime } from "../limits";
 import { isBlocked, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 
 const DAY = 86_400_000;
 /** Without a check for this long the app wasn't running, so the line stops. */
 const GAP = DAY / 4;
+
+/** Google's numbers jump a little, so a smaller difference says nothing. In percent. */
+const NEAR = 3;
 
 /** What was recorded about an account, again after each check. */
 export function useHistory(account: Account) {
@@ -58,6 +61,10 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
   const end = now + Math.ceil(days / 2) * DAY;
   // A limit of a few hours comes back too often for a line into the next days.
   const ahead = weekly && !reset ? aheadOf(bucket, now, end) : [];
+  // The small ones have no room to say what the line is.
+  const even = weekly && !small && !reset && !blocked ? evenAt(bucket, now) : null;
+  // Rounded like the numbers that are shown, so they add up.
+  const more = even === null ? 0 : percent(bucket.remaining) - percent(even);
   const checks = pastOf(points, bucket, start, now);
   const daily = !weekly && days > 1;
   // The present stays, whatever the lowest of today was.
@@ -90,6 +97,7 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
       start={start}
       end={ahead.length > 0 ? end : now}
       now={now}
+      even={even === null ? undefined : evenLine(bucket, start, ahead.length > 0 ? end : now)}
       gap={daily ? 2 * DAY : GAP}
       ends={ahead.length > 0 ? [from, t("now"), to] : [from, t("now")]}
       describe={({ at, left }, forecast) =>
@@ -126,6 +134,12 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
       {curve}
       <p className="week-checked">
         {account.quota && t("updated", { time: ago(language, account.quota.updatedAt, now) })}
+        {even !== null && (
+          <span title={t("evenHint")}>
+            <i className="even-line" />
+            {Math.abs(more) < NEAR ? t("evenAsMuch") : t(more > 0 ? "evenMore" : "evenLess", { n: Math.abs(more) })}
+          </span>
+        )}
       </p>
     </section>
   );
