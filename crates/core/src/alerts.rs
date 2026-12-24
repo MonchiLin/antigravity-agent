@@ -22,6 +22,9 @@ pub struct Alert {
     bucket: String,
     level: usize,
     resets_at: Option<String>,
+    /// The user knows that it won't last until the reset.
+    #[serde(default)]
+    early: bool,
 }
 
 /// What to tell about one limit.
@@ -32,6 +35,21 @@ pub struct News {
     pub left: f64,
     pub resets_at: Option<String>,
     pub recovered: bool,
+    /// It isn't low yet, but at the recent pace it is used up at this time.
+    pub runs_out: Option<u64>,
+}
+
+/// When a limit is used up at the recent pace, if that is well before its reset. The pace
+/// changes with every check, so a small excess may be gone with the next one.
+fn runs_out_early(bucket: &QuotaBucket) -> Option<u64> {
+    let margin = match bucket.window.as_str() {
+        "5h" => 30 * 60,
+        "weekly" => 12 * 60 * 60,
+        _ => return None,
+    };
+    let resets = bucket.resets_at.as_deref().and_then(parse)?;
+    let resets = u64::try_from(resets.unix_timestamp()).ok()?;
+    bucket.runs_out.filter(|at| at + margin <= resets)
 }
 
 /// Compares the new quota with what the user already knows.
@@ -50,23 +68,32 @@ pub fn update(alerts: &mut Vec<Alert>, quota: &Quota) -> Vec<News> {
             let level = LEVELS.iter().filter(|l| bucket.remaining < **l).count();
             let known = alerts.iter().position(|a| a.bucket == bucket.id);
             let told = known.map(|i| alerts.remove(i));
-            let told_level = told.as_ref().map_or(0, |alert| {
-                if same_period(alert.resets_at.as_deref(), bucket.resets_at.as_deref()) {
-                    alert.level
-                } else {
-                    0
-                }
+            let current = told.as_ref().filter(|alert| {
+                same_period(alert.resets_at.as_deref(), bucket.resets_at.as_deref())
             });
-            let recovered = told.is_some() && level == 0;
+            let told_level = current.map_or(0, |alert| alert.level);
+            let told_early = current.is_some_and(|alert| alert.early);
+            let recovered = told.is_some_and(|alert| alert.level > 0) && level == 0;
             // It doesn't help before the weekly limit is back, which is news of its own.
             if level > told_level || (recovered && !group.is_blocked(bucket)) {
                 news.push(News::new(&group.name, bucket, recovered));
             }
-            if level > 0 {
+            // Once it is low, the user knows already.
+            let early = runs_out_early(bucket)
+                .filter(|_| level == 0 && !told_early && !group.is_blocked(bucket));
+            if early.is_some() {
+                news.push(News {
+                    runs_out: early,
+                    ..News::new(&group.name, bucket, false)
+                });
+            }
+            let early = told_early || early.is_some();
+            if level > 0 || early {
                 alerts.push(Alert {
                     bucket: bucket.id.clone(),
                     level: level.max(told_level),
                     resets_at: bucket.resets_at.clone(),
+                    early,
                 });
             }
         }
@@ -158,6 +185,7 @@ impl News {
             left: bucket.remaining,
             resets_at: bucket.resets_at.clone(),
             recovered,
+            runs_out: None,
         }
     }
 }
@@ -172,6 +200,19 @@ fn text(news: &News, app: &Core) -> String {
     let name = name.trim();
     // Rounded down, like in the window.
     let left = (news.left * 100.0).floor();
+    if let Some(at) = news.runs_out {
+        let seconds =
+            i64::try_from(at).unwrap_or(i64::MAX) - OffsetDateTime::now_utc().unix_timestamp();
+        let time = span(app, (seconds / 60).max(1));
+        return pick(
+            app,
+            [
+                format!("{name}: {left}% left, used up in about {time} at this pace"),
+                format!("{name}：剩余 {left}%，按最近的速度约 {time}后用完"),
+                format!("{name}：剩餘 {left}%，按最近的速度約 {time}後用完"),
+            ],
+        );
+    }
     let wait = (!news.recovered)
         .then(|| news.resets_at.as_deref().and_then(parse))
         .flatten()
@@ -189,7 +230,8 @@ fn text(news: &News, app: &Core) -> String {
     )
 }
 
-fn wait(app: &Core, minutes: i64) -> String {
+/// Such as "3 h".
+fn span(app: &Core, minutes: i64) -> String {
     let (days, hours) = (minutes / 1440, minutes / 60);
     let [en, cn, tw] = if days > 0 {
         [
@@ -210,12 +252,17 @@ fn wait(app: &Core, minutes: i64) -> String {
             format!("{minutes} 分鐘"),
         ]
     };
+    pick(app, [en, cn, tw])
+}
+
+fn wait(app: &Core, minutes: i64) -> String {
+    let time = span(app, minutes);
     pick(
         app,
         [
-            format!(", resets in {en}"),
-            format!("，{cn}后重置"),
-            format!("，{tw}後重置"),
+            format!(", resets in {time}"),
+            format!("，{time}后重置"),
+            format!("，{time}後重置"),
         ],
     )
 }
@@ -227,7 +274,18 @@ pub fn show(app: &Core, account: &Account, news: &[News]) {
     }
     let name = &account.name;
     let recovered = news.iter().all(|n| n.recovered);
-    let title = if recovered && !account.alerts.is_empty() {
+    // Otherwise something is low already, which matters more.
+    let early = news.iter().all(|n| n.runs_out.is_some());
+    let title = if early {
+        pick(
+            app,
+            [
+                format!("{name} may run out before the reset"),
+                format!("{name} 的额度可能撑不到重置"),
+                format!("{name} 的額度可能撐不到重設"),
+            ],
+        )
+    } else if recovered && account.alerts.iter().any(|alert| alert.level > 0) {
         // Something else is still low, so don't promise that it works again.
         pick(
             app,
