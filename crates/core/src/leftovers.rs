@@ -93,7 +93,7 @@ fn is_old(changed: SystemTime) -> bool {
 }
 
 /// The bytes in a folder, and when something in it was changed last.
-fn size(folder: &Path) -> (u64, Option<SystemTime>) {
+pub(crate) fn size(folder: &Path) -> (u64, Option<SystemTime>) {
     let mut sum = (0, fs::metadata(folder).and_then(|m| m.modified()).ok());
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let Ok(meta) = entry.metadata() else { continue };

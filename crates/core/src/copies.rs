@@ -12,6 +12,7 @@ use serde::Serialize;
 use tokio::process::Command;
 
 use crate::commits;
+use crate::leftovers;
 use crate::model::{Problem, Project, Result};
 use crate::switch::plain;
 
@@ -311,6 +312,25 @@ pub async fn find(project: &Path, path: &str) -> Result<Copy> {
         .ok_or_else(|| Problem::new("copy_gone"))
 }
 
+/// The bytes in the folder of a copy. Counting takes a while with many files.
+pub async fn size(project: &Path, path: &str) -> Result<u64> {
+    let copy = find(project, path).await?;
+    let (_, inside) = place(project).await?;
+    let folder = whole(&copy.path, &inside);
+    tokio::task::spawn_blocking(move || leftovers::size(&folder).0)
+        .await
+        .map_err(|e| Problem::with("unknown", e))
+}
+
+/// The folder of a whole copy, given that of the project in it.
+fn whole(path: &str, inside: &Path) -> PathBuf {
+    Path::new(path)
+        .ancestors()
+        .nth(inside.components().count())
+        .unwrap_or(Path::new(path))
+        .to_owned()
+}
+
 /// Whether a program works in this folder. Unix would delete it all the same. When that
 /// can't be found out, it counts as in use.
 #[cfg(unix)]
@@ -356,11 +376,7 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
         return Err(Problem::new("copy_work"));
     }
     let (top, inside) = place(project).await?;
-    let folder = Path::new(path)
-        .ancestors()
-        .nth(inside.components().count())
-        .unwrap_or(Path::new(path))
-        .to_owned();
+    let folder = whole(path, &inside);
     #[cfg(unix)]
     if in_use(&folder).await {
         return Err(Problem::new("copy_busy"));
