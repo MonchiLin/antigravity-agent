@@ -105,7 +105,7 @@ fn git(folder: &Path) -> Command {
 async fn run(command: &mut Command) -> Result<String> {
     let output = tokio::time::timeout(LONGEST, command.output())
         .await
-        .map_err(|_| Problem::new("timeout"))?
+        .map_err(|_| Problem::new("copy_timeout"))?
         .map_err(|e| Problem::with("copy_git", e))?;
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
@@ -173,17 +173,18 @@ struct Worktree {
 
 async fn worktrees(top: &Path) -> Result<Vec<Worktree>> {
     let mut ask = git(top);
-    ask.args(["worktree", "list", "--porcelain", "-z"]);
+    // Without -z, which came with Git 2.36. Ubuntu 22.04 has 2.34.
+    ask.args(["worktree", "list", "--porcelain"]);
     let text = run(&mut ask).await?;
     let read = |entry: &str| {
-        let field = |name: &str| entry.split('\0').find_map(|f| f.strip_prefix(name));
+        let field = |name: &str| entry.lines().find_map(|line| line.strip_prefix(name));
         Some(Worktree {
             folder: field("worktree ")?.into(),
             branch: field("branch refs/heads/").map(str::to_owned),
             gone: field("prunable").is_some(),
         })
     };
-    Ok(text.split("\0\0").filter_map(read).collect())
+    Ok(text.split("\n\n").filter_map(read).collect())
 }
 
 /// The copies that were made here. Worktrees from elsewhere aren't this app's business.
