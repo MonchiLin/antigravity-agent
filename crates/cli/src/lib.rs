@@ -1,5 +1,5 @@
-//! The command line: shows the quota the app saved, and has the app open projects.
-//! Never changes the saved data, and never prints sign-ins.
+//! The command line: shows the quota the app saved, the usage and the tasks, and has the
+//! app open projects. Never changes the saved data, and never prints sign-ins.
 
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -8,18 +8,20 @@ use std::{env, fs};
 
 use serde::Serialize;
 
-use antigravity_agent_core::agy;
 use antigravity_agent_core::alerts::is_past;
 use antigravity_agent_core::arguments::{FOLDER, PROJECT, USE};
 use antigravity_agent_core::model::{now, Account, Data, Project, Quota, QuotaBucket};
 use antigravity_agent_core::remote;
 use antigravity_agent_core::switch::plain;
+use antigravity_agent_core::{agy, desktop, prices, talks, tasks, usage};
 
 const HELP: &str = "\
-Shows the quota of your Antigravity Agent accounts and opens projects.
+Shows the quota, usage and tasks of your Antigravity Agent accounts and opens projects.
 
 Usage:
   antigravity-agent-cli quota [--json] [--emails]
+  antigravity-agent-cli usage [days] [--json]
+  antigravity-agent-cli tasks [--json]
   antigravity-agent-cli project <folder> [--json]
   antigravity-agent-cli use <account> <folder>
   antigravity-agent-cli open <folder or project name>
@@ -27,6 +29,9 @@ Usage:
 quota   What each account has left, as of the app's last check.
         --json    For other programs.
         --emails  Include the accounts' email addresses.
+usage   Tokens in the conversations of today, or of the last days, and what they would
+        cost with an API key.
+tasks   What agy works on, and what waits for your answer.
 project Which account the project in a folder uses.
 use     Has the app use an account for a folder, given by its name or ID. Adds the
         folder as a project if it isn't one yet.
@@ -90,6 +95,10 @@ pub fn run(identifier: &str) -> i32 {
         [] | ["help" | "--help" | "-h"] => Ok(HELP.to_owned()),
         ["--version" | "-V"] => Ok(format!("{}\n", env!("CARGO_PKG_VERSION"))),
         ["quota", options @ ..] => quota(identifier, options),
+        ["usage", options @ ..] => used(identifier, options),
+        ["tasks"] => working(identifier, false),
+        ["tasks", "--json"] => working(identifier, true),
+        ["tasks", other, ..] => Err(format!("Unknown option: {other}")),
         ["project", folder] => project(identifier, folder, false),
         ["project", folder, "--json"] => project(identifier, folder, true),
         ["project", ..] => Err("Say which folder.".to_owned()),
@@ -137,6 +146,251 @@ fn quota(identifier: &str, options: &[&str]) -> Result<String, String> {
     }
     let texts: Vec<String> = accounts.iter().map(text).collect();
     Ok(texts.join("\n"))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UsageOutput {
+    version: u32,
+    /// Today counts as one.
+    days: u32,
+    /// The sum of the lines below.
+    total: Sum,
+    lines: Vec<UsageLine>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UsageLine {
+    /// Nothing for an account that was removed.
+    account: Option<String>,
+    account_id: String,
+    model: String,
+    #[serde(flatten)]
+    sum: Sum,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Sum {
+    /// Without the cached part.
+    input: u64,
+    cached: u64,
+    output: u64,
+    /// In US dollars at the list prices. Nothing when no price is known.
+    cost: Option<f64>,
+    /// Some of it has no known price, so the cost is too low.
+    partly: bool,
+}
+
+impl Sum {
+    fn add(&mut self, model: &str, [input, cached, output]: [u64; 3]) {
+        self.input += input;
+        self.cached += cached;
+        self.output += output;
+        match prices::cost(model, input, cached, output) {
+            Some(cost) => self.cost = Some(self.cost.unwrap_or(0.0) + cost),
+            None => self.partly = true,
+        }
+    }
+
+    fn text(&self) -> String {
+        let tokens = self.input + self.cached + self.output;
+        let cost = match self.cost {
+            Some(cost) => format!("${cost:.2}{}", if self.partly { "*" } else { "" }),
+            None => "price unknown".to_owned(),
+        };
+        format!("{} tokens, {cost}", grouped(tokens))
+    }
+}
+
+/// Such as "1,234,567".
+fn grouped(number: u64) -> String {
+    let digits = number.to_string();
+    let mut text = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
+}
+
+/// The accounts with their folders.
+fn homes(identifier: &str, data: &Data) -> Result<Vec<(String, PathBuf)>, String> {
+    let folder = data_folder().ok_or("Your user folder wasn't found.")?;
+    let accounts = folder.join(identifier).join("accounts");
+    Ok(data
+        .accounts
+        .iter()
+        .map(|account| (account.id.clone(), accounts.join(&account.id)))
+        .collect())
+}
+
+fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
+    let (mut days, mut json) = (1, false);
+    for option in options {
+        match (*option, option.parse::<u32>()) {
+            ("--json", _) => json = true,
+            (_, Ok(n)) if (1..=3650).contains(&n) => days = n,
+            (other, _) => return Err(format!("Not a number of days or an option: {other}")),
+        }
+    }
+    let data = read(identifier)?;
+    let start = midnight() - i64::from(days - 1) * 24 * 60 * 60;
+    let mut lines: Vec<UsageLine> = Vec::new();
+    let mut total = Sum::default();
+    for part in usage::usage(&homes(identifier, &data)?) {
+        if part.at < start {
+            continue;
+        }
+        let tokens = [part.input, part.cached, part.output];
+        total.add(&part.model, tokens);
+        let known = lines
+            .iter_mut()
+            .find(|line| line.account_id == part.account_id && line.model == part.model);
+        if let Some(line) = known {
+            line.sum.add(&part.model, tokens);
+        } else {
+            let account = data.accounts.iter().find(|a| a.id == part.account_id);
+            let mut sum = Sum::default();
+            sum.add(&part.model, tokens);
+            lines.push(UsageLine {
+                account: account.map(|a| a.name.clone()),
+                account_id: part.account_id,
+                model: part.model,
+                sum,
+            });
+        }
+    }
+    lines.sort_by_key(|line| std::cmp::Reverse(line.sum.input + line.sum.cached + line.sum.output));
+    if json {
+        return to_json(&UsageOutput {
+            version: FORMAT,
+            days,
+            total,
+            lines,
+        });
+    }
+    let when = if days == 1 {
+        "Today".to_owned()
+    } else {
+        format!("Last {days} days")
+    };
+    if lines.is_empty() {
+        return Ok(format!("{when}: nothing used\n"));
+    }
+    let mut text = format!("{when}: {}\n", total.text());
+    for line in &lines {
+        let account = line.account.as_deref().unwrap_or("removed account");
+        let model = if line.model.is_empty() {
+            "unknown model"
+        } else {
+            &line.model
+        };
+        text += &format!(
+            "  {}, {}: {}\n",
+            visible(account),
+            visible(model),
+            line.sum.text()
+        );
+    }
+    if total.partly && total.cost.is_some() {
+        text += "* Without the models whose price isn't known.\n";
+    }
+    Ok(text)
+}
+
+/// When today began on this computer, in seconds since 1970.
+fn midnight() -> i64 {
+    let now = now().cast_signed();
+    // Without the time zone the day of the world has to do.
+    let offset =
+        time::UtcOffset::current_local_offset().map_or(0, |o| i64::from(o.whole_seconds()));
+    now - (now + offset).rem_euclid(24 * 60 * 60)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TasksOutput {
+    version: u32,
+    tasks: Vec<TaskOutput>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TaskOutput {
+    account: String,
+    account_id: String,
+    /// Of the conversation.
+    id: String,
+    title: String,
+    folder: Option<String>,
+    /// "terminal" or "app".
+    place: talks::Place,
+    waiting: bool,
+    /// When the user asked for it, in seconds since 1970.
+    since: u64,
+}
+
+fn working(identifier: &str, json: bool) -> Result<String, String> {
+    let data = read(identifier)?;
+    let homes = homes(identifier, &data)?;
+    let open = homes
+        .iter()
+        .filter(|(_, home)| desktop::is_running(home))
+        .map(|(id, _)| id.clone())
+        .collect();
+    let list: Vec<TaskOutput> = tasks::current(&homes, &open)
+        .into_iter()
+        .map(|task| TaskOutput {
+            account: data
+                .accounts
+                .iter()
+                .find(|a| a.id == task.account_id)
+                .map_or_else(String::new, |a| a.name.clone()),
+            account_id: task.account_id,
+            id: task.id,
+            title: task.title,
+            folder: task.folder,
+            place: task.place,
+            waiting: task.state == talks::State::Waiting,
+            since: task.since,
+        })
+        .collect();
+    if json {
+        return to_json(&TasksOutput {
+            version: FORMAT,
+            tasks: list,
+        });
+    }
+    if list.is_empty() {
+        return Ok("Nothing is running.\n".to_owned());
+    }
+    let mut text = String::new();
+    for task in &list {
+        let state = if task.waiting {
+            "waits for you"
+        } else {
+            "working"
+        };
+        let title = task.title.lines().next().unwrap_or_default();
+        let title = if title.is_empty() { "untitled" } else { title };
+        let since = duration(now().saturating_sub(task.since));
+        text += &format!(
+            "{}: {} ({state}, asked {since} ago)\n",
+            visible(&task.account),
+            visible(title)
+        );
+    }
+    Ok(text)
+}
+
+fn to_json(output: &impl Serialize) -> Result<String, String> {
+    serde_json::to_string_pretty(output)
+        .map(|text| text + "\n")
+        .map_err(|e| e.to_string())
 }
 
 fn describe(account: &Account, hidden: &[String], emails: bool) -> AccountOutput {

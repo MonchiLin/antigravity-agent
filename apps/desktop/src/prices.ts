@@ -1,28 +1,15 @@
-/**
- * What the models cost with an API key, in US dollars for a million tokens: input,
- * cached input and output. Standard prices, checked on 2026-12-23.
- * https://ai.google.dev/gemini-api/docs/pricing
- * https://platform.claude.com/docs/en/about-claude/pricing
- *
- * Only models whose price is known for sure. The orchestrators mix several models, and
- * the transcripts don't say how much each one did.
- */
-const PRICES: [RegExp, [number, number, number]][] = [
-  [/^gemini-4-carbon(-|$)/, [4, 0.2, 20]],
-  [/^gemini-4-neon(-|$)/, [3, 0.15, 15]],
-  [/^gemini-(4-)?helium(-|$)/, [1.5, 0.075, 7.5]],
-  [/^gemini-4-hydrogen(-|$)/, [1.5, 0.075, 7.5]],
-  [/^claude-opus-5-5(-|$)/, [4, 0.2, 20]],
-  [/^claude-sonnet-5-5(-|$)/, [2, 0.1, 10]],
-];
+import table from "../../../crates/core/src/prices.json";
 
-/** What the tokens would have cost, or null when the price isn't known. */
+/** What the tokens would have cost with an API key, or null when the price isn't known.
+ * The table and what it leaves out are explained in `prices.rs` of the core. */
 export function cost(
   model: string,
   used: { input: number; cached: number; output: number },
 ): number | null {
-  const price = PRICES.find(([name]) => name.test(model))?.[1];
+  const price = table.models.find(({ names }) =>
+    // A level such as "-high" can follow the name.
+    names.some((name) => model === name || model.startsWith(`${name}-`)),
+  );
   if (!price) return null;
-  const [input, cached, output] = price;
-  return (used.input * input + used.cached * cached + used.output * output) / 1_000_000;
+  return (used.input * price.input + used.cached * price.cached + used.output * price.output) / 1_000_000;
 }

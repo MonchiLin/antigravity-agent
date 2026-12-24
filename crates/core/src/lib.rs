@@ -20,6 +20,7 @@ pub mod lang;
 pub mod launch;
 pub mod local;
 pub mod model;
+pub mod prices;
 pub mod proxy;
 pub mod remote;
 pub mod report;
