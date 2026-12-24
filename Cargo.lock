@@ -43,7 +43,7 @@ dependencies = [
 
 [[package]]
 name = "antigravity-agent"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "antigravity-agent-cli",
  "antigravity-agent-core",
@@ -72,7 +72,7 @@ dependencies = [
 
 [[package]]
 name = "antigravity-agent-cli"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "antigravity-agent-core",
  "libc",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "antigravity-agent-core"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
  "junction",
