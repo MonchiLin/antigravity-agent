@@ -1499,6 +1499,32 @@ p.page-note {
   padding-inline-start: 20px;
 }
 
+/* The files of one answer, each with its changes. */
+.written {
+  padding: 8px 12px;
+  background: var(--ui-panel);
+  border-radius: var(--ui-round);
+  box-shadow: 0 0 0 1px var(--ui-line);
+}
+
+.written > span {
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.written > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.written > ul > li {
+  overflow-wrap: anywhere;
+}
+
 /* Below the bubble, in the space between two messages. */
 .said > [data-kind="user"]:has(.used-for) {
   margin-bottom: 18px;

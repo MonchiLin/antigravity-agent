@@ -25,6 +25,7 @@
 | [Happy](https://github.com/slopus/happy) | 2026-12-24 | 用手机继续任务 |
 | [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-24 | 几十种工具的用量，多台设备同步，订阅是否回本 |
 | [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-24 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
+| [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
 | [Quotio](https://github.com/nguyenphutrong/quotio) | 2026-12-24 | macOS 菜单栏查看额度，管理本地反代 |
 
 ## 采用的功能
@@ -50,6 +51,7 @@
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
+| 每个问题改了哪些文件 | Emdash 用户的提议 | #418 |
 | 桌面 App 的对话在终端里继续 | `agy` 用户的提议 | #414 |
 | 每周额度和匀速使用比较 | ZeroG、agy-powertools | #412 |
 | 任务出错停止时说明原因 | Multica 用户的提议 | #406 |

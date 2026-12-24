@@ -259,6 +259,8 @@ export type Tool = {
   /** The user stopped it or didn't allow it. */
   stopped: boolean;
   /** The parts of a file it replaced. */
+  /** The file it wrote, unless that is one of agy's own. */
+  file: string | null;
   changes: { before: string; after: string }[];
 };
 export type Block =
