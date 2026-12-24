@@ -1173,6 +1173,17 @@
   gap: 16px;
 }
 
+/* A choice, and what it is about */
+.copy-from {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.copy-from > .ui-field {
+  width: 100%;
+}
+
 /* A choice below what a page shows */
 .page-switch {
   margin: 12px 12px 0;

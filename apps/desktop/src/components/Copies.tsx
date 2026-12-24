@@ -1,7 +1,18 @@
-import { Button, Checkbox, Dialog, Group, IconButton, Note, TextArea, TextField } from "@antigravity-agent/ui";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Group,
+  IconButton,
+  Note,
+  Segments,
+  Select,
+  TextArea,
+  TextField,
+} from "@antigravity-agent/ui";
 import { ChevronRight, FolderOpen, SquareTerminal, Trash2 } from "lucide-react";
 import { type FormEvent, Fragment, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
-import { backend, type Changes as Found, type Copy, type Problem, type Project, toProblem } from "../backend";
+import { type Branch, backend, type Changes as Found, type Copy, type Problem, type Project, toProblem } from "../backend";
 import { sizeText } from "../format";
 import { useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
@@ -84,7 +95,8 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
       {copies.length === 0 && <p className="details-note">{t("copiesHint")}</p>}
       {copies.map((copy) => {
         const name = nameOf(copy.path);
-        const safe = copy.open === 0 && copy.ahead === 0;
+        // Commits stay together with their branch.
+        const safe = copy.open === 0 && (copy.ahead === 0 || copy.keeps);
         const works = inUse(copy);
         const work = [
           works && t("copyWorking"),
@@ -92,13 +104,15 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
           (copy.open === null || copy.ahead === null) && t("copyUnknown"),
           !!copy.open && t("copyOpen", { n: copy.open }),
           !!copy.ahead && t("copyAhead", { n: copy.ahead }),
-          safe && t("copyClean"),
+          copy.open === 0 && copy.ahead === 0 && t("copyClean"),
         ].filter(Boolean);
+        const ask = copy.keeps ? (safe ? "copyRemoveKeep" : "copyLoseKeep") : safe ? "copyRemoveAsk" : "copyLoseAsk";
+        const lost = !copy.keeps ? work.join(" · ") : copy.open === null ? t("copyUnknown") : t("copyOpen", { n: copy.open });
         return leaving === copy.path ? (
           <div key={copy.path} className="extra-leaving" role="alert">
             <p>
-              {t(safe ? "copyRemoveAsk" : "copyLoseAsk", { name: shown(name) })}
-              {!safe && ` ${work.join(" · ")}`}
+              {t(ask, { name: shown(name), branch: shown(copy.branch ?? "") })}
+              {!safe && ` ${lost}`}
             </p>
             <Button small disabled={busy !== null} onClick={() => setLeaving(null)}>
               {t("cancel")}
@@ -310,7 +324,11 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const [from, setFrom] = useState<"new" | "old">("new");
   const [name, setName] = useState("");
+  const [branch, setBranch] = useState("");
+  /** None yet while they are looked up, and null when git couldn't tell. */
+  const [branches, setBranches] = useState<{ list: Branch[]; more: boolean } | null>();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -319,15 +337,25 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
   const [missed, setMissed] = useState<string[]>([]);
   const shown = usePrivate();
   const form = useId();
+  useEffect(() => {
+    let current = true;
+    backend.listBranches(project.id).then((found) => current && setBranches(found), () => current && setBranches(null));
+    return () => {
+      current = false;
+    };
+  }, [project.id]);
+  const ready = from === "new" ? name.trim() !== "" : branch !== "";
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !name.trim()) return;
+    if (busy || !ready) return;
     setBusy(true);
     setProblem(null);
     try {
       let path = made;
       if (path === null) {
-        const copy = await backend.makeCopy(project.id, name);
+        const copy = await (from === "new"
+          ? backend.makeCopy(project.id, name)
+          : backend.makeCopyOf(project.id, branch));
         path = copy.path;
         setMade(path);
         onMade();
@@ -357,7 +385,7 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
           <Button disabled={busy} onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button type="submit" form={form} kind="main" busy={busy} disabled={!name.trim()}>
+          <Button type="submit" form={form} kind="main" busy={busy} disabled={!ready}>
             {t("open")}
           </Button>
         </>
@@ -371,15 +399,32 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
       )}
       <p>{t("copyHint")}</p>
       <form id={form} className="dialog-form" onSubmit={send}>
-        <TextField
-          data-autofocus=""
-          label={t("copyName")}
-          hint={t("copyNameHint")}
-          maxLength={60}
-          value={name}
-          disabled={made !== null}
-          onChange={(event) => setName(event.target.value)}
-        />
+        <div className="copy-from">
+          {made === null && (
+            <Segments
+              label={t("copyBranch")}
+              value={from}
+              options={[
+                { id: "new", label: t("copyBranchNew") },
+                { id: "old", label: t("copyBranchOld") },
+              ]}
+              onChange={setFrom}
+            />
+          )}
+          {from === "new" ? (
+            <TextField
+              data-autofocus=""
+              label={t("copyName")}
+              hint={t("copyNameHint")}
+              maxLength={60}
+              value={name}
+              disabled={made !== null}
+              onChange={(event) => setName(event.target.value)}
+            />
+          ) : (
+            <BranchSelect found={branches} value={branch} disabled={made !== null} onChange={setBranch} />
+          )}
+        </div>
         <SavedMessages project={project} text={text} onChoose={setText} onProblem={setProblem} />
         <TextArea
           label={t("copyMessage")}
@@ -390,5 +435,45 @@ function CopyDialog({ project, onMade, onOpened, onClose }: {
         />
       </form>
     </Dialog>
+  );
+}
+
+/** Those here first, and then those of each server. */
+function BranchSelect({ found, value, disabled, onChange }: {
+  found: { list: Branch[]; more: boolean } | null | undefined;
+  value: string;
+  disabled: boolean;
+  onChange: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const shown = usePrivate();
+  const list = found?.list ?? [];
+  const places = [...new Set(list.map(({ remote }) => remote))].sort((a, b) => (a ?? "").localeCompare(b ?? ""));
+  const chosen = list.find(({ id }) => id === value);
+  const hint = chosen
+    ? t(chosen.remote === null ? "copyBranchKeeps" : "copyBranchFollows")
+    : [t("copyBranchHint"), found?.more && t("copyBranchMore", { n: list.length })].filter(Boolean).join(" ");
+  return (
+    <Select
+      label={t("copyBranch")}
+      hint={found && (list.length > 0 ? hint : t("copyBranchNone"))}
+      error={found === null && t("copyUnknown")}
+      value={value}
+      disabled={disabled || list.length === 0}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">{t(found === undefined ? "loading" : "copyBranchChoose")}</option>
+      {places.map((place) => (
+        <optgroup key={place ?? ""} label={place === null ? t("copyBranchHere") : t("copyBranchServer", { name: place })}>
+          {list
+            .filter(({ remote }) => remote === place)
+            .map(({ id, name }) => (
+              <option key={id} value={id}>
+                {shown(name)}
+              </option>
+            ))}
+        </optgroup>
+      ))}
+    </Select>
   );
 }

@@ -29,7 +29,32 @@ pub struct Copy {
     pub open: Option<u32>,
     /// Commits that only this branch has.
     pub ahead: Option<u32>,
+    /// The branch wasn't made for the copy, so it stays when the copy is removed.
+    pub keeps: bool,
 }
+
+/// A branch that a copy can be made of.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Branch {
+    /// Git's full name for it, such as "refs/heads/login".
+    pub id: String,
+    pub name: String,
+    /// The server it is on, if it isn't here yet.
+    pub remote: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Branches {
+    /// Those with the latest commits first.
+    pub list: Vec<Branch>,
+    /// There are too many to list all.
+    pub more: bool,
+}
+
+const MOST_BRANCHES: usize = 200;
+/// A file in Git's own folder of a copy. It has the name of the branch that was made for the
+/// copy, or is empty if there was one already. Git deletes it together with the copy.
+const MADE: &str = "antigravity-agent-branch";
 
 /// The folder that a folder in a copy stands for, and the name of the copy.
 fn origin(folder: &Path) -> Option<(PathBuf, String)> {
@@ -137,34 +162,49 @@ fn name(text: &str) -> Option<String> {
     (!name.is_empty() && !taken).then_some(name)
 }
 
+/// What Git knows about a folder of the repository.
+struct Worktree {
+    folder: PathBuf,
+    branch: Option<String>,
+    /// The folder was deleted without telling Git. Not one that was locked, which is what
+    /// Git has for disks that aren't always there.
+    gone: bool,
+}
+
+async fn worktrees(top: &Path) -> Result<Vec<Worktree>> {
+    let mut ask = git(top);
+    ask.args(["worktree", "list", "--porcelain", "-z"]);
+    let text = run(&mut ask).await?;
+    let read = |entry: &str| {
+        let field = |name: &str| entry.split('\0').find_map(|f| f.strip_prefix(name));
+        Some(Worktree {
+            folder: field("worktree ")?.into(),
+            branch: field("branch refs/heads/").map(str::to_owned),
+            gone: field("prunable").is_some(),
+        })
+    };
+    Ok(text.split("\0\0").filter_map(read).collect())
+}
+
 /// The copies that were made here. Worktrees from elsewhere aren't this app's business.
 pub async fn list(project: &Path) -> Result<Vec<Copy>> {
     let (top, inside) = place(project).await?;
     let Some(home) = home(&top) else {
         return Ok(Vec::new());
     };
-    let mut ask = git(&top);
-    ask.args(["worktree", "list", "--porcelain", "-z"]);
-    let text = run(&mut ask).await?;
     let mut copies = Vec::new();
-    for entry in text.split("\0\0") {
-        let mut fields = entry.split('\0');
-        let folder = fields
-            .next()
-            .and_then(|f| f.trim().strip_prefix("worktree "));
-        let Some(folder) = folder.map(PathBuf::from) else {
-            continue;
-        };
+    for Worktree { folder, branch, .. } in worktrees(&top).await? {
         if !folder.starts_with(&home) || !folder.is_dir() {
             continue;
         }
-        let branch = fields.find_map(|f| f.strip_prefix("branch refs/heads/"));
+        let made = made_for(&folder);
         copies.push(Copy {
             // One that is broken doesn't hide the others.
             open: changed(&folder).await.ok(),
-            ahead: ahead(&folder, branch).await.ok(),
+            ahead: ahead(&folder, branch.as_deref()).await.ok(),
+            keeps: branch.is_some() && branch != made,
             path: written(&folder, &inside),
-            branch: branch.map(str::to_owned),
+            branch,
         });
     }
     Ok(copies)
@@ -202,6 +242,92 @@ async fn ahead(folder: &Path, branch: Option<&str>) -> Result<u32> {
     }
     ask.args(["--branches", "--remotes"]);
     Ok(run(&mut ask).await?.trim().parse().unwrap_or(u32::MAX))
+}
+
+/// Where the branch that was made for a copy is noted. The `.git` of a worktree is a file with
+/// the place of Git's own folder.
+fn note(folder: &Path) -> std::io::Result<PathBuf> {
+    let text = std::fs::read_to_string(folder.join(".git"))?;
+    let place = text.strip_prefix("gitdir: ").map(str::trim_end);
+    let place = place.ok_or(std::io::ErrorKind::InvalidData)?;
+    Ok(folder.join(place).join(MADE))
+}
+
+/// The branch that was made for a copy, or nothing if there was one already.
+fn made_for(folder: &Path) -> Option<String> {
+    match note(folder).and_then(std::fs::read_to_string) {
+        Ok(name) => (!name.is_empty()).then_some(name),
+        // Copies from before there were notes always have a branch with the folder's name.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let name = folder.file_name()?;
+            Some(name.to_string_lossy().into_owned())
+        }
+        Err(_) => None,
+    }
+}
+
+/// The branches that a copy can be made of: those that aren't open anywhere, and those of
+/// servers that aren't here yet, as of the last fetch.
+async fn all_branches(top: &Path) -> Result<Vec<Branch>> {
+    let mut ask = git(top);
+    ask.arg("remote");
+    let text = run(&mut ask).await?;
+    let mut remotes: Vec<&str> = text.lines().collect();
+    // One can have a name that begins like another's.
+    remotes.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    let worktrees = worktrees(top).await?;
+    let open: HashSet<&str> = worktrees
+        .iter()
+        .filter(|worktree| !worktree.gone)
+        .filter_map(|worktree| worktree.branch.as_deref())
+        .collect();
+    let mut ask = git(top);
+    ask.args([
+        "for-each-ref",
+        "--sort=-committerdate",
+        "--format=%(refname)%00%(symref)",
+        "refs/heads",
+        "refs/remotes",
+    ]);
+    let text = run(&mut ask).await?;
+    // Another name for a branch, such as a server's HEAD, isn't one of its own.
+    let ids: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.strip_suffix('\0'))
+        .collect();
+    let here: HashSet<&str> = ids
+        .iter()
+        .filter_map(|id| id.strip_prefix("refs/heads/"))
+        .collect();
+    let branch = |id: &&str| {
+        let (name, remote) = if let Some(name) = id.strip_prefix("refs/heads/") {
+            (name, None)
+        } else {
+            let place = id.strip_prefix("refs/remotes/")?;
+            remotes.iter().find_map(|remote| {
+                let name = place.strip_prefix(remote)?.strip_prefix('/')?;
+                Some((name, Some((*remote).to_owned())))
+            })?
+        };
+        let taken = match remote {
+            Some(_) => here.contains(name),
+            None => open.contains(name),
+        };
+        (!taken).then(|| Branch {
+            id: (*id).to_owned(),
+            name: name.to_owned(),
+            remote,
+        })
+    };
+    Ok(ids.iter().filter_map(branch).collect())
+}
+
+pub async fn branches(project: &Path) -> Result<Branches> {
+    let (top, _) = place(project).await?;
+    let mut list = all_branches(&top).await?;
+    let more = list.len() > MOST_BRANCHES;
+    list.truncate(MOST_BRANCHES);
+    Ok(Branches { list, more })
 }
 
 /// Files that Git ignores but new copies need, such as .env. Other tools use the same name.
@@ -281,16 +407,69 @@ pub async fn make(project: &Path, wanted: &str) -> Result<Made> {
     if run(&mut first).await.is_err() {
         return Err(Problem::new("copy_empty"));
     }
-    // The repository's own hooks and filters run, as with every checkout of the user.
-    let mut add = git(&top);
-    add.args(["worktree", "add", "-b", &name, "--no-track", "--"])
-        .arg(&folder)
-        .arg("HEAD");
-    run(&mut add).await?;
+    let start = ["-b", &name, "--no-track"];
+    add(&top, &folder, &start, "HEAD").await?;
+    complete(&top, &folder, &inside, &name).await
+}
+
+/// Adds a worktree. The repository's own hooks and filters run, as with every checkout of
+/// the user.
+async fn add(top: &Path, folder: &Path, how: &[&str], from: &str) -> Result<()> {
+    // Git still has those whose folder was deleted without telling it.
+    let left = worktrees(top)
+        .await?
+        .into_iter()
+        .any(|w| w.gone && (w.folder == folder || w.branch.as_deref() == Some(from)));
+    let mut add = git(top);
+    add.args(["worktree", "add"]).args(how);
+    if left {
+        add.arg("--force");
+    }
+    run(add.arg("--").arg(folder).arg(from)).await.map(drop)
+}
+
+/// Makes a copy of a branch that is there already, here or on a server.
+pub async fn make_of(project: &Path, branch: &str) -> Result<Made> {
+    let (top, inside) = place(project).await?;
+    let home = home(&top).ok_or_else(|| Problem::new("copy_no_repository"))?;
+    // The window only names it, so nothing else can be meant.
+    let branch = all_branches(&top)
+        .await?
+        .into_iter()
+        .find(|known| known.id == branch)
+        .ok_or_else(|| Problem::new("copy_branch_gone"))?;
+    let name = name(&branch.name).unwrap_or_else(|| "branch".into());
+    let folder = std::iter::once(name.clone())
+        .chain((2..).map(|n| format!("{name}-{n}")))
+        .map(|name| home.join(name))
+        .find(|folder| !folder.exists())
+        .ok_or_else(|| Problem::with("copy_taken", &name))?;
+    let made = if branch.remote.is_some() {
+        let start = ["--track", "-b", &branch.name];
+        add(&top, &folder, &start, &branch.id).await?;
+        branch.name.as_str()
+    } else {
+        add(&top, &folder, &[], &branch.name).await?;
+        ""
+    };
+    complete(&top, &folder, &inside, made).await
+}
+
+/// Notes which branch was made for a new copy, and brings the files along that Git ignores.
+async fn complete(top: &Path, folder: &Path, inside: &Path, made: &str) -> Result<Made> {
+    let noted = note(folder).and_then(|note| std::fs::write(note, made));
+    if let (Err(e), true) = (noted, made.is_empty()) {
+        // Without the note, removing the copy could delete the user's branch.
+        let mut away = git(top);
+        away.args(["worktree", "remove", "--force", "--"])
+            .arg(folder);
+        run(&mut away).await?;
+        return Err(Problem::with("copy_git", e));
+    }
     // The copy is there, so a problem from here on is only told.
-    let missed = match included(&top).await {
+    let missed = match included(top).await {
         Ok(files) => {
-            let (from, to) = (top.clone(), folder.clone());
+            let (from, to) = (top.to_owned(), folder.to_owned());
             tokio::task::spawn_blocking(move || bring(&from, &to, files))
                 .await
                 .unwrap_or_else(|_| vec![INCLUDE.to_owned()])
@@ -298,7 +477,7 @@ pub async fn make(project: &Path, wanted: &str) -> Result<Made> {
         Err(_) => vec![INCLUDE.to_owned()],
     };
     Ok(Made {
-        path: written(&folder, &inside),
+        path: written(folder, inside),
         missed,
     })
 }
@@ -372,7 +551,8 @@ async fn places() -> Vec<PathBuf> {
 /// Removes a copy and the branch made for it. Without `force` only when nothing would be lost.
 pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let copy = find(project, path).await?;
-    if !force && (copy.open != Some(0) || copy.ahead != Some(0)) {
+    let commits_stay = copy.keeps || copy.ahead == Some(0);
+    if !force && (copy.open != Some(0) || !commits_stay) {
         return Err(Problem::new("copy_work"));
     }
     let (top, inside) = place(project).await?;
@@ -392,9 +572,8 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
         away.arg("--force");
     }
     run(away.arg("--").arg(&folder)).await?;
-    // Another branch that was checked out there later is the user's own and stays.
-    let own = folder.file_name().map(|name| name.to_string_lossy());
-    if let Some(branch) = copy.branch.filter(|b| Some(b.as_str()) == own.as_deref()) {
+    // One that was there before, or was checked out there later, is the user's own.
+    if let Some(branch) = copy.branch.filter(|_| !copy.keeps) {
         // Checked above: its commits are elsewhere, or the user gave them up.
         let mut delete = git(&top);
         delete.args(["branch", "-D", "--", &branch]);
