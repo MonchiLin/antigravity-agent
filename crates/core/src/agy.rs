@@ -18,7 +18,7 @@ use tokio::process::Command;
 
 use crate::core::Core;
 use crate::model::{
-    now, AgyInfo, Model, Plan, Problem, Quota, QuotaBucket, QuotaGroup, Result, USED_UP,
+    now, AgyInfo, Model, Plan, Problem, Project, Quota, QuotaBucket, QuotaGroup, Result, USED_UP,
 };
 use crate::proxy;
 use crate::share::Extra;
@@ -868,7 +868,29 @@ pub async fn models(app: &Core, id: &str, home: &Path) -> Result<Vec<Model>> {
         .lock()
         .unwrap()
         .insert(id.to_owned(), (now(), models.clone()));
+    // An old name is no reason to do without the list.
+    let _ = rename(app, &models);
     Ok(models)
+}
+
+/// Gives the models of projects the names that Google uses now.
+fn rename(app: &Core, models: &[Model]) -> Result<()> {
+    let new = |project: &Project| {
+        let old = project.model.as_ref()?;
+        let same = |m: &&Model| m.id == old.id && m.name != old.name;
+        models.iter().find(same).cloned()
+    };
+    if !app.store().data().projects.iter().any(|p| new(p).is_some()) {
+        return Ok(());
+    }
+    app.update(|data| {
+        for project in &mut data.projects {
+            if let Some(model) = new(project) {
+                project.model = Some(model);
+            }
+        }
+        Ok(())
+    })
 }
 
 /// AI credits left. agy answers this by itself: no model is asked, and no
