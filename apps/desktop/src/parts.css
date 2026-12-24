@@ -145,6 +145,20 @@
   color: var(--ui-red);
 }
 
+/* A state and since when. Without room for both, the time is in a second row that isn't seen. */
+.since {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  height: 20px;
+}
+
+.since > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .at-work,
 .work-icon {
   color: var(--ui-teal);
@@ -183,18 +197,38 @@
   flex: none;
 }
 
+/* As wide as the longest time of the language, so that the bars end at the same place. */
 .left small {
+  --day: 64px;
+  --clock: 38px;
   display: none;
   flex: none;
-  width: 78px;
+  min-width: var(--day);
 }
 
 .left:has(> [data-faded]) small {
-  width: 50px;
+  min-width: var(--clock);
 }
 
-/* 640px of the list, see layout.css in packages/ui */
+:lang(en) .left small {
+  --day: 82px;
+  --clock: 54px;
+}
+
+:lang(zh-TW) .left small {
+  --day: 84px;
+  --clock: 58px;
+}
+
+/* 640px of the list, see layout.css in packages/ui. Times with AM and PM need 710px, or
+   the bar would have no room. */
 @container ui-list (min-width: 49.2308em) {
+  .left small:lang(zh-CN) {
+    display: block;
+  }
+}
+
+@container ui-list (min-width: 54.6154em) {
   .left small {
     display: block;
   }
@@ -312,7 +346,7 @@
 
 .details-limits li {
   display: grid;
-  grid-template-columns: minmax(0, 96px) minmax(24px, 1fr) 26px 72px;
+  grid-template-columns: minmax(0, 96px) minmax(24px, 1fr) 26px minmax(72px, max-content);
   align-items: center;
   gap: 10px;
   height: 24px;
@@ -1120,11 +1154,32 @@ p.page-note {
   border-radius: 3px;
 }
 
+/* The time can always be read. The name of the account gives way, and then that of the
+   project next to it. */
 .two-rows > span > small.talk-more {
-  flex: none;
-  max-width: 70%;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.talk-more > span {
+  flex: 0 1 auto;
+  max-width: 72px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.talk-more > b {
+  flex: none;
+  font-weight: inherit;
+  white-space: pre;
+}
+
+.two-rows > span > small.talk-more + small {
+  flex: 1 1 0;
 }
 
 /* 440px of the list, see layout.css in packages/ui */

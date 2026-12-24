@@ -234,7 +234,7 @@ function Left({ name, bucket, blocked, faded }: {
       <b className="value" data-level={levelOf(bucket.remaining)} data-faded={faded || undefined}>
         {percent(bucket.remaining)}
       </b>
-      {reset && <small>{moment(language, reset, now)}</small>}
+      {reset && <small>{moment(language, reset, now, true)}</small>}
     </span>
   );
 }

@@ -339,6 +339,14 @@ function Switches() {
   const { switches } = state;
   if (switches.length === 0) return null;
   const hue = (name: string) => accounts.find((a) => a.name === name)?.color ?? 7;
+  const about = ({ left, auto, conversation }: (typeof switches)[number]) =>
+    [
+      left !== null && t("left", { percent: percent(left) }),
+      t(auto ? "switchedAuto" : "switchedByUser"),
+      conversation && t("switchedTalk"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return (
     <Group
       title={t("switchHistory")}
@@ -374,15 +382,7 @@ function Switches() {
               <span title={entry.to}>{entry.to}</span>
             </Cell>
             <Cell soft from={600}>
-              <span>
-                {[
-                  entry.left !== null && t("left", { percent: percent(entry.left) }),
-                  t(entry.auto ? "switchedAuto" : "switchedByUser"),
-                  entry.conversation && t("switchedTalk"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
+              <span title={about(entry)}>{about(entry)}</span>
             </Cell>
             <Cell soft from={440}>
               {moment(language, entry.at * 1000, now)}

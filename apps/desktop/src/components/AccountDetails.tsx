@@ -84,7 +84,9 @@ export function AccountDetails({ account, onClose }: { account: Account; onClose
                 <span title={name}>{name}</span>
                 <Meter name={name} left={instead ? null : bucket.remaining} text={instead} />
                 <b>{instead ? "–" : percent(bucket.remaining)}</b>
-                <small title={instead}>{instead ?? (reset ? moment(language, reset, now) : "")}</small>
+                <small title={instead ?? (reset ? t("resetsAt", { at: moment(language, reset, now) }) : undefined)}>
+                  {instead ?? (reset ? moment(language, reset, now, true) : "")}
+                </small>
               </li>
             );
           })}
