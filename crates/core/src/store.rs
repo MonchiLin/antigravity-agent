@@ -27,6 +27,8 @@ pub struct Store {
     data: Mutex<Data>,
     listener: Mutex<Option<Listener>>,
     pub agy: Mutex<Option<AgyInfo>>,
+    /// Whether this agy answers when it can't start other programs, once that was tried.
+    pub agy_alone: Mutex<Option<bool>>,
     /// The newest version Google has published, once it is known.
     pub newest_agy: Mutex<Option<String>>,
     /// Looking for agy, which can take a while the first time it runs.
@@ -69,6 +71,7 @@ impl Store {
             tasks: Mutex::default(),
             again: Mutex::default(),
             agy: Mutex::default(),
+            agy_alone: Mutex::default(),
             newest_agy: Mutex::default(),
             installing: AtomicBool::default(),
             detecting: AtomicBool::default(),
