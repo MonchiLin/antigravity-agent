@@ -222,6 +222,16 @@ export type Copy = {
   open: number | null;
   /** Commits that only this branch has. */
   ahead: number | null;
+  /** The branch wasn't made for the copy, so it stays when the copy is removed. */
+  keeps: boolean;
+};
+
+/** A branch that a copy can be made of. */
+export type Branch = {
+  id: string;
+  name: string;
+  /** The server it is on, if it isn't here yet. */
+  remote: string | null;
 };
 
 export type Commit = {
@@ -470,6 +480,11 @@ export const backend = {
   listCopies: (id: string) => invoke<Copy[] | null>("list_copies", { id }),
   /** Gives back the folder of the project in the new copy, and files that couldn't be copied along. */
   makeCopy: (id: string, name: string) => invoke<{ path: string; missed: string[] }>("make_copy", { id, name }),
+  /** The same for a branch that is there already. */
+  makeCopyOf: (id: string, branch: string) =>
+    invoke<{ path: string; missed: string[] }>("make_copy_of", { id, branch }),
+  /** Those with the latest commits first. */
+  listBranches: (id: string) => invoke<{ list: Branch[]; more: boolean }>("list_branches", { id }),
   openCopy: (id: string, path: string, message?: string) =>
     invoke<boolean>("open_copy", { id, path, message: message ?? null }),
   /** Everything that is different in a copy since it was made. None when git couldn't tell. */

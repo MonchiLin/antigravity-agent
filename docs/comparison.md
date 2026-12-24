@@ -53,6 +53,7 @@
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
 | 一次移除多个工作副本 | Vibe Kanban 用户的提议 | #424 |
+| 从已有的分支建工作副本 | Supacode、CCManager、Orca 用户的提议 | #462 |
 | 继续对话时沿用原来的模型 | `agy` 用户的提议 | #428 |
 | 规则太长、`agy` 读不完时提醒 | `agy` 用户的提议 | #434 |
 | Orchestrator 的费用 | CC Switch、antigravity-usage-monitor | #435 |
@@ -87,7 +88,6 @@
 
 按大致的价值排列。开始做之前先建 issue。
 
-- **从已有的分支建工作副本**：现在只能从当前提交新建分支（Supacode、Orca 用户的提议）。
 - **有任务在运行时不让电脑睡眠**：桌面 App 有这个设置，`agy` 里没找到（T3 Code、Orca）。
 - **用 PowerShell 7 打开终端**：Windows 上现在总是用自带的 5.1（CC Switch 用户的提议）。
 - **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。

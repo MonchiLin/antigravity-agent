@@ -687,6 +687,17 @@ async fn make_copy(app: AppHandle, id: String, name: String) -> Result<copies::M
     copies::make(&repository(&app, &id)?, &name).await
 }
 
+/// Makes a copy of a branch from `list_branches`.
+#[tauri::command]
+async fn make_copy_of(app: AppHandle, id: String, branch: String) -> Result<copies::Made> {
+    copies::make_of(&repository(&app, &id)?, &branch).await
+}
+
+#[tauri::command]
+async fn list_branches(app: AppHandle, id: String) -> Result<copies::Branches> {
+    copies::branches(&repository(&app, &id)?).await
+}
+
 #[tauri::command]
 async fn open_copy(
     app: AppHandle,
@@ -1504,6 +1515,8 @@ pub fn run() {
             list_changes,
             list_copies,
             make_copy,
+            make_copy_of,
+            list_branches,
             open_copy,
             show_copy,
             copy_size,
