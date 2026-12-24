@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::core::Core;
 use crate::model::{Problem, Result};
-use crate::{accounts, agy};
+use crate::{accounts, agy, proxy};
 
 const TOKEN: &str = "antigravity-oauth-token";
 const UNIFIED_TOKEN: &str = "antigravity-oauth-token-unified";
@@ -24,8 +24,9 @@ struct SignIn {
     unified: bool,
 }
 
-pub async fn import(app: &Core, name: &str) -> Result<String> {
+pub async fn import(app: &Core, name: &str, proxy: &str) -> Result<String> {
     let name = accounts::valid_name(name)?;
+    let proxy = proxy::valid(proxy)?;
     agy::ready(app).await?;
     let real_home = app.store().real_home.clone();
     // The system may ask the user for permission, so don't block other work.
@@ -37,7 +38,7 @@ pub async fn import(app: &Core, name: &str) -> Result<String> {
     .map_err(|e| Problem::with("local_unreadable", e))??;
 
     let id = Uuid::new_v4().to_string();
-    let home = app.store().create_pending_home(&id)?;
+    let home = app.store().create_pending_home(&id, &proxy)?;
     let result = async {
         write(&sign_in, &real_home, &home).map_err(|e| Problem::with("storage", e))?;
         let email = agy::email(app, &home).await.map_err(|mut problem| {

@@ -428,9 +428,10 @@ export const ZOOMS = [75, 90, 100, 110, 125, 150];
 
 export const backend = {
   state: () => invoke<State>("get_state"),
-  startSignIn: (accountId: string | null, name: string) =>
-    invoke<{ sessionId: string; url: string }>("start_sign_in", { accountId, name }),
-  importLocalSignIn: (name: string) => invoke<string>("import_local_sign_in", { name }),
+  /** The proxy is for a new account, and empty for none of its own. */
+  startSignIn: (accountId: string | null, name: string, proxy: string) =>
+    invoke<{ sessionId: string; url: string }>("start_sign_in", { accountId, name, proxy }),
+  importLocalSignIn: (name: string, proxy: string) => invoke<string>("import_local_sign_in", { name, proxy }),
   openSignInPage: () => invoke<void>("open_sign_in_page"),
   finishSignIn: (sessionId: string, code: string) =>
     invoke<string>("finish_sign_in", { sessionId, code }),

@@ -112,6 +112,8 @@ pub fn blank(id: &str, name: &str) -> Account {
 }
 
 pub fn add(app: &Core, id: &str, name: &str, email: &str) -> Result<()> {
+    // The one it was signed in with.
+    let proxy = app.store().new_proxies.lock().unwrap().get(id).cloned();
     app.update(|data| {
         check_email(data, id, email)?;
         let color = (0..COLORS)
@@ -120,6 +122,7 @@ pub fn add(app: &Core, id: &str, name: &str, email: &str) -> Result<()> {
         let mut account = blank(id, name);
         account.email = Some(email.to_owned());
         account.color = color;
+        account.proxy = proxy.unwrap_or_default();
         data.accounts.push(account);
         Ok(())
     })
