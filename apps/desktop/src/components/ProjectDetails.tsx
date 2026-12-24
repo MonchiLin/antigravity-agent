@@ -104,6 +104,20 @@ export function ProjectDetails({ project, used, onClose }: { project: Project; u
           )}
           <dt>{t("permissionMode")}</dt>
           <dd>{project.mode ? t(MODES[project.mode]) : t("modelDefault")}</dd>
+          {project.sandbox && (
+            <>
+              <dt>{t("sandbox")}</dt>
+              <dd>{t("switchedOn")}</dd>
+            </>
+          )}
+          {project.moreFolders.length > 0 && (
+            <>
+              <dt>{t("moreFolders")}</dt>
+              {project.moreFolders.map((folder) => (
+                <dd key={folder}>{shown(folder)}</dd>
+              ))}
+            </>
+          )}
           {project.remoteControl && (
             <>
               <dt>{t("remoteControl")}</dt>
