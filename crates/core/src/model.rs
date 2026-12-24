@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -484,6 +484,8 @@ pub struct Data {
     pub pinned_talks: Vec<String>,
     /// Conversations that aren't listed until they go on.
     pub away: Vec<Away>,
+    /// The tags of conversations, by id. One without tags isn't in it.
+    pub talk_tags: BTreeMap<String, Vec<String>>,
     /// First messages the user saved.
     pub messages: Vec<Message>,
 }
@@ -543,6 +545,7 @@ pub struct Snapshot {
     pub switches: Vec<Switch>,
     pub pinned_talks: Vec<String>,
     pub away: Vec<Away>,
+    pub talk_tags: BTreeMap<String, Vec<String>>,
     pub messages: Vec<Message>,
     pub agy: Option<AgyInfo>,
     /// Where the Antigravity desktop app is installed.

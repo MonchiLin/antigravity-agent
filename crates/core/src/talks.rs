@@ -96,6 +96,24 @@ pub fn pin(pins: &mut Vec<String>, id: &str, pinned: bool) -> crate::model::Resu
     Ok(())
 }
 
+/// Gives a conversation these tags. Without any it is forgotten.
+pub fn tag(
+    all: &mut BTreeMap<String, Vec<String>>,
+    id: &str,
+    tags: Vec<String>,
+) -> crate::model::Result<()> {
+    if uuid::Uuid::parse_str(id).is_err() {
+        return Err(Problem::new("conversation_gone"));
+    }
+    let tags = crate::accounts::valid_tags(tags);
+    if tags.is_empty() {
+        all.remove(id);
+    } else {
+        all.insert(id.to_owned(), tags);
+    }
+    Ok(())
+}
+
 /// A conversation the user has put away, and when it had been changed last by then. Once it
 /// goes on, the time is another one and it is listed again.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
