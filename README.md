@@ -44,11 +44,11 @@
 ## 开始使用
 
 1. 安装 [Antigravity CLI](https://antigravity.google/download)（`agy`）1.5.28 或更高版本，登录和查询额度都要用到。要用桌面 App 的话也一并安装。
-2. 从 [Releases](https://github.com/MonchiLin/antigravity-agent/releases) 下载并安装 Antigravity Agent。
+2. 从 [Releases](https://github.com/MonchiLin/antigravity-agent/releases) 下载并安装 Antigravity Agent。macOS 也可以[用 Homebrew 安装](docs/macos.md#homebrew)。
 3. 点“添加账号”，直接使用本机 `agy` 已有的登录，或在浏览器里登录另一个 Google 账号。
 4. 点账号上的“打开 App”使用桌面 App，或添加项目文件夹、选择账号，在终端里使用 `agy`。
 
-macOS 提示无法打开时，参考 [macOS 安装说明](docs/macos.md)。
+macOS 首次打开前要先运行一条命令，见 [macOS 安装说明](docs/macos.md)。
 
 ## 登录信息如何保存
 
