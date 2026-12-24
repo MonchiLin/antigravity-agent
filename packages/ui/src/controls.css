@@ -189,14 +189,15 @@
   opacity: 0.25;
 }
 
-.ui-spinner path {
-  transform-origin: center;
+/* The icon turns as a whole and with transform: then the graphics card does it. For parts of
+   a drawing, and for the property rotate, the browser works out the page for each picture. */
+.ui-spinner {
   animation: ui-turn 0.9s linear infinite;
 }
 
 @keyframes ui-turn {
   to {
-    rotate: 1turn;
+    transform: rotate(1turn);
   }
 }
 
@@ -482,8 +483,9 @@ textarea.ui-input {
   outline-offset: 2px;
 }
 
+/* What the user waits for still shows that it goes on. */
 @media (prefers-reduced-motion: reduce) {
-  .ui-spinner path {
+  .ui-spinner {
     animation-duration: 4s;
   }
 }

@@ -168,6 +168,12 @@
   animation: ui-turn 1.6s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .work-icon {
+    animation: none;
+  }
+}
+
 /* What agy wants to run */
 .ui-line code {
   font: 12px/18px var(--ui-mono);
