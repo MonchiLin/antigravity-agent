@@ -305,6 +305,8 @@ export type Extra = {
 /** An MCP server without its keys. None for what may hold one. */
 export type KnownServer = { remote: boolean; target: string | null; args: string | null; names: string[] };
 export type NewServer = { name: string; target: string; args: string; values: string };
+/** A conversation that was open in a terminal when the computer or this app ended. */
+export type Again = { accountId: string; id: string; title: string; folder: string };
 export type Extras = { skills: Extra[]; plugins: Extra[]; servers: Extra[] };
 
 /** One of an account's saved conversations in agy. */
@@ -357,6 +359,7 @@ export type State = {
   running: string[];
   /** Those that wait for the user first, and those that ended last. */
   tasks: Task[];
+  again: Again[];
   /** The latest first. */
   switches: Switch[];
 };
@@ -434,6 +437,7 @@ export const backend = {
   listPrices: () => invoke<Prices>("list_prices"),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
+  dismissAgain: () => invoke<void>("dismiss_again"),
   showTerminal: (accountId: string, id: string) =>
     invoke<void>("show_terminal", { accountId, id }),
   checkAccount: (id: string) => invoke<Finding[]>("check_account", { id }),

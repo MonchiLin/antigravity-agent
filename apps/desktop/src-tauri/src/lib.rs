@@ -9,9 +9,9 @@ mod window;
 use antigravity_agent_core::core::Goal;
 use antigravity_agent_core::store::Store;
 use antigravity_agent_core::{
-    accounts, agents, agy, alerts, backup, commits, copies, desktop, editors, health, history,
-    lang, launch, local, model, permissions, remote, report, rules, search, share, signin, switch,
-    talks, tasks, usage,
+    accounts, again, agents, agy, alerts, backup, commits, copies, desktop, editors, health,
+    history, lang, launch, local, model, permissions, remote, report, rules, search, share, signin,
+    switch, talks, tasks, usage,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -749,7 +749,21 @@ async fn resume_found(
     };
     let start = launch::Start::Conversation(&conversation_id);
     let copy = copied.then_some(at.as_path());
-    launch::open_as(core(&app), &project, start, Some(&account_id), copy).await
+    let complete = launch::open_as(core(&app), &project, start, Some(&account_id), copy).await?;
+    let which = again::Which {
+        account_id,
+        id: conversation_id,
+    };
+    again::opened(store(&app), which);
+    publish(&app);
+    Ok(complete)
+}
+
+/// Doesn't offer the conversations from before the restart any more.
+#[tauri::command]
+fn dismiss_again(app: AppHandle) {
+    again::dismiss(store(&app));
+    publish(&app);
 }
 
 /// Brings the terminal of a task to the front.
@@ -1312,6 +1326,7 @@ pub fn run() {
                     window::hide(app);
                 } else {
                     // Said outright, because the small window may still be open.
+                    again::quit(store(app));
                     app.exit(0);
                 }
             }
@@ -1329,6 +1344,7 @@ pub fn run() {
             copy_changes,
             remove_copy,
             show_terminal,
+            dismiss_again,
             read_talk,
             export_talk,
             start_sign_in,

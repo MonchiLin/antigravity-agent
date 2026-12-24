@@ -10,7 +10,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { useState } from "react";
-import { backend, type Task } from "../backend";
+import { type Again, backend, type Task } from "../backend";
 import { ago, duration, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
@@ -29,7 +29,8 @@ export function Tasks() {
   ].filter(({ list }) => list.length > 0);
   return (
     <Page title={t("tasks")}>
-      {parts.length === 0 && <Empty title={t("tasksNone")}>{t("tasksNoneHint")}</Empty>}
+      <Reopen />
+      {parts.length === 0 && state.again.length === 0 && <Empty title={t("tasksNone")}>{t("tasksNoneHint")}</Empty>}
       {parts.map(({ title, need, list }) => (
         <Group key={title} need={need} title={title} count={list.length}>
           <List
@@ -57,6 +58,98 @@ export function Tasks() {
         />
       </div>
     </Page>
+  );
+}
+
+/** Conversations whose terminals ended with the computer. Nothing opens without a click. */
+function Reopen() {
+  const { t } = useI18n();
+  const shown = usePrivate();
+  const { accounts, state, ready, run, go } = useShell();
+  const [busy, setBusy] = useState<string | null>(null);
+  const list = state.again.filter((item) => accounts.some((a) => a.id === item.accountId));
+  if (list.length === 0) return null;
+  const open = async (which: string, items: Again[]) => {
+    setBusy(which);
+    await run(async () => {
+      // One after another, so that a problem names the one it is about.
+      for (const item of items) await backend.resumeFound(item.accountId, item.id, item.folder);
+    });
+    setBusy(null);
+  };
+  return (
+    <Group
+      title={t("reopen")}
+      count={list.length}
+      action={
+        <>
+          <Button small kind="quiet" disabled={busy !== null} onClick={() => run(backend.dismissAgain)}>
+            {t("reopenDismiss")}
+          </Button>
+          {list.length > 1 && (
+            <Button small disabled={!ready || busy !== null} busy={busy === "all"} onClick={() => open("all", list)}>
+              {t("reopenAll")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="details-note">{t("reopenHint")}</p>
+      <List
+        tall
+        label={t("reopen")}
+        columns={[
+          { id: "what", width: "minmax(0, 2fr)" },
+          { id: "account", width: "minmax(0, 1fr)", from: 600 },
+          { id: "open", width: "minmax(96px, auto)", end: true },
+        ]}
+      >
+        {list.map((item) => {
+          const title = shown(item.title) || t("untitled");
+          const account = accounts.find((a) => a.id === item.accountId);
+          return (
+            <Line
+              key={`${item.accountId} ${item.id}`}
+              name={`${t("showTalk")}: ${title}`}
+              open={() => go({ name: "talks", id: item.id })}
+            >
+              <Cell>
+                <SquareTerminal className="line-icon" />
+                <span className="two-rows">
+                  <span>
+                    <strong title={title}>{title}</strong>
+                  </span>
+                  <span>
+                    <small className="place" title={shown(item.folder)}>
+                      {projectOf(state.projects, item.folder)?.name ?? folderName(item.folder)}
+                    </small>
+                  </span>
+                </span>
+              </Cell>
+              <Cell from={600}>
+                {account && (
+                  <>
+                    <Letter name={account.name} hue={account.color} />
+                    <span title={account.name}>{account.name}</span>
+                  </>
+                )}
+              </Cell>
+              <Cell end>
+                <Button
+                  small
+                  aria-label={`${t("reopenOne")}: ${title}`}
+                  disabled={!ready || busy !== null}
+                  busy={busy === item.id}
+                  onClick={() => open(item.id, [item])}
+                >
+                  {t("reopenOne")}
+                </Button>
+              </Cell>
+            </Line>
+          );
+        })}
+      </List>
+    </Group>
   );
 }
 

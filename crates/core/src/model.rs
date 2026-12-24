@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::again::Again;
 use crate::alerts::{is_past, Alert};
 use crate::switch::Mode;
 use crate::tasks::Task;
@@ -562,6 +563,8 @@ pub struct Snapshot {
     pub running: Vec<String>,
     /// Those that wait for the user first, and those that ended last.
     pub tasks: Vec<Task>,
+    /// Conversations that were open in terminals when the computer or this app ended.
+    pub again: Vec<Again>,
 }
 
 /// What is known about the account an open app is signed in to.

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::model::{now, AgyInfo, AppAccount, Data, Model, Problem, Recovery, Result, Snapshot};
 use crate::signin::Session;
 use crate::tasks::Task;
-use crate::{accounts, agy, desktop, remote, switch, terminals};
+use crate::{accounts, again, agy, desktop, remote, switch, terminals};
 
 /// Marks a home created for a sign-in that has not finished yet.
 const PENDING: &str = ".pending-sign-in";
@@ -50,6 +50,8 @@ pub struct Store {
     pub unexplained: Mutex<Option<Problem>>,
     /// What agy works on, and what has ended lately.
     pub tasks: Mutex<Vec<Task>>,
+    /// Conversations in terminals, and those that can be opened again.
+    pub again: Mutex<again::Record>,
     /// Set when the saved data was damaged, until the user has seen it.
     pub recovery: Mutex<Option<Recovery>>,
 }
@@ -64,6 +66,7 @@ impl Store {
             data: Mutex::new(data),
             listener: Mutex::default(),
             tasks: Mutex::default(),
+            again: Mutex::default(),
             agy: Mutex::default(),
             newest_agy: Mutex::default(),
             installing: AtomicBool::default(),
@@ -207,10 +210,12 @@ impl Store {
         let missing = store.missing.lock().unwrap().iter().cloned().collect();
         let refreshing = store.refreshing.lock().unwrap().iter().cloned().collect();
         let tasks = store.tasks.lock().unwrap().clone();
+        let again = store.again.lock().unwrap().offered();
         let app = desktop::find(data.settings.app_path.as_deref(), &store.real_home)
             .map(|path| path.to_string_lossy().into_owned());
         Snapshot {
             unexplained,
+            again,
             tasks,
             missing,
             has_browser,
