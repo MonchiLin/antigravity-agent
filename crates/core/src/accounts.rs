@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::core::Core;
 use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Project, Quota, Result};
 use crate::share::{self, Shared};
+use crate::talks::State;
 use crate::{agy, alerts, desktop, git, history, proxy, switch, usage};
 
 /// The account whose folder the path is in. The innermost folder decides.
@@ -531,8 +532,18 @@ pub async fn refresh_due(app: &Core) {
     if app.store().data().settings.refresh_minutes == 0 || agy::ready(app).await.is_err() {
         return;
     }
+    // Google needs a moment to count what a task used, in seconds.
+    const COUNTED: u64 = 20;
     let due: Vec<String> = {
         let store = app.store();
+        let ended: Vec<(String, u64)> = store
+            .tasks
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|task| task.state == State::Idle)
+            .filter_map(|task| Some((task.account_id.clone(), task.changed? + COUNTED)))
+            .collect();
         let data = store.data();
         let minutes = data.settings.refresh_minutes;
         let attempts = store.attempts.lock().unwrap();
@@ -557,7 +568,15 @@ pub async fn refresh_due(app: &Core) {
                 // A limit that has just reset is worth another look at once.
                 let reset = a.quota.as_ref().is_some_and(Quota::has_reset);
                 let wait = if reset { wait.min(2) } else { wait };
-                now().saturating_sub(checked.max(tried)) >= wait * 60
+                // A task can have used up a good part of the quota since then.
+                let last = checked.max(tried);
+                let used = |(id, at): &(String, u64)| *id == a.id && *at > last && *at <= now();
+                let wait = if ended.iter().any(used) {
+                    wait.min(3)
+                } else {
+                    wait
+                };
+                now().saturating_sub(last) >= wait * 60
             })
             .map(|a| a.id.clone())
             .collect()
