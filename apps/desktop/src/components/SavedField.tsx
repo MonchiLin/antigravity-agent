@@ -12,6 +12,7 @@ export function SavedField({ value, required, lines, onSave, ...rest }: {
   lines?: number;
   onSave: (value: string) => void;
   type?: string;
+  inputMode?: "decimal";
   placeholder?: string;
   maxLength?: number;
 }) {

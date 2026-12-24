@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::core::Core;
-use crate::model::{now, Account, AccountEdit, Data, Problem, Quota, Result};
+use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Quota, Result};
 use crate::share::{self, Shared};
 use crate::{agy, alerts, desktop, git, history, proxy, switch, usage};
 
@@ -95,6 +95,7 @@ pub fn blank(id: &str, name: &str) -> Account {
         shared_mcp: Vec::new(),
         created_at: now(),
         plan: None,
+        price: None,
         credits: None,
         quota: None,
         alerts: Vec::new(),
@@ -179,6 +180,7 @@ pub fn edit(app: &Core, id: &str, edit: AccountEdit) -> Result<()> {
         account.color = edit.color.min(COLORS - 1);
         account.note = edit.note.trim().to_owned();
         account.tags = valid_tags(edit.tags);
+        account.price = edit.price.and_then(PlanPrice::valid);
         account.share_dev_config = edit.share_dev_config;
         account.share_ssh = edit.share_ssh;
         account.share_skills = edit.share_skills;

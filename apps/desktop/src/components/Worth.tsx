@@ -6,6 +6,47 @@ import { useShell } from "../shell";
 import { useUsed } from "../used";
 import { isGemini, weeksOf } from "../worth";
 
+const DAYS = 30;
+
+/** What the plan costs, and what the work of a month would have cost without it. */
+export function PlanWorth({ account, price: paid }: { account: Account; price: NonNullable<Account["price"]> }) {
+  const { t, language } = useI18n();
+  const { now } = useShell();
+  const prices = usePrices();
+  const used = useUsed();
+  const since = now / 1000 - DAYS * 86_400;
+  const { value, partly } = price(prices, used.filter((u) => u.accountId === account.id && u.at >= since));
+  // Both in the currency the user pays in.
+  const { money } = formats(language, paid.yuan ? prices.yuan : null);
+  const dollars = paid.yuan ? paid.amount / prices.yuan : paid.amount;
+  const times = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+  return (
+    <section className="worth" aria-label={t("planWorth")}>
+      <h3>{t("planWorth")}</h3>
+      <dl className="numbers">
+        <div>
+          <dt>{t("planPrice")}</dt>
+          <dd>{money(dollars)}</dd>
+        </div>
+        <div>
+          <dt>{t("planUsed", { n: DAYS })}</dt>
+          <dd title={partly ? t("costPart") : undefined}>
+            {money(value)}
+            {partly && "*"}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("planTimes")}</dt>
+          <dd>{t("times", { n: times.format(value / dollars) })}</dd>
+        </div>
+      </dl>
+      <p className="details-note">
+        {t("planWorthHint")} {partly && `* ${t("costPart")}`}
+      </p>
+    </section>
+  );
+}
+
 /** How much work each percent of the weekly quota was good for, week by week. */
 export function Worth({ account, points }: { account: Account; points: QuotaPoint[] }) {
   const { t, language } = useI18n();
