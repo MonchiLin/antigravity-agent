@@ -442,6 +442,8 @@ pub struct Tool {
     pub failed: Option<String>,
     /// The user stopped it or didn't allow it.
     pub stopped: bool,
+    /// The file it wrote, unless that is one of agy's own.
+    pub file: Option<String>,
     /// The parts of the file it replaced.
     pub changes: Vec<Change>,
 }
@@ -592,6 +594,7 @@ impl From<&Call> for Tool {
             about: call.about(),
             failed: None,
             stopped: false,
+            file: None,
             changes: Vec::new(),
         }
     }
@@ -701,6 +704,7 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
                         }
                     }
                     let tool = Tool {
+                        file: call.wrote().map(str::to_owned),
                         changes: call.changes(),
                         ..Tool::from(call)
                     };

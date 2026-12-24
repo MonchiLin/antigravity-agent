@@ -41,7 +41,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   backend,
   type Block,
@@ -488,6 +488,8 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
     };
   }, [talk.accountId, talk.place, talk.id, talk.changed]);
 
+  const written = useMemo(() => writtenIn(content?.blocks ?? []), [content]);
+
   if (!account) return null;
   const { short, exact, money } = formats(language, state.settings.yuan ? prices.yuan : null);
   const { sum, spent, known } = worthOf(prices, content?.tokens ?? []);
@@ -693,7 +695,12 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
         <Finding value={finding}>
           <ol className="said">
             {blocks.slice(hidden).map((block, i) => (
-              <Said key={hidden + i} block={block} shown={shown} helpers={!!content?.helpers} />
+              <Fragment key={hidden + i}>
+                <Said block={block} shown={shown} helpers={!!content?.helpers} />
+                {written.has(hidden + i) && (
+                  <Written files={written.get(hidden + i) ?? []} folder={talk.folder} shown={shown} />
+                )}
+              </Fragment>
             ))}
           </ol>
         </Finding>
@@ -797,6 +804,67 @@ function worthOf(prices: Prices, tokens: TalkTokens[]) {
     else spent += part;
   }
   return { sum, spent, known };
+}
+
+type WrittenFile = { path: string; changes: Tool["changes"] };
+
+/** The files agy wrote for each message of the user, by the last block that belongs to it. */
+function writtenIn(blocks: Block[]) {
+  const ends = new Map<number, WrittenFile[]>();
+  let files = new Map<string, WrittenFile>();
+  blocks.forEach((block, i) => {
+    for (const { file, failed, stopped, changes } of block.kind === "tools" ? block.tools : []) {
+      if (file === null || failed !== null || stopped) continue;
+      const known = files.get(file);
+      if (known) known.changes.push(...changes);
+      else files.set(file, { path: file, changes: [...changes] });
+    }
+    if (blocks[i + 1] && blocks[i + 1].kind !== "user") return;
+    if (files.size > 0) ends.set(i, [...files.values()]);
+    files = new Map();
+  });
+  return ends;
+}
+
+/** What agy changed for one message of the user, file by file. */
+function Written({ files, folder, shown }: {
+  files: WrittenFile[];
+  folder: string | null;
+  shown: (text: string) => string;
+}) {
+  const { t } = useI18n();
+  return (
+    <li data-kind="tools" className="written">
+      <span title={t("writtenHint")}>{t("writtenFor", { n: files.length })}</span>
+      <ul>
+        {files.map((file) => (
+          <WrittenLines key={file.path} file={file} folder={folder} shown={shown} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function WrittenLines({ file: { path, changes }, folder, shown }: {
+  file: WrittenFile;
+  folder: string | null;
+  shown: (text: string) => string;
+}) {
+  const [open, setOpen] = useState(false);
+  const name = shown(within(path, folder));
+  if (changes.length === 0) return <li title={shown(path)}>{name}</li>;
+  return (
+    <li>
+      <details className="fold" onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary title={shown(path)}>
+          <ChevronRight />
+          <span>{name}</span>
+          {changes.length > 1 && <small>×{changes.length}</small>}
+        </summary>
+        {open && <Diff changes={changes} shown={shown} />}
+      </details>
+    </li>
+  );
 }
 
 /** What agy used for one message of the user. */
