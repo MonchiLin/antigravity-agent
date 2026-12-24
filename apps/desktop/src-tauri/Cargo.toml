@@ -19,7 +19,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 antigravity-agent-cli.workspace = true
 antigravity-agent-core.workspace = true
-arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+arboard = { version = "3", default-features = false, features = ["image-data", "wayland-data-control"] }
 # As the updater has them, so nothing is added to the program.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }

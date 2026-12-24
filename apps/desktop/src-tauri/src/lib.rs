@@ -898,15 +898,40 @@ async fn open_changed_file(
 /// Runs on the main thread, because on Linux the text is gone with its owner.
 #[tauri::command]
 fn copy_text(app: AppHandle, text: String) -> Result<()> {
-    let shell = shell(&app);
+    copy(&app, |clipboard| clipboard.set_text(text))
+}
+
+/// Gets the points of the picture, four bytes for each, and how wide it is as a header.
+#[tauri::command]
+fn copy_picture(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<()> {
+    let wrong = || Problem::new("copy_failed");
+    let tauri::ipc::InvokeBody::Raw(points) = request.body() else {
+        return Err(wrong());
+    };
+    let width = request.headers().get("width");
+    let width: usize = width
+        .and_then(|width| width.to_str().ok()?.parse().ok())
+        .filter(|width| *width > 0 && !points.is_empty() && points.len() % (width * 4) == 0)
+        .ok_or_else(wrong)?;
+    let picture = arboard::ImageData {
+        width,
+        height: points.len() / (width * 4),
+        bytes: points.into(),
+    };
+    copy(&app, |clipboard| clipboard.set_image(picture))
+}
+
+fn copy(
+    app: &AppHandle,
+    set: impl FnOnce(&mut arboard::Clipboard) -> std::result::Result<(), arboard::Error>,
+) -> Result<()> {
+    let shell = shell(app);
     let mut clipboard = shell.clipboard.lock().unwrap();
     if clipboard.is_none() {
         *clipboard = Some(arboard::Clipboard::new().map_err(|e| Problem::with("copy_failed", e))?);
     }
     match clipboard.as_mut() {
-        Some(clipboard) => clipboard
-            .set_text(text)
-            .map_err(|e| Problem::with("copy_failed", e)),
+        Some(clipboard) => set(clipboard).map_err(|e| Problem::with("copy_failed", e)),
         None => Ok(()),
     }
 }
@@ -1248,6 +1273,18 @@ async fn save_table(path: String, text: String) -> Result<()> {
 }
 
 #[tauri::command]
+async fn save_picture(path: String, png: Vec<u8>) -> Result<()> {
+    let path = Path::new(&path);
+    let named = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    if !named || !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err(Problem::new("table_failed"));
+    }
+    std::fs::write(path, png).map_err(|e| Problem::with("table_failed", e))
+}
+
+#[tauri::command]
 async fn save_backup(app: AppHandle, path: String) -> Result<()> {
     backup::save(core(&app), Path::new(&path))
 }
@@ -1470,6 +1507,7 @@ pub fn run() {
             open_in_editor,
             open_changed_file,
             copy_text,
+            copy_picture,
             save_settings,
             detect_agy,
             report,
@@ -1500,6 +1538,7 @@ pub fn run() {
             open_data_folder,
             open_release_notes,
             save_table,
+            save_picture,
             save_backup,
             restore_backup,
             dismiss_recovery,

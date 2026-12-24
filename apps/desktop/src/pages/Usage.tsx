@@ -11,11 +11,12 @@ import {
   TextField,
 } from "@antigravity-agent/ui";
 import { save as pickTarget } from "@tauri-apps/plugin-dialog";
-import { AppWindow, Download } from "lucide-react";
+import { AppWindow, Download, Image } from "lucide-react";
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Problem, toProblem, type Used } from "../backend";
 import { Bars, grouped, later, periods, sumOf } from "../components/Bars";
 import { HeatMap } from "../components/HeatMap";
+import { Review } from "../components/Review";
 import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
 import { useI18n } from "../i18n";
@@ -205,6 +206,10 @@ export function Usage({ folder: inside }: { folder?: string }) {
     }
   };
 
+  const [review, setReview] = useState(false);
+  const day = new Intl.DateTimeFormat(language, { year: "numeric", month: "short", day: "numeric" });
+  const known = active.some(({ id }) => id === account);
+
   const partly = (price: { value: number; partly: boolean }) =>
     price.value > 0 || !price.partly ? money(price.value) : "–";
 
@@ -212,9 +217,14 @@ export function Usage({ folder: inside }: { folder?: string }) {
     <Page
       title={t("usage")}
       actions={
-        <Button icon={<Download />} disabled={all(total) === 0} onClick={exportTable}>
-          {t("exportCsv")}
-        </Button>
+        <>
+          <Button icon={<Image />} disabled={all(total) === 0} onClick={() => setReview(true)}>
+            {t("reviewOpen")}
+          </Button>
+          <Button icon={<Download />} disabled={all(total) === 0} onClick={exportTable}>
+            {t("exportCsv")}
+          </Button>
+        </>
       }
     >
       <div className="filters">
@@ -287,6 +297,26 @@ export function Usage({ folder: inside }: { folder?: string }) {
         )}
       </div>
       {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}
+      {review && all(total) > 0 && (
+        <Review
+          used={view.inside}
+          period={[
+            day.formatRange(from, to),
+            // Whose they are stays a secret, but not that something is left out.
+            known && t("reviewOneAccount"),
+            folder && t("reviewOneProject"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          price={partly(spent)}
+          notes={[
+            t("reviewCost", { date: prices.checked }),
+            ...(spent.partly ? [t("reviewPart")] : []),
+          ]}
+          projectName={(u) => nameOf(folderKey(u), u.folder)}
+          onClose={() => setReview(false)}
+        />
+      )}
       {!used && !problem && <p className="page-note">{t("loading")}</p>}
       {used && all(total) === 0 && <Empty title={t("usageNone")}>{t("usageHint")}</Empty>}
       {used && all(total) > 0 && (
