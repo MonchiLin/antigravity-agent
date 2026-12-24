@@ -10,7 +10,7 @@
 const PRICES: [RegExp, [number, number, number]][] = [
   [/^gemini-4-carbon(-|$)/, [4, 0.2, 20]],
   [/^gemini-4-neon(-|$)/, [3, 0.15, 15]],
-  [/^gemini-helium(-|$)/, [1.5, 0.075, 7.5]],
+  [/^gemini-(4-)?helium(-|$)/, [1.5, 0.075, 7.5]],
   [/^gemini-4-hydrogen(-|$)/, [1.5, 0.075, 7.5]],
   [/^claude-opus-5-5(-|$)/, [4, 0.2, 20]],
   [/^claude-sonnet-5-5(-|$)/, [2, 0.1, 10]],
