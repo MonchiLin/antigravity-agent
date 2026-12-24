@@ -127,6 +127,12 @@
   stroke: var(--ui-edge);
 }
 
+.ui-curve-even {
+  stroke: var(--ui-soft);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
 .ui-curve :is(.ui-curve-past, .ui-curve-ahead) {
   stroke: var(--level);
   stroke-width: 2;

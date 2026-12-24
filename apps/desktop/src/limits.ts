@@ -54,6 +54,26 @@ export function lowestDaily(points: Point[]): Point[] {
   return [...days.values()];
 }
 
+const WEEK = 7 * DAY;
+
+/** What would be left of a weekly limit at a time if all of it were used evenly. Nothing
+ * outside of its week. */
+export function evenAt(bucket: Bucket, at: number): number | null {
+  const reset = bucket.window === "weekly" ? resetTime(bucket) : null;
+  if (reset === null || at > reset || at < reset - WEEK) return null;
+  return (reset - at) / WEEK;
+}
+
+/** The line of even use, as far as it is between these times. */
+export function evenLine(bucket: Bucket, start: number, end: number): Point[] {
+  const reset = resetTime(bucket);
+  if (reset === null) return [];
+  return [Math.max(start, reset - WEEK), Math.min(end, reset)].flatMap((at) => {
+    const left = evenAt(bucket, at);
+    return left === null ? [] : [{ at, left }];
+  });
+}
+
 /** What will be left at the recent pace, until `end`. Nothing while the pace isn't known. */
 export function aheadOf(bucket: Bucket, now: number, end: number): Point[] {
   if (bucket.pace === null || bucket.pace === undefined) return [];
