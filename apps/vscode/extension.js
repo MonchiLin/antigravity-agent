@@ -83,6 +83,8 @@ const windowName = (name) => ({ weekly: t("Weekly"), "5h": t("5-hour") })[name] 
 
 function limitText(limit) {
   const name = [limit.models, windowName(limit.window)].filter(Boolean).join(" · ");
+  // Older versions of the app don't say this.
+  if (limit.weekUsedUp) return `${name}: ${t("Weekly limit used up")}`;
   if (limit.remaining === null) return `${name}: ${t("Reset since the last check")}`;
   const parts = [t("{0}: {1}% left", name, percent(limit.remaining))];
   if (limit.resetsAt) parts.push(t("resets {0}", when(Date.parse(limit.resetsAt) / 1000)));

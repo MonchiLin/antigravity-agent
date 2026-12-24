@@ -6,7 +6,7 @@ import { backend, type Problem, type Project, type State, type Task, toProblem }
 import { describe, I18n, moment, resolveLanguage, translator } from "./i18n";
 import { mainLimits, resetTime } from "./limits";
 import { hide } from "./privacy";
-import { needsUser, percent, visibleQuota, wasReset } from "./quota";
+import { isBlocked, needsUser, percent, visibleQuota, wasReset } from "./quota";
 import { toolName, waiting } from "./tasks";
 
 const RECENT = 4;
@@ -176,12 +176,12 @@ export function Panel() {
                     ) : (
                       <>
                         <Cell end>
-                          {short && !wasReset(short) ? (
+                          {short && !wasReset(short) && !isBlocked(quota, short) ? (
                             <span className="value" data-level={levelOf(short.remaining)} data-faded="">
                               {percent(short.remaining)}
                             </span>
                           ) : (
-                            <span title={t(short ? "resetNow" : "noLimit")}>–</span>
+                            <span title={t(!short ? "noLimit" : wasReset(short) ? "resetNow" : "weekUsedUp")}>–</span>
                           )}
                         </Cell>
                         <Cell>

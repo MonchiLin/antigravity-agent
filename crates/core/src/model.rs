@@ -141,6 +141,9 @@ pub struct Quota {
     pub updated_at: u64,
 }
 
+/// Less than this is shown as 0%.
+pub const USED_UP: f64 = 0.01;
+
 impl Quota {
     /// Only the groups of models the user cares about. Others keep being saved,
     /// so changing the choice shows them at once.
@@ -178,6 +181,19 @@ impl Quota {
 pub struct QuotaGroup {
     pub name: String,
     pub buckets: Vec<QuotaBucket>,
+}
+
+impl QuotaGroup {
+    /// Whether the limit can't be used, whatever is left of it, because the weekly one of
+    /// the same models is used up.
+    pub fn is_blocked(&self, bucket: &QuotaBucket) -> bool {
+        bucket.window != "weekly"
+            && self.buckets.iter().any(|week| {
+                week.window == "weekly"
+                    && week.remaining < USED_UP
+                    && !is_past(week.resets_at.as_deref())
+            })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

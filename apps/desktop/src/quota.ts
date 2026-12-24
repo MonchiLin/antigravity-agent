@@ -7,6 +7,14 @@ export const LOW = 0.25;
 export const wasReset = (bucket: Bucket) =>
   bucket.resetsAt !== null && Date.parse(bucket.resetsAt) <= Date.now();
 
+/** Whether a limit can't be used, whatever is left of it, because the weekly one of the
+ * same models is used up. The same rule as in the core. */
+export const isBlocked = (quota: Quota | null, bucket: Bucket) =>
+  bucket.window !== "weekly" &&
+  !!quota?.groups
+    .find(({ buckets }) => buckets.includes(bucket))
+    ?.buckets.some((week) => week.window === "weekly" && percent(week.remaining) < 1 && !wasReset(week));
+
 /** Only the quota the user wants to see. An account that has no other models keeps
  * what it has. */
 export function visibleQuota({ quota }: Account, hiddenModels: string[]): Quota | null {
