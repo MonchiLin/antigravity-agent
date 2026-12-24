@@ -438,6 +438,24 @@
   margin: 0;
 }
 
+.worth {
+  display: grid;
+  gap: 8px;
+  padding-top: 20px;
+}
+
+.worth h3 {
+  margin: 0;
+  font: var(--ui-text-title);
+}
+
+.worth caption {
+  padding: 4px 0;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  text-align: start;
+}
+
 .permission-add {
   display: grid;
   grid-template-columns: 1fr 1fr;
