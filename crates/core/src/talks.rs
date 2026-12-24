@@ -387,7 +387,7 @@ fn varint(data: &[u8]) -> Option<(u64, &[u8])> {
     None
 }
 
-fn part(mut data: &[u8], wanted: u64) -> Option<&[u8]> {
+pub(crate) fn part(mut data: &[u8], wanted: u64) -> Option<&[u8]> {
     while !data.is_empty() {
         let (key, value, rest) = field(data)?;
         if let (true, Some(Value::Bytes(bytes))) = (key == wanted, value) {
@@ -398,7 +398,7 @@ fn part(mut data: &[u8], wanted: u64) -> Option<&[u8]> {
     None
 }
 
-fn number(mut data: &[u8], wanted: u64) -> Option<u64> {
+pub(crate) fn number(mut data: &[u8], wanted: u64) -> Option<u64> {
     while !data.is_empty() {
         let (key, value, rest) = field(data)?;
         if let (true, Some(Value::Number(number))) = (key == wanted, value) {

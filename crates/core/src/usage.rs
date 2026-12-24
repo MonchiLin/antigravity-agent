@@ -14,6 +14,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::talks::{self, Place};
+use crate::tasks;
 
 /// All time zones differ by a multiple of this, so the page can make local days.
 const QUARTER: i64 = 15 * 60;
@@ -36,6 +37,13 @@ pub struct Used {
     pub input: u64,
     pub cached: u64,
     pub output: u64,
+    /// The answers agy saved the times of. The numbers below are only about them.
+    pub timed: u64,
+    /// Until the first token came, all together, in milliseconds.
+    pub waited: u64,
+    /// Until the answers were complete, all together, in milliseconds.
+    pub took: u64,
+    pub timed_output: u64,
 }
 
 #[derive(Deserialize)]
@@ -81,7 +89,7 @@ pub fn keep(home: &Path, ids: &[String]) -> io::Result<()> {
     let mut text = String::new();
     for id in ids {
         let folder = data.join("brain").join(id);
-        let answers = read(&folder);
+        let answers = read(&folder, true);
         if answers.is_empty() {
             continue;
         }
@@ -134,6 +142,15 @@ struct Tokens {
     input: u64,
     cached: u64,
     output: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    times: Option<Times>,
+}
+
+/// How long an answer took, in milliseconds.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Times {
+    first_token: u64,
+    whole: u64,
 }
 
 /// Where conversations are that don't belong to an account of this app. The transcripts
@@ -230,7 +247,11 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
             .flatten()
         {
             let id = entry.file_name().to_string_lossy().into_owned();
-            found.push((id, made(&entry.path()), read(&entry.path())));
+            found.push((
+                id,
+                made(&entry.path()),
+                read(&entry.path(), !is_other(owner)),
+            ));
         }
         if data.ends_with(Place::Terminal.data()) && !is_other(owner) {
             for gone in deleted(data) {
@@ -254,6 +275,7 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
                 answers
                     .entry((id.clone(), answer.step, at))
                     .and_modify(|old| {
+                        old.answer.times = old.answer.times.or(answer.times);
                         let better = match (is_other(owner), is_other(old.owner)) {
                             (true, false) => false,
                             (false, true) => true,
@@ -269,7 +291,7 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
         }
     }
 
-    let mut sums: BTreeMap<(i64, &str, String, bool, String), [u64; 3]> = BTreeMap::new();
+    let mut sums: BTreeMap<(i64, &str, String, bool, String), [u64; 7]> = BTreeMap::new();
     for ((conversation, _, at), counted) in answers {
         let answer = counted.answer;
         let quarter = at - at.rem_euclid(QUARTER);
@@ -283,21 +305,29 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
         sum[0] += answer.input;
         sum[1] += answer.cached;
         sum[2] += answer.output;
+        if let Some(times) = answer.times {
+            sum[3] += 1;
+            sum[4] += times.first_token;
+            sum[5] += times.whole;
+            sum[6] += answer.output;
+        }
     }
     sums.into_iter()
-        .map(
-            |((at, owner, conversation, helper, model), [input, cached, output])| Used {
-                account_id: owner.to_owned(),
-                folder: folders.get(&conversation).cloned(),
-                conversation_id: conversation,
-                helper,
-                model,
-                at,
-                input,
-                cached,
-                output,
-            },
-        )
+        .map(|((at, owner, conversation, helper, model), sum)| Used {
+            account_id: owner.to_owned(),
+            folder: folders.get(&conversation).cloned(),
+            conversation_id: conversation,
+            helper,
+            model,
+            at,
+            input: sum[0],
+            cached: sum[1],
+            output: sum[2],
+            timed: sum[3],
+            waited: sum[4],
+            took: sum[5],
+            timed_output: sum[6],
+        })
         .collect()
 }
 
@@ -333,35 +363,108 @@ fn made(folder: &Path) -> i64 {
         .map_or(0, |d| d.as_secs().cast_signed())
 }
 
-/// What a transcript said when it had this size and time. Most of them never change
-/// again, and reading hundreds of them takes seconds.
-type Known = HashMap<PathBuf, ((u64, Option<SystemTime>), Arc<[Tokens]>)>;
+/// The size of a file and when it was changed.
+type Stamp = Option<(u64, Option<SystemTime>)>;
+
+fn stamp(file: &Path) -> Stamp {
+    let meta = fs::metadata(file).ok()?;
+    // Reading a database leaves an empty file behind.
+    (meta.len() > 0).then(|| (meta.len(), meta.modified().ok()))
+}
+
+/// What a transcript said when it and the database of the conversation were like this.
+/// Most of them never change again, and reading hundreds of them takes seconds.
+type Known = HashMap<PathBuf, ([Stamp; 3], Arc<[Tokens]>)>;
 static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
 
-fn read(folder: &Path) -> Arc<[Tokens]> {
+/// The answers of a conversation, with their times if it is one of this app's accounts.
+/// Reading a database can leave files next to it, which has no place in the folders of
+/// other programs.
+fn read(folder: &Path, own: bool) -> Arc<[Tokens]> {
     let logs = folder.join(".system_generated/logs");
     let found = ["transcript_full.jsonl", "transcript.jsonl"]
         .iter()
         .find_map(|name| {
             let path = logs.join(name);
-            let file = File::open(&path).ok()?;
-            let meta = file.metadata().ok()?;
-            Some((path, file, (meta.len(), meta.modified().ok())))
+            Some((File::open(&path).ok()?, path))
         });
-    let Some((path, file, stamp)) = found else {
+    let Some((file, path)) = found else {
         return Arc::from([]);
     };
+    let database = database(folder).filter(|_| own);
+    // New steps are in the second file of the database at first.
+    let log = database.as_ref().map(|file| file.with_extension("db-wal"));
+    let stamps = [
+        stamp(&path),
+        database.as_deref().and_then(stamp),
+        log.as_deref().and_then(stamp),
+    ];
     let known = |all: &Known| {
         all.get(&path)
-            .filter(|(old, _)| *old == stamp)
+            .filter(|(old, _)| *old == stamps)
             .map(|(_, tokens)| tokens.clone())
     };
     if let Some(tokens) = known(&KNOWN.lock().unwrap()) {
         return tokens;
     }
-    let tokens: Arc<[Tokens]> = answers(file).into();
-    KNOWN.lock().unwrap().insert(path, (stamp, tokens.clone()));
+    let mut tokens = answers(file);
+    if let (false, Some(database)) = (tokens.is_empty(), database) {
+        let times = times(&database).unwrap_or_default();
+        for answer in &mut tokens {
+            // After going back in a conversation, a step can have the number of another one.
+            answer.times = times
+                .get(&answer.step)
+                .filter(|(asked, _)| asked.abs_diff(answer.at) <= 2)
+                .map(|(_, times)| *times);
+        }
+    }
+    let tokens: Arc<[Tokens]> = tokens.into();
+    KNOWN.lock().unwrap().insert(path, (stamps, tokens.clone()));
     tokens
+}
+
+/// The database of the conversation that has this folder in `brain`.
+fn database(folder: &Path) -> Option<PathBuf> {
+    let id = folder.file_name()?.to_str()?;
+    let data = folder.parent()?.parent()?;
+    Some(data.join(format!("conversations/{id}.db")))
+}
+
+/// When the answers of a conversation were asked for and how long they took, by their step.
+fn times(database: &Path) -> rusqlite::Result<HashMap<u64, (i64, Times)>> {
+    /// agy's number for a step with an answer of the model.
+    const ANSWER: u8 = 15;
+    let db = tasks::open(database)?;
+    let mut query = db.prepare("select idx, metadata from steps where step_type = ?1")?;
+    let rows = query.query_map([ANSWER], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?))
+    })?;
+    Ok(rows
+        .flatten()
+        .filter_map(|(step, notes)| Some((step.try_into().ok()?, times_in(&notes)?)))
+        .collect())
+}
+
+/// From the notes agy keeps about a step.
+fn times_in(notes: &[u8]) -> Option<(i64, Times)> {
+    const ASKED: u64 = 1;
+    const FIRST_TOKEN: u64 = 6;
+    const COMPLETE: u64 = 7;
+    /// The computer was probably asleep in between, or the numbers mean something else.
+    const TOO_LONG: u64 = 15 * 60 * 1000;
+    let at = |wanted| {
+        let time = talks::part(notes, wanted)?;
+        // A whole second has no second number.
+        let nanos = talks::number(time, 2).unwrap_or(0);
+        Some(talks::number(time, 1)?.checked_mul(1000)? + nanos / 1_000_000)
+    };
+    let (asked, first, complete) = (at(ASKED)?, at(FIRST_TOKEN)?, at(COMPLETE)?);
+    let times = Times {
+        first_token: first.checked_sub(asked)?,
+        whole: complete.checked_sub(asked)?,
+    };
+    let sound = first <= complete && times.whole > 0 && times.whole <= TOO_LONG;
+    sound.then_some(((asked / 1000).cast_signed(), times))
 }
 
 fn answers(file: File) -> Vec<Tokens> {
@@ -386,6 +489,7 @@ fn answers(file: File) -> Vec<Tokens> {
                 input,
                 cached: answer.cache_read_tokens,
                 output: answer.output_tokens,
+                times: None,
             });
         }
     }
