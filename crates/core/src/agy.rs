@@ -577,10 +577,18 @@ fn hide_part(part: &str, hide_next: &mut bool) -> String {
 fn account_proxy(app: &Core, home: &Path) -> Vec<(&'static str, OsString)> {
     let store = app.store();
     let data = store.data();
-    data.accounts
+    let known = data
+        .accounts
         .iter()
-        .find(|account| store.account_home(&account.id) == home)
-        .map(|account| proxy::environment(&account.proxy))
+        .find(|account| store.account_home(&account.id) == home);
+    if let Some(account) = known {
+        return proxy::environment(&account.proxy);
+    }
+    // One that is being added has its proxy from the first call on.
+    let id = home.file_name().unwrap_or_default().to_string_lossy();
+    let new = store.new_proxies.lock().unwrap();
+    new.get(id.as_ref())
+        .map(|proxy| proxy::environment(proxy))
         .unwrap_or_default()
 }
 

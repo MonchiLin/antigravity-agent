@@ -2,8 +2,12 @@ import { Button, Dialog, Spinner, TextField } from "@antigravity-agent/ui";
 import { ChevronRight, Copy, ExternalLink, Globe, Monitor } from "lucide-react";
 import { type FormEvent, useContext, useId, useState } from "react";
 import { type Account, backend, type Problem, toProblem } from "../backend";
-import { useI18n } from "../i18n";
+import { describe, useI18n } from "../i18n";
+import { Privacy } from "../privacy";
 import { HelpLink, Notify, ProblemNote } from "./ui";
+
+/** Another connection may help with these. */
+const UNREACHED = ["network", "proxy", "timeout"];
 
 export function SignInDialog({
   account,
@@ -15,7 +19,10 @@ export function SignInDialog({
 }) {
   const { t } = useI18n();
   const notify = useContext(Notify);
+  const hidden = useContext(Privacy);
   const [name, setName] = useState(account?.name ?? "");
+  const [proxy, setProxy] = useState("");
+  const [proxyOpen, setProxyOpen] = useState(false);
   const [session, setSession] = useState<{ sessionId: string; url: string } | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"local" | "google" | "finish" | null>(null);
@@ -24,15 +31,21 @@ export function SignInDialog({
 
   const form = useId();
 
+  const fail = (error: unknown) => {
+    const problem = toProblem(error);
+    setProblem(problem);
+    if (problem.code === "proxy_invalid" || UNREACHED.includes(problem.code)) setProxyOpen(true);
+  };
+
   const useLocal = async () => {
     setBusy("local");
     setProblem(null);
     try {
-      await backend.importLocalSignIn(name);
+      await backend.importLocalSignIn(name, proxy);
       onClose();
       notify({ text: t("accountAdded") });
     } catch (error) {
-      setProblem(toProblem(error));
+      fail(error);
       setBusy(null);
     }
   };
@@ -42,9 +55,9 @@ export function SignInDialog({
     setBusy("google");
     setProblem(null);
     try {
-      setSession(await backend.startSignIn(account?.id ?? null, name));
+      setSession(await backend.startSignIn(account?.id ?? null, name, proxy));
     } catch (error) {
-      setProblem(toProblem(error));
+      fail(error);
     }
     setBusy(null);
   };
@@ -61,7 +74,7 @@ export function SignInDialog({
       return;
     } catch (error) {
       // agy accepts one code per link, so go back and get a new link.
-      setProblem(toProblem(error));
+      fail(error);
       setSession(null);
       setCode("");
       setCopied(false);
@@ -75,6 +88,7 @@ export function SignInDialog({
   };
 
   const nameless = !account && !name.trim();
+  const wrongProxy = problem?.code === "proxy_invalid" ? describe(t, problem) : undefined;
   return (
     <Dialog
       title={account ? t("signInAgain") : t("addAccount")}
@@ -101,7 +115,7 @@ export function SignInDialog({
         )
       }
     >
-      {problem && <ProblemNote problem={problem} />}
+      {problem && !wrongProxy && <ProblemNote problem={problem} />}
       <HelpLink problem={problem} accountId={null} onProblem={setProblem} />
       {!session ? (
         <form id={form} className="dialog-form" onSubmit={start}>
@@ -117,6 +131,28 @@ export function SignInDialog({
                 placeholder={t("namePlaceholder")}
                 onChange={(event) => setName(event.target.value)}
               />
+              <details
+                className="fold"
+                open={proxyOpen}
+                onToggle={(event) => setProxyOpen(event.currentTarget.open)}
+              >
+                <summary>
+                  <ChevronRight />
+                  <span>{t("proxy")}</span>
+                </summary>
+                <TextField
+                  hideLabel
+                  label={t("proxy")}
+                  hint={t("proxyNewHint")}
+                  error={wrongProxy}
+                  // Addresses can hold a password.
+                  type={hidden ? "password" : "text"}
+                  maxLength={500}
+                  placeholder="http://127.0.0.1:7890"
+                  value={proxy}
+                  onChange={(event) => setProxy(event.target.value)}
+                />
+              </details>
               <div className="ways">
                 <button type="submit" disabled={busy !== null || nameless}>
                   <Globe />

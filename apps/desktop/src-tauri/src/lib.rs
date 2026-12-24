@@ -54,13 +54,15 @@ async fn start_sign_in(
     app: AppHandle,
     account_id: Option<String>,
     name: String,
+    proxy: String,
 ) -> Result<signin::Started> {
-    sign_in_result(&app, signin::start(core(&app), account_id, name).await)
+    let started = signin::start(core(&app), account_id, name, &proxy).await;
+    sign_in_result(&app, started)
 }
 
 #[tauri::command]
-async fn import_local_sign_in(app: AppHandle, name: String) -> Result<String> {
-    sign_in_result(&app, local::import(core(&app), &name).await)
+async fn import_local_sign_in(app: AppHandle, name: String, proxy: String) -> Result<String> {
+    sign_in_result(&app, local::import(core(&app), &name, &proxy).await)
 }
 
 #[tauri::command]

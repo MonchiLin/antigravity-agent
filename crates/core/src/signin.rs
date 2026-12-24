@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::core::Core;
 use crate::model::{Problem, Result};
-use crate::{accounts, agy, desktop, history};
+use crate::{accounts, agy, desktop, history, proxy};
 
 pub struct Session {
     id: String,
@@ -31,7 +31,13 @@ pub struct Started {
     url: String,
 }
 
-pub async fn start(app: &Core, account_id: Option<String>, name: String) -> Result<Started> {
+/// The proxy is for a new account. One that is signed in again has its own already.
+pub async fn start(
+    app: &Core,
+    account_id: Option<String>,
+    name: String,
+    proxy: &str,
+) -> Result<Started> {
     cancel(app).await;
     let binary = agy::ready(app).await?;
     let (account_id, new_name) = match account_id {
@@ -45,7 +51,10 @@ pub async fn start(app: &Core, account_id: Option<String>, name: String) -> Resu
         ),
     };
     let home = match new_name {
-        Some(_) => app.store().create_pending_home(&account_id)?,
+        Some(_) => {
+            let proxy = proxy::valid(proxy)?;
+            app.store().create_pending_home(&account_id, &proxy)?
+        }
         None => app.store().account_home(&account_id),
     };
 

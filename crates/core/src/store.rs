@@ -40,6 +40,9 @@ pub struct Store {
     /// Accounts whose desktop app is open.
     pub running: Mutex<HashSet<String>>,
     pub sign_in: tokio::sync::Mutex<Option<Session>>,
+    /// The proxy of each account that is being added. It isn't written down before the
+    /// account is there, because it can hold a password.
+    pub new_proxies: Mutex<HashMap<String, String>>,
     /// Google's page for the problem that ended the last sign-in.
     pub sign_in_link: Mutex<Option<String>>,
     /// Projects whose folder isn't there at the moment.
@@ -72,6 +75,7 @@ impl Store {
             refreshing: Mutex::default(),
             attempts: Mutex::default(),
             plan_checks: Mutex::default(),
+            new_proxies: Mutex::default(),
             app_accounts: Mutex::default(),
             running: Mutex::default(),
             sign_in: tokio::sync::Mutex::default(),
@@ -100,20 +104,24 @@ impl Store {
         create_private_dir(&self.account_home(id)).map_err(|e| Problem::with("storage", e))
     }
 
-    pub fn create_pending_home(&self, id: &str) -> Result<PathBuf> {
+    pub fn create_pending_home(&self, id: &str, proxy: &str) -> Result<PathBuf> {
         let home = self.account_home(id);
         create_private_dir(&home)
             .and_then(|()| fs::write(home.join(PENDING), ""))
             .map_err(|e| Problem::with("storage", e))?;
+        let mut proxies = self.new_proxies.lock().unwrap();
+        proxies.insert(id.to_owned(), proxy.to_owned());
         Ok(home)
     }
 
     pub fn confirm_home(&self, id: &str) {
+        self.new_proxies.lock().unwrap().remove(id);
         let _ = fs::remove_file(self.account_home(id).join(PENDING));
     }
 
     /// Only touches homes that still carry the pending marker.
     pub fn discard_pending_home(&self, id: &str) {
+        self.new_proxies.lock().unwrap().remove(id);
         let home = self.account_home(id);
         if home.join(PENDING).is_file() {
             let _ = fs::remove_dir_all(home);
