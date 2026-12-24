@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Prices } from "./prices";
 
 export type Problem = { code: string; detail: string | null };
 
@@ -122,6 +123,8 @@ export type Settings = {
   refreshMinutes: number;
   /** On a Mac, the account whose quota is in the menu bar, "recent" for the one used last. */
   menuBar: string | null;
+  /** Prices are in Chinese yuan instead of US dollars. */
+  yuan: boolean;
   quotaAlerts: boolean;
   /** What is left in percent when a notification comes, first and last. Zero is off. */
   alertLevels: [number, number];
@@ -379,6 +382,7 @@ export const backend = {
   listCommits: (id: string) => invoke<Commit[] | null>("list_commits", { id }),
   /** What a commit changed, or without one what isn't committed yet. */
   listChanges: (id: string, commit: string | null) => invoke<Changes | null>("list_changes", { id, commit }),
+  listPrices: () => invoke<Prices>("list_prices"),
   tokenUsage: () => invoke<Used[]>("token_usage"),
   searchConversations: (text: string) => invoke<Found[]>("search_conversations", { text }),
   showTerminal: (accountId: string, id: string) =>

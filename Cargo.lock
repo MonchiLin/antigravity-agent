@@ -49,6 +49,8 @@ dependencies = [
  "antigravity-agent-core",
  "arboard",
  "notify-rust",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",

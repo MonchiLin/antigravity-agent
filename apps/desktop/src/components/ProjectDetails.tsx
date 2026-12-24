@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { backend, type Changes as Found, type Commit, isRemote, type Project, type Talk, type Used } from "../backend";
 import { add, all, dayOf, formats, hits, none, price } from "../format";
 import { ago, useI18n } from "../i18n";
+import { usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { changedAt, plainPath, useTalks } from "../talks";
@@ -131,7 +132,7 @@ function Commited({ project, id }: { project: Project; id: string }) {
 function Work({ project, used }: { project: Project; used: Used[] }) {
   const { t, language } = useI18n();
   const shown = usePrivate();
-  const { accounts, go } = useShell();
+  const { accounts, state, go } = useShell();
   const { talks } = useTalks();
   const [commits, setCommits] = useState<Commit[] | null>(null);
   /** What isn't committed yet. */
@@ -173,10 +174,11 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
     return list.sort((a, b) => b.at - a.at);
   }, [talks, commits, accounts, path]);
 
-  const { short, exact, money, share } = formats(language);
+  const prices = usePrices();
+  const { short, exact, money, share } = formats(language, state.settings.yuan ? prices.yuan : null);
   const sum = none();
   for (const item of mine) add(sum, item);
-  const spent = price(mine);
+  const spent = price(prices, mine);
   const rate = hits(sum);
   const count = (wanted: Event["kind"]) => events.filter((e) => e.kind === wanted).length;
   const mixed = count("talk") > 0 && count("commit") > 0;
@@ -207,7 +209,7 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
             </div>
             <div>
               <dt>{t("cost")}</dt>
-              <dd title={spent.partly ? t("costPart") : t("costHint")}>
+              <dd title={spent.partly ? t("costPart") : t("costHint", { date: prices.checked })}>
                 {money(spent.value)}
                 {spent.partly && "*"}
               </dd>

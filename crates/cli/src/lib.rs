@@ -184,11 +184,11 @@ struct Sum {
 }
 
 impl Sum {
-    fn add(&mut self, model: &str, [input, cached, output]: [u64; 3]) {
+    fn add(&mut self, prices: &prices::Table, model: &str, [input, cached, output]: [u64; 3]) {
         self.input += input;
         self.cached += cached;
         self.output += output;
-        match prices::cost(model, input, cached, output) {
+        match prices.cost(model, input, cached, output) {
             Some(cost) => self.cost = Some(self.cost.unwrap_or(0.0) + cost),
             None => self.partly = true,
         }
@@ -239,6 +239,8 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
     }
     let data = read(identifier)?;
     let start = midnight() - i64::from(days - 1) * 24 * 60 * 60;
+    let folder = data_folder().ok_or("Your user folder wasn't found.")?;
+    let prices = prices::table(&folder.join(identifier));
     let mut lines: Vec<UsageLine> = Vec::new();
     let mut total = Sum::default();
     for part in usage::usage(&homes(identifier, &data)?) {
@@ -246,16 +248,16 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
             continue;
         }
         let tokens = [part.input, part.cached, part.output];
-        total.add(&part.model, tokens);
+        total.add(&prices, &part.model, tokens);
         let known = lines
             .iter_mut()
             .find(|line| line.account_id == part.account_id && line.model == part.model);
         if let Some(line) = known {
-            line.sum.add(&part.model, tokens);
+            line.sum.add(&prices, &part.model, tokens);
         } else {
             let account = data.accounts.iter().find(|a| a.id == part.account_id);
             let mut sum = Sum::default();
-            sum.add(&part.model, tokens);
+            sum.add(&prices, &part.model, tokens);
             lines.push(UsageLine {
                 account: account.map(|a| a.name.clone()),
                 account_id: part.account_id,

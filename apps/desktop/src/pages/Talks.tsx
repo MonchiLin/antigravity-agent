@@ -52,7 +52,7 @@ import { Markdown } from "../components/Markdown";
 import { Notify, ProblemNote } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
-import { cost } from "../prices";
+import { cost, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
@@ -379,6 +379,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   const [busy, setBusy] = useState(false);
   const [whole, setWhole] = useState(false);
   const [finding, setFinding] = useState(false);
+  const prices = usePrices();
   const text = useRef<HTMLDivElement>(null);
   const search = () => {
     // The earlier part is searched, too.
@@ -418,13 +419,13 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   }, [talk.accountId, talk.place, talk.id, talk.changed]);
 
   if (!account) return null;
-  const { short, exact, money } = formats(language);
+  const { short, exact, money } = formats(language, state.settings.yuan ? prices.yuan : null);
   const sum = none();
   let spent = 0;
   let known = true;
   for (const item of content?.tokens ?? []) {
     add(sum, item);
-    const part = cost(item.model, item);
+    const part = cost(prices, item.model, item);
     if (part === null) known = false;
     else spent += part;
   }

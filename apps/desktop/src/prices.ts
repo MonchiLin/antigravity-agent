@@ -1,12 +1,25 @@
-import table from "../../../crates/core/src/prices.json";
+import { createContext, useContext } from "react";
+import builtIn from "../../../crates/core/src/prices.json";
+
+/** The prices as the core knows them, in US dollars for a million tokens. */
+export type Prices = {
+  checked: string;
+  /** Chinese yuan for a US dollar. */
+  yuan: number;
+  models: { names: string[]; input: number; cached: number; output: number }[];
+};
+export const BUILT_IN: Prices = builtIn;
+export const PricesContext = createContext<Prices>(BUILT_IN);
+export const usePrices = () => useContext(PricesContext);
 
 /** What the tokens would have cost with an API key, or null when the price isn't known.
- * The table and what it leaves out are explained in `prices.rs` of the core. */
+ * What the table leaves out is explained in `prices.rs` of the core. */
 export function cost(
+  { models }: Prices,
   model: string,
   used: { input: number; cached: number; output: number },
 ): number | null {
-  const price = table.models.find(({ names }) =>
+  const price = models.find(({ names }) =>
     // A level such as "-high" can follow the name.
     names.some((name) => model === name || model.startsWith(`${name}-`)),
   );

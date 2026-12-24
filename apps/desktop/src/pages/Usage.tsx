@@ -18,7 +18,7 @@ import { HeatMap } from "../components/HeatMap";
 import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, price, type Sum } from "../format";
 import { useI18n } from "../i18n";
-import { cost } from "../prices";
+import { cost, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { folderName, plainPath, projectOf, useTalks } from "../talks";
@@ -94,23 +94,25 @@ export function Usage({ folder: inside }: { folder?: string }) {
     return { list, step, wanted, inside, bars: grouped(inside, (u) => place(u.at * 1000)) };
   }, [used, from, to, account, model, folder]);
 
-  const { short, exact, money, share } = formats(language);
+  const prices = usePrices();
+  const inYuan = state.settings.yuan;
+  const { short, exact, money, share } = formats(language, inYuan ? prices.yuan : null);
   const total = sumOf(view.inside);
   const usedToday = sumOf(view.wanted.filter((u) => u.at * 1000 >= today));
-  const spent = price(view.inside);
+  const spent = price(prices, view.inside);
   const rate = hits(total);
   const models = [...new Set((used ?? []).map((u) => u.model))].sort();
   const byAccount = [...grouped(view.inside, (u) => u.accountId)]
-    .map(([id, list]) => ({ id, sum: sumOf(list), price: price(list) }))
+    .map(([id, list]) => ({ id, sum: sumOf(list), price: price(prices, list) }))
     .sort((a, b) => all(b.sum) - all(a.sum));
   const byModel = [...grouped(view.inside, (u) => u.model)]
-    .map(([id, list]) => ({ id, sum: sumOf(list), price: cost(id, sumOf(list)) }))
+    .map(([id, list]) => ({ id, sum: sumOf(list), price: cost(prices, id, sumOf(list)) }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
   const { talks } = useTalks();
   const [most, setMost] = useState(TALKS);
   const byTalk = [...grouped(view.inside, (u) => u.conversationId)]
-    .map(([id, list]) => ({ id, account: list[0].accountId, sum: sumOf(list), price: price(list) }))
+    .map(([id, list]) => ({ id, account: list[0].accountId, sum: sumOf(list), price: price(prices, list) }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
   const nameOf = (key: string, path: string | null) =>
@@ -122,7 +124,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
       name: nameOf(id, list[0].folder),
       talks: new Set(list.map((u) => u.conversationId)).size,
       sum: sumOf(list),
-      price: price(list),
+      price: price(prices, list),
     }))
     .sort((a, b) => all(b.sum) - all(a.sum));
   const folders = [...grouped(used ?? [], folderKey)]
@@ -152,7 +154,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
           sum.cached,
           sum.output,
           // Always with a point, whatever the language.
-          cost(list[0].model, sum)?.toFixed(6) ?? "",
+          cost(prices, list[0].model, sum)?.toFixed(6) ?? "",
         ];
       });
       const table = [heads.map((key) => t(key)), ...lines];
@@ -370,7 +372,9 @@ export function Usage({ folder: inside }: { folder?: string }) {
             </div>
           </Group>
           <p className="page-note">
-            {t("usageHint")} {t("costHint")} {spent.partly && `* ${t("costPart")}`}
+            {t("usageHint")} {t("costHint", { date: prices.checked })}{" "}
+            {inYuan && `${t("yuanHint", { rate: prices.yuan })} `}
+            {spent.partly && `* ${t("costPart")}`}
           </p>
         </div>
       )}
