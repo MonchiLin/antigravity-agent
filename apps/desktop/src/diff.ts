@@ -25,6 +25,19 @@ export function diff(before: string, after: string): DiffLine[] {
   return list;
 }
 
+/** The same out of what git writes. */
+export function fromGit(text: string): DiffLine[] {
+  const kinds = { "+": "new", "-": "gone", " ": "same" } as const;
+  return text
+    .split("\n")
+    .filter((line, i) => line !== "" && !(i === 0 && line.startsWith("@@ ")) && !line.startsWith("\\"))
+    .map((line) =>
+      line.startsWith("@@ ")
+        ? { kind: "skipped", text: "" }
+        : { kind: kinds[line[0] as keyof typeof kinds] ?? "same", text: line.slice(1).replace(/\r$/, "") },
+    );
+}
+
 function compare(old: string[], now: string[]): DiffLine[] {
   const gone = (text: string): DiffLine => ({ kind: "gone", text });
   const come = (text: string): DiffLine => ({ kind: "new", text });
