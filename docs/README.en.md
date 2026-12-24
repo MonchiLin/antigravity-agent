@@ -22,7 +22,7 @@ Use the Antigravity desktop app and CLI (`agy`) with several Google accounts, ea
 - **Overview**: starts with what needs your attention, then the quota of each account, recent projects and today's usage.
 - **Quota**: see what each account has left for 5 hours and for the week, and when that resets, also in the panel of the tray icon and in a mini window that stays on top. You are notified when quota is low and when it is back.
 - **History and forecast**: see how quota changed, and whether it is likely to run out before the reset. Compare week by week how much work each 1% was good for.
-- **Usage statistics**: tokens and cache hits by account, project and model, with an estimate at API prices, the activity of the last six months, and a CSV export.
+- **Usage statistics**: tokens and cache hits by account, project and model, with an estimate at API prices, how fast each model answers, the activity of the last six months, and a CSV export.
 - **Switching accounts when quota runs out**: off by default, see [the risks](#switching-accounts-when-quota-runs-out). Every switch is listed.
 
 **Projects**

@@ -124,6 +124,25 @@ export function Usage({ folder: inside }: { folder?: string }) {
     .map(([id, list]) => ({ id, sum: sumOf(list), price: cost(prices, id, sumOf(list)) }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
+  const add = (list: Used[], key: "timed" | "waited" | "took" | "timedOutput") =>
+    list.reduce((sum, u) => sum + u[key], 0);
+  const speeds = [...grouped(view.inside, (u) => u.model)]
+    .map(([id, list]) => ({
+      id,
+      answers: add(list, "timed"),
+      wait: add(list, "waited") / 1000,
+      took: add(list, "took") / 1000,
+      output: add(list, "timedOutput"),
+    }))
+    .filter(({ answers }) => answers > 0)
+    .sort((a, b) => b.output / b.took - a.output / a.took);
+  const seconds = new Intl.NumberFormat(language, {
+    style: "unit",
+    unit: "second",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
   const { talks } = useTalks();
   const [most, setMost] = useState(TALKS);
   const byTalk = [...grouped(view.inside, (u) => u.conversationId)]
@@ -363,6 +382,27 @@ export function Usage({ folder: inside }: { folder?: string }) {
               />
             </Group>
           </div>
+          {speeds.length > 0 && (
+            <Group title={t("speed")}>
+              <Lines
+                label={t("speed")}
+                head={[t("model"), t("speedAnswers"), t("speedWait"), t("speedTokens")]}
+                rows={speeds.map(({ id, answers, wait, took, output }) => ({
+                  id: id || "-",
+                  chosen: model === id,
+                  choose: id ? () => setModel(model === id ? "" : id) : undefined,
+                  hint: t(model === id ? "showAll" : "showOnly"),
+                  cells: [
+                    id || t("modelUnknown"),
+                    exact(answers),
+                    seconds.format(wait / answers),
+                    exact(Math.round(output / took)),
+                  ],
+                }))}
+              />
+              <p className="page-note">{t("speedHint")}</p>
+            </Group>
+          )}
           {byTalk.length > 1 && (
             <Group title={t("byTalk")} count={byTalk.length}>
               <Table

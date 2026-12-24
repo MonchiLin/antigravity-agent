@@ -202,6 +202,13 @@ export type Used = {
   input: number;
   cached: number;
   output: number;
+  /** The answers agy saved the times of. The numbers below are only about them. */
+  timed: number;
+  /** Until the first token came, all together, in milliseconds. */
+  waited: number;
+  /** Until the answers were complete, all together, in milliseconds. */
+  took: number;
+  timedOutput: number;
 };
 
 /** A conversation that contains what was searched for. */
