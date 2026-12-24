@@ -21,7 +21,7 @@ import { useI18n } from "../i18n";
 import { cost } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
-import { folderName, plainPath, projectOf } from "../talks";
+import { folderName, plainPath, projectOf, useTalks } from "../talks";
 
 /** In days, or 0 for everything. */
 const RANGES = [1, 7, 30, 90, 0];
@@ -38,6 +38,8 @@ const dayFrom = (text: string) => {
   return time && written(time) === text ? time : null;
 };
 const WEEKS = 26;
+/** Conversations that are listed at first, and how many more each time. */
+const TALKS = 5;
 
 /** Conversations without a folder are kept apart. */
 const folderKey = (used: Used) => (used.folder === null ? "none" : plainPath(used.folder));
@@ -103,6 +105,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
     .sort((a, b) => all(b.sum) - all(a.sum));
   const byModel = [...grouped(view.inside, (u) => u.model)]
     .map(([id, list]) => ({ id, sum: sumOf(list), price: cost(id, sumOf(list)) }))
+    .sort((a, b) => all(b.sum) - all(a.sum));
+
+  const { talks } = useTalks();
+  const [most, setMost] = useState(TALKS);
+  const byTalk = [...grouped(view.inside, (u) => u.conversationId)]
+    .map(([id, list]) => ({ id, account: list[0].accountId, sum: sumOf(list), price: price(list) }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
   const nameOf = (key: string, path: string | null) =>
@@ -327,6 +335,35 @@ export function Usage({ folder: inside }: { folder?: string }) {
               />
             </Group>
           </div>
+          {byTalk.length > 1 && (
+            <Group title={t("byTalk")} count={byTalk.length}>
+              <Table
+                head={t("conversation")}
+                open
+                rows={byTalk.slice(0, most).map(({ id, account, sum, price }) => {
+                  const talk = talks?.find((x) => x.id === id);
+                  const owner = accounts.find((a) => a.id === account);
+                  return {
+                    id,
+                    name: (
+                      <span className="page-name">
+                        {owner && <Letter name={owner.name} hue={owner.color} />}
+                        <span>{talk ? shown(talk.title) || t("untitled") : t("talkDeleted")}</span>
+                      </span>
+                    ),
+                    onChoose: talk && (() => go({ name: "talks", id })),
+                    sum,
+                    price: partly(price),
+                  };
+                })}
+              />
+              {byTalk.length > most && (
+                <Button small onClick={() => setMost(most + TALKS * 4)}>
+                  {t("showMoreTalks", { n: Math.min(TALKS * 4, byTalk.length - most) })}
+                </Button>
+              )}
+            </Group>
+          )}
           <Group title={t("heatTitle", { n: WEEKS })}>
             <div className="usage-heat">
               <HeatMap used={view.wanted} weeks={WEEKS} />
@@ -341,8 +378,10 @@ export function Usage({ folder: inside }: { folder?: string }) {
   );
 }
 
-function Table({ head, rows }: {
+function Table({ head, rows, open }: {
   head: string;
+  /** A line leads somewhere instead of choosing what the page is about. */
+  open?: boolean;
   rows: {
     id: string;
     name: ReactNode;
@@ -368,7 +407,7 @@ function Table({ head, rows }: {
           id,
           chosen: active,
           choose: onChoose,
-          hint: t(active ? "showAll" : "showOnly"),
+          hint: t(open ? "showTalk" : active ? "showAll" : "showOnly"),
           cells: [
             name,
             ...(talks ? [exact(count ?? 0)] : []),
