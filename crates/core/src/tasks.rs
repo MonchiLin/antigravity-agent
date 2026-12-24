@@ -48,6 +48,8 @@ pub struct Task {
     /// What agy does right now, or wants to do and asks about.
     pub doing: Option<Tool>,
     pub canceled: bool,
+    /// Why agy gave up, in its own words. Empty when it doesn't say.
+    pub failed: Option<String>,
 }
 
 pub type Key = (String, Place, String);
@@ -84,6 +86,7 @@ pub fn begin(account: &str, place: Place, seen: &Seen, old: bool) -> Active {
             changed: None,
             doing: None,
             canceled: false,
+            failed: None,
         },
         seen: Instant::now(),
         waits: None,
@@ -188,6 +191,35 @@ pub fn last_step(data: &Path, id: &str) -> Option<i64> {
     states.first().copied()
 }
 
+/// Why the conversation ended, if its last step is an error. After one that agy got over by
+/// itself there are more steps.
+pub fn failure(data: &Path, id: &str) -> Option<String> {
+    /// agy's number for a step with an error.
+    const ERROR: i64 = 17;
+    const LONGEST: usize = 300;
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
+    let (kind, content): (i64, Option<Vec<u8>>) = db
+        .query_row(
+            "select step_type, step_payload from steps order by idx desc limit 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .ok()?;
+    if kind != ERROR {
+        return None;
+    }
+    // The second text is the reason, the first one says only that there was an error.
+    let reason = content.as_deref().and_then(|content| {
+        let error = talks::part(talks::part(content, 24)?, 3)?;
+        let text = |field| {
+            let text = std::str::from_utf8(talks::part(error, field)?).ok()?;
+            text.lines().map(str::trim).find(|line| !line.is_empty())
+        };
+        text(2).or_else(|| text(1))
+    });
+    Some(reason.unwrap_or_default().chars().take(LONGEST).collect())
+}
+
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open_with_flags(
         path,
@@ -250,6 +282,8 @@ pub fn watch(app: &Core) {
                         done.task.canceled |= last_step(&data, &seen.id) == Some(CANCELED);
                         // Closing the terminal ends it too, and the user did that.
                         let closed = seen.working;
+                        done.task.failed =
+                            failure(&data, &seen.id).filter(|_| !done.task.canceled && !closed);
                         if alerts
                             && place == Place::Terminal
                             && !done.task.canceled
@@ -257,7 +291,7 @@ pub fn watch(app: &Core) {
                             && !done.old
                             && done.seen.elapsed() >= SHORT
                         {
-                            tell(app, account, &done.task, false);
+                            tell(app, account, &done.task);
                         }
                         done.task.canceled |= closed;
                         done.task.state = State::Idle;
@@ -310,7 +344,7 @@ fn remind(app: &Core, account: &Account, active: &mut Active) {
     let waited = active.waits.is_some_and(|since| since.elapsed() >= ANSWER);
     if waited && !active.told && !active.old {
         active.told = true;
-        tell(app, account, &active.task, true);
+        tell(app, account, &active.task);
     }
 }
 
@@ -351,7 +385,7 @@ pub async fn show(app: &Core, account_id: &str, id: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn tell(app: &Core, account: &Account, task: &Task, waits: bool) {
+fn tell(app: &Core, account: &Account, task: &Task) {
     let (project, private) = {
         let store = app.store();
         let data = store.data();
@@ -364,10 +398,19 @@ fn tell(app: &Core, account: &Account, task: &Task, waits: bool) {
         });
         (name.unwrap_or_default(), data.settings.hide_private)
     };
-    let what = if waits {
+    let what = if task.state == State::Waiting {
         pick(
             app,
             ["Waiting for your answer", "正在等你确认", "正在等你確認"],
+        )
+    } else if task.failed.is_some() {
+        pick(
+            app,
+            [
+                "Stopped because of an error",
+                "任务因出错停止",
+                "任務因錯誤停止",
+            ],
         )
     } else {
         pick(app, ["The task has ended", "任务已结束", "任務已結束"])
@@ -382,6 +425,10 @@ fn tell(app: &Core, account: &Account, task: &Task, waits: bool) {
     if !private && !about.is_empty() {
         let short: String = about.chars().take(80).collect();
         body = format!("{body} · {short}");
+    }
+    let reason = task.failed.as_deref().unwrap_or_default();
+    if !private && !reason.is_empty() {
+        body = format!("{body}\n{reason}");
     }
     let goal = Goal::Task {
         account_id: account.id.clone(),
