@@ -104,8 +104,14 @@ async fn list_mcp_servers(app: AppHandle, id: String) -> Result<Vec<share::McpSe
 }
 
 #[tauri::command]
-async fn remove_account(app: AppHandle, id: String) -> Result<()> {
-    accounts::remove(core(&app), &id).await
+async fn remove_account(app: AppHandle, id: String, keep_usage: bool) -> Result<()> {
+    accounts::remove(core(&app), &id, keep_usage).await
+}
+
+/// Deletes the numbers of removed accounts.
+#[tauri::command]
+async fn forget_removed(app: AppHandle) -> Result<()> {
+    usage::forget_removed(&store(&app).root).map_err(|e| Problem::with("storage", e))
 }
 
 #[tauri::command]
@@ -743,14 +749,15 @@ async fn list_prices(app: AppHandle) -> antigravity_agent_core::prices::Table {
 #[tauri::command]
 async fn token_usage(app: AppHandle) -> Result<Vec<usage::Used>> {
     let accounts = homes(&app);
+    let root = store(&app).root.clone();
     let everywhere = {
         let store = store(&app);
         let wanted = store.data().settings.usage_everywhere;
         wanted.then(|| store.real_home.clone())
     };
     tauri::async_runtime::spawn_blocking(move || match everywhere {
-        Some(real_home) => usage::usage_everywhere(&accounts, &real_home),
-        None => usage::usage(&accounts),
+        Some(real_home) => usage::usage_everywhere(&root, &accounts, &real_home),
+        None => usage::usage(&root, &accounts),
     })
     .await
     .map_err(|e| Problem::with("unknown", e))
@@ -1463,6 +1470,7 @@ pub fn run() {
             pause_account,
             list_mcp_servers,
             remove_account,
+            forget_removed,
             refresh_account,
             refresh_all,
             add_project,

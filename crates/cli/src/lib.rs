@@ -240,10 +240,11 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
     let data = read(identifier)?;
     let start = midnight() - i64::from(days - 1) * 24 * 60 * 60;
     let folder = data_folder().ok_or("Your user folder wasn't found.")?;
-    let prices = prices::table(&folder.join(identifier));
+    let root = folder.join(identifier);
+    let prices = prices::table(&root);
     let mut lines: Vec<UsageLine> = Vec::new();
     let mut total = Sum::default();
-    for part in usage::usage(&homes(identifier, &data)?) {
+    for part in usage::usage(&root, &homes(identifier, &data)?) {
         if part.at < start {
             continue;
         }
@@ -285,7 +286,7 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
     }
     let mut text = format!("{when}: {}\n", total.text());
     for line in &lines {
-        let account = line.account.as_deref().unwrap_or("removed account");
+        let account = line.account.as_deref().unwrap_or("removed accounts");
         let model = if line.model.is_empty() {
             "unknown model"
         } else {
