@@ -5,10 +5,10 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::terminals::terminals;
-#[cfg(windows)]
-use crate::terminals::windows_terminal;
 #[cfg(target_os = "linux")]
 use crate::terminals::LINUX_TERMINALS;
+#[cfg(windows)]
+use crate::terminals::{powershell_7, windows_terminal};
 
 use crate::core::Core;
 use crate::model::{now, Account, Problem, Project, Result};
@@ -405,11 +405,7 @@ fn open(
         powershell_quote(&folder.to_string_lossy())
     );
     if let Some((binary, args)) = program {
-        script += &format!("& {}", powershell_quote(&binary.to_string_lossy()));
-        for arg in args {
-            script += &format!(" {}", powershell_quote(&native_argument(arg)));
-        }
-        script.push('\n');
+        script += &call(binary, args);
     }
     // The shell stays open, but the task is no longer in it.
     script += &format!(
@@ -418,46 +414,72 @@ fn open(
     );
     let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
-    let shell = ["-NoLogo", "-NoExit", "-EncodedCommand", &encoded];
+    let options = ["-NoLogo", "-NoExit", "-EncodedCommand", &encoded];
 
-    let mut command = match windows_terminal().filter(|_| terminal == "wt") {
+    let shell = powershell_7()
+        .filter(|_| ["wt-pwsh", "pwsh"].contains(&terminal))
+        .unwrap_or_else(|| "powershell.exe".into());
+    let mut command = match windows_terminal().filter(|_| terminal.starts_with("wt")) {
         Some(wt) => {
             let mut command = Command::new(wt);
-            command.args(["new-tab", "--title", title, "powershell.exe"]);
+            command.args(["new-tab", "--title", title]).arg(shell);
             command
         }
         None => {
-            let mut command = Command::new("powershell.exe");
+            let mut command = Command::new(shell);
             command.creation_flags(0x0000_0010); // CREATE_NEW_CONSOLE
             command
         }
     };
-    command.args(shell).spawn().map(drop)
+    command.args(options).spawn().map(drop)
 }
 
-/// Windows PowerShell puts quotes around an argument with spaces but leaves quotes
-/// and backslashes inside it alone, so the program would split it differently.
+/// The lines that run a program. PowerShell 5.1 and 7 write the quotes for it in different
+/// ways, and 5.1 gets some of them wrong. So they are written here, and `--%` only passes
+/// them on.
+#[cfg(windows)]
+fn call(binary: &Path, args: &[&str]) -> String {
+    let args: Vec<String> = args.iter().map(|arg| native_argument(arg)).collect();
+    // agy runs its commands with 5.1, which can't use the modules of 7. Without the
+    // variable each version finds its own.
+    format!(
+        "& {{
+$modules = $env:PSModulePath
+$env:ANTIGRAVITY_AGENT_ARGS = {}
+$PSNativeCommandArgumentPassing = 'Legacy'
+Remove-Item Env:PSModulePath -ErrorAction SilentlyContinue
+try {{
+& {} --% %ANTIGRAVITY_AGENT_ARGS%
+}} finally {{
+$env:PSModulePath = $modules
+Remove-Item Env:ANTIGRAVITY_AGENT_ARGS -ErrorAction SilentlyContinue
+}}
+}}
+",
+        powershell_quote(&args.join(" ")),
+        powershell_quote(&binary.to_string_lossy())
+    )
+}
+
+/// An argument the way programs on Windows read it from their command line.
 #[cfg(windows)]
 fn native_argument(text: &str) -> String {
-    if text.is_empty() {
-        // Would be dropped altogether.
-        return "\"\"".into();
+    if !text.is_empty() && !text.contains(|c: char| c == '"' || c.is_whitespace()) {
+        return text.to_owned();
     }
-    let mut escaped = String::new();
+    let mut quoted = String::from("\"");
     let mut slashes = 0;
     for c in text.chars() {
         if c == '"' {
             // Backslashes count as escapes only in front of a quote.
-            escaped.push_str(&"\\".repeat(slashes + 1));
+            quoted.push_str(&"\\".repeat(slashes + 1));
         }
         slashes = if c == '\\' { slashes + 1 } else { 0 };
-        escaped.push(c);
+        quoted.push(c);
     }
-    if text.contains(char::is_whitespace) {
-        // The closing quote that PowerShell adds.
-        escaped.push_str(&"\\".repeat(slashes));
-    }
-    escaped
+    quoted.push_str(&"\\".repeat(slashes));
+    quoted.push('"');
+    quoted
 }
 
 /// PowerShell also treats typographic quotes as string delimiters.

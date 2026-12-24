@@ -68,6 +68,7 @@
 | 断网时不误报“已退出登录” | antigravity-usage-monitor 用户的反馈 | #460 |
 | 添加账号时就能填代理 | cockpit-tools 用户的反馈 | #464 |
 | 额度都用完时，按恢复时间排列账号 | 本软件用户的提议（#38） | #466 |
+| 用 PowerShell 7 打开终端 | CC Switch、Orca 用户的提议 | #471 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 

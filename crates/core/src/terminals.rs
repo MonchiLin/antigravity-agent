@@ -2,30 +2,57 @@
 
 #[cfg(target_os = "macos")]
 use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
 
 use crate::model::Terminal;
 
 #[cfg(windows)]
 pub fn terminals() -> Vec<Terminal> {
-    let mut found = Vec::new();
-    if windows_terminal().is_some() {
-        found.push(Terminal {
-            id: "wt",
-            label: "Windows Terminal",
-        });
-    }
-    found.push(Terminal {
-        id: "console",
-        label: "PowerShell",
-    });
-    found
+    let ids: &[&str] = if windows_terminal().is_some() {
+        &["wt", "wt-pwsh", "console", "pwsh"]
+    } else {
+        &["console", "pwsh"]
+    };
+    let seven = powershell_7().is_some();
+    // Which PowerShell it is only matters when there is a choice.
+    ids.iter()
+        .filter(|id| seven || !id.ends_with("pwsh"))
+        .map(|id| Terminal {
+            id,
+            label: match (*id, seven) {
+                ("wt", false) => "Windows Terminal",
+                ("wt", true) => "Windows Terminal (Windows PowerShell)",
+                ("wt-pwsh", _) => "Windows Terminal (PowerShell 7)",
+                ("pwsh", _) => "PowerShell 7",
+                (_, false) => "PowerShell",
+                (_, true) => "Windows PowerShell",
+            },
+        })
+        .collect()
 }
 
 #[cfg(windows)]
-pub fn windows_terminal() -> Option<std::path::PathBuf> {
-    let path = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-        .join("Microsoft/WindowsApps/wt.exe");
-    // This is an app alias: opening it fails, but its metadata is readable.
+pub fn windows_terminal() -> Option<PathBuf> {
+    alias("wt.exe")
+}
+
+/// From the installer, or from the Microsoft Store.
+#[cfg(windows)]
+pub fn powershell_7() -> Option<PathBuf> {
+    std::env::var_os("ProgramFiles")
+        .map(|folder| PathBuf::from(folder).join("PowerShell/7/pwsh.exe"))
+        .filter(|path| path.is_file())
+        .or_else(|| alias("pwsh.exe"))
+}
+
+/// A program that an app from the Microsoft Store brings along.
+#[cfg(windows)]
+fn alias(name: &str) -> Option<PathBuf> {
+    let path = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+        .join("Microsoft/WindowsApps")
+        .join(name);
+    // Opening it as a file fails, but its metadata is readable.
     std::fs::symlink_metadata(&path).is_ok().then_some(path)
 }
 
