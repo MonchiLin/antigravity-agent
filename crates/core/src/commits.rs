@@ -123,6 +123,27 @@ pub async fn of_commit(folder: &Path, id: &str) -> Option<Changes> {
 
 /// What isn't committed yet, new files included. None when the folder isn't in a repository.
 pub async fn open(folder: &Path) -> Option<Changes> {
+    compared(folder, None).await
+}
+
+/// Everything that is different in a copy of a project since it was made, committed or not.
+/// What the project itself got since then isn't part of it.
+pub async fn of_copy(copy: &Path, project: &Path) -> Option<Changes> {
+    let line = |text: Vec<u8>| {
+        let text = String::from_utf8(text).ok()?.trim().to_owned();
+        text.chars().all(|c| c.is_ascii_hexdigit()).then_some(text)
+    };
+    let mut head = git(project, &[]);
+    head.args(["rev-parse", "--verify", "-q", "HEAD"]);
+    let head = line(read(head).await?)?;
+    let mut base = git(copy, &[]);
+    base.args(["merge-base", "HEAD", &head]);
+    let base = line(read(base).await?)?;
+    compared(copy, Some(&base)).await
+}
+
+/// The files on the disk against a commit, or against the last one.
+async fn compared(folder: &Path, with: Option<&str>) -> Option<Changes> {
     let filters = filters(folder).await?;
     let mut diff = git(folder, &filters);
     diff.arg("diff")
@@ -132,7 +153,7 @@ pub async fn open(folder: &Path) -> Option<Changes> {
     let mut first = git(folder, &filters);
     first.args(["rev-parse", "--verify", "-q", "HEAD"]);
     if read(first).await.is_some() {
-        diff.arg("HEAD");
+        diff.arg(with.unwrap_or("HEAD"));
     }
     diff.args(["--", "."]);
     let mut files = split(&String::from_utf8_lossy(&read(diff).await?));

@@ -502,6 +502,31 @@
 .copy > .two-rows {
   flex: 1;
   min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+}
+
+.copy > .two-rows svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ui-soft);
+}
+
+.copy > .two-rows[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
+.copy > .two-rows strong {
+  white-space: nowrap;
+}
+
+.copy > .two-rows > span:last-child {
+  padding-left: 18px;
 }
 
 .extra-add {

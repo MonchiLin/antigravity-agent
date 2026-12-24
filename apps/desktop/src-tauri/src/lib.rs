@@ -635,6 +635,18 @@ async fn open_copy(
     launch::open_as(core(&app), &id, start, None, Some(Path::new(&copy.path))).await
 }
 
+/// Everything that is different in a copy since it was made.
+#[tauri::command]
+async fn copy_changes(
+    app: AppHandle,
+    id: String,
+    path: String,
+) -> Result<Option<commits::Changes>> {
+    let folder = repository(&app, &id)?;
+    let copy = copies::find(&folder, &path).await?;
+    Ok(commits::of_copy(Path::new(&copy.path), &folder).await)
+}
+
 #[tauri::command]
 async fn show_copy(app: AppHandle, id: String, path: String) -> Result<()> {
     let copy = copies::find(&repository(&app, &id)?, &path).await?;
@@ -1295,6 +1307,7 @@ pub fn run() {
             make_copy,
             open_copy,
             show_copy,
+            copy_changes,
             remove_copy,
             show_terminal,
             read_talk,
