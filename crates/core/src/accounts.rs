@@ -308,7 +308,6 @@ pub async fn remove(app: &Core, id: &str) -> Result<()> {
 /// Deletes only this home's copy. `agy logout` isn't used, because an imported
 /// account shares its Google sign-in with the agy it was copied from.
 pub fn remove_sign_in(home: &Path) -> Result<()> {
-    desktop::remove_window_data(home).map_err(|e| Problem::with("storage", e))?;
     let gemini = home.join(".gemini");
     for dir in [gemini.join("antigravity-cli"), gemini] {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -317,7 +316,8 @@ pub fn remove_sign_in(home: &Path) -> Result<()> {
             }
         }
     }
-    Ok(())
+    // Last, because an open app locks its window data and the sign-in has to go anyway.
+    desktop::remove_window_data(home).map_err(|e| Problem::with("storage", e))
 }
 
 pub async fn refresh(app: &Core, id: &str) -> Result<()> {
