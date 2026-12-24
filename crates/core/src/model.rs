@@ -239,6 +239,10 @@ pub struct Project {
     /// How much the model thinks. Only without a chosen model, whose name says it already.
     #[serde(default)]
     pub effort: Option<Effort>,
+    /// agy opens with its Remote Control, so the conversation can go on elsewhere. Not in
+    /// backups, because it lets others with the account work on this computer.
+    #[serde(default)]
+    pub remote_control: bool,
     /// More arguments for agy, as the user typed them.
     #[serde(default)]
     pub args: String,

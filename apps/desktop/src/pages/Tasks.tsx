@@ -6,6 +6,7 @@ import {
   ListChecks,
   LoaderCircle,
   MessageSquareText,
+  Smartphone,
   SquareTerminal,
 } from "lucide-react";
 import { useState } from "react";
@@ -104,9 +105,11 @@ function TaskLine({ task }: { task: Task }) {
   const over = task.state === "idle";
   const waits = task.state === "waiting";
   const title = shown(task.title) || t("untitled");
+  const project = task.folder === null ? undefined : projectOf(state.projects, task.folder);
+  const elsewhere = !over && task.place === "terminal" && project?.remoteControl;
   const talk = () => go({ name: "talks", id: task.id });
   const place =
-    task.folder === null ? null : (projectOf(state.projects, task.folder)?.name ?? folderName(task.folder));
+    task.folder === null ? null : (project?.name ?? folderName(task.folder));
   const Icon = waits ? ListChecks : !over ? LoaderCircle : task.canceled ? CircleSlash : CircleCheck;
   return (
     <Line name={`${t("showTalk")}: ${title}`} open={talk}>
@@ -122,6 +125,7 @@ function TaskLine({ task }: { task: Task }) {
                 {place}
               </small>
             )}
+            {elsewhere && <Smartphone className="line-icon" aria-label={t("onPhone")} />}
             {task.doing && (
               <small>
                 <Doing task={task} />

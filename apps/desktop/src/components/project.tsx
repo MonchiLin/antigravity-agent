@@ -1,4 +1,4 @@
-import { Button, Dialog, type MenuItem, Note, Select, TextField } from "@antigravity-agent/ui";
+import { Button, Dialog, type MenuItem, Note, Select, Switch, TextField } from "@antigravity-agent/ui";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
@@ -247,6 +247,7 @@ function StartDialog({
   const [model, setModel] = useState(project.model);
   const [mode, setMode] = useState(project.mode);
   const [effort, setEffort] = useState(project.effort);
+  const [remoteControl, setRemoteControl] = useState(project.remoteControl);
   const [args, setArgs] = useState(project.args);
   const notify = useContext(Notify);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -259,7 +260,7 @@ function StartDialog({
   const save = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await backend.setProjectStart(project.id, { model, mode, effort: model ? null : effort, args });
+      await backend.setProjectStart(project.id, { model, mode, effort: model ? null : effort, remoteControl, args });
       onClose();
       notify({ text: t("saved") });
     } catch (error) {
@@ -324,6 +325,12 @@ function StartDialog({
           <option value="accept-edits">{t("modeEdits")}</option>
           <option value="auto">{t("modeAuto")}</option>
         </Select>
+        <Switch
+          label={t("remoteControl")}
+          hint={t("remoteControlHint")}
+          checked={remoteControl}
+          onChange={setRemoteControl}
+        />
         <TextField
           label={t("moreArgs")}
           hint={t("moreArgsHint")}
