@@ -1478,7 +1478,8 @@ pub fn run() {
                 loop {
                     accounts::refresh_due(core(&handle)).await;
                     switch::run_due(core(&handle)).await;
-                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    let looked = shell(&handle).looked.notified();
+                    let _ = tokio::time::timeout(Duration::from_secs(30), looked).await;
                 }
             });
             Ok(())
@@ -1487,6 +1488,9 @@ pub fn run() {
             let app = window.app_handle();
             if matches!(event, WindowEvent::Moved(_)) && window.label() == window::MINI {
                 window::mini_moved(app);
+            }
+            if matches!(event, WindowEvent::Focused(true)) && window.label() != window::MINI {
+                shell(app).looked.notify_one();
             }
             if matches!(event, WindowEvent::Focused(false)) && window.label() == window::PANEL {
                 window::leave_panel(app);

@@ -4,13 +4,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::Notify;
 
 use antigravity_agent_core::core::{Core, Goal, Host};
 use antigravity_agent_core::store::Store;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::model::{Data, Result, Snapshot};
-use crate::{notify, tray};
+use crate::{notify, tray, window};
 
 #[derive(Default)]
 pub struct Shell {
@@ -20,6 +21,8 @@ pub struct Shell {
     /// is as it was.
     pub hides: AtomicU64,
     pub dialog_open: AtomicBool,
+    /// The user has just turned to the app, so numbers that are due are looked up now.
+    pub looked: Notify,
     /// Where a click on a notification leads, until the window has read it.
     pub goal: Mutex<Option<Goal>>,
     /// The colour of the dot on the tray icon, and the text for the pointer.
@@ -47,6 +50,10 @@ impl Host for Window {
 
     fn engine(&self) -> String {
         tauri::webview_version().unwrap_or_else(|_| "unknown".into())
+    }
+
+    fn in_sight(&self) -> bool {
+        window::in_sight(&self.0)
     }
 }
 
