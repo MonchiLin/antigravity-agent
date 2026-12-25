@@ -1,6 +1,6 @@
 import { Bars as Chart } from "@antigravity-agent/ui";
 import type { Used } from "../backend";
-import { add, all, dayOf, formats, none } from "../format";
+import { add, all, dayOf, formats, later, none } from "../format";
 import { useI18n } from "../i18n";
 import { isOther, ownersOf } from "../owners";
 import { useShell } from "../shell";
@@ -27,11 +27,10 @@ export const sumOf = (used: Used[]) => {
 export type Step = "hour" | "day" | "month";
 const HOUR = 3_600_000;
 
-/** The start of the day some days later. Not every day has 24 hours. */
-export const later = (day: number, days: number) => {
-  const date = new Date(day);
-  date.setDate(date.getDate() + days);
-  return date.getTime();
+/** The start of its month, or of one some months later. */
+const monthOf = (time: number, months = 0) => {
+  const date = new Date(time);
+  return new Date(date.getFullYear(), date.getMonth() + months).getTime();
 };
 
 /** The hours, days or months the bars stand for, from one day to another. */
@@ -42,20 +41,11 @@ export function periods(from: number, to: number) {
   const list: number[] = [];
   // The hours that are still to come would only be empty.
   if (step === "hour") for (let at = from; at < Math.min(end, Date.now()); at += HOUR) list.push(at);
-  else {
-    const day = new Date(from);
-    if (step === "month") day.setDate(1);
-    while (day.getTime() < end) {
-      list.push(day.getTime());
-      if (step === "month") day.setMonth(day.getMonth() + 1);
-      else day.setDate(day.getDate() + 1);
-    }
-  }
+  else if (step === "month") for (let at = monthOf(from); at < end; at = monthOf(at, 1)) list.push(at);
+  else for (let at = from; at < end; at = later(at, 1)) list.push(at);
   const place = (at: number) => {
     if (step === "hour") return from + Math.floor((at - from) / HOUR) * HOUR;
-    const day = new Date(dayOf(at));
-    if (step === "month") day.setDate(1);
-    return day.getTime();
+    return step === "month" ? monthOf(at) : dayOf(at);
   };
   return { list, step, end, place };
 }

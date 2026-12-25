@@ -14,7 +14,7 @@ import {
 import { ArrowRightLeft, Folder, FolderX, ListChecks, LoaderCircle, Pin, Play, TriangleAlert } from "lucide-react";
 import { type RefObject, useMemo, useRef, useState } from "react";
 import { isRemote, onSsh, type Project, type Used } from "../backend";
-import { dayOf } from "../format";
+import { dayOf, later } from "../format";
 import { ago, duration, useI18n } from "../i18n";
 import { mainLimits } from "../limits";
 import { usePrivate } from "../privacy";
@@ -44,11 +44,10 @@ export function ProjectList({ projects, used, chosen, onChoose, full, reorder }:
   const { t } = useI18n();
   const { state } = useShell();
   const days = useMemo(() => {
-    const first = new Date(dayOf(Date.now()));
-    first.setDate(first.getDate() - DAYS + 1);
+    const first = later(dayOf(Date.now()), 1 - DAYS);
     const byFolder = new Map<string, number[]>();
     for (const item of used) {
-      const day = Math.round((dayOf(item.at * 1000) - first.getTime()) / DAY);
+      const day = Math.round((dayOf(item.at * 1000) - first) / DAY);
       if (item.folder === null || day < 0) continue;
       const key = placeOf(state.projects, item.folder);
       const list = byFolder.get(key) ?? Array<number>(DAYS).fill(0);

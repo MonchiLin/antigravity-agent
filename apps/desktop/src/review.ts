@@ -1,5 +1,5 @@
 import type { Used } from "./backend";
-import { all, dayOf } from "./format";
+import { all, dayOf, later } from "./format";
 
 /** One line of a list, with its part of everything. */
 export type Share = { name: string; part: number };
@@ -26,13 +26,10 @@ export function factsOf(used: Used[]): Facts {
   }
   let row = 0;
   for (const day of days) {
-    const next = new Date(day);
     // Only from the first day of a row on.
-    next.setDate(next.getDate() - 1);
-    if (days.has(next.getTime())) continue;
-    next.setDate(next.getDate() + 1);
+    if (days.has(later(day, -1))) continue;
     let length = 0;
-    for (; days.has(next.getTime()); next.setDate(next.getDate() + 1)) length++;
+    for (let next = day; days.has(next); next = later(next, 1)) length++;
     row = Math.max(row, length);
   }
   return { tokens, talks: new Set(used.map((u) => u.conversationId)).size, days: days.size, row, hours };
