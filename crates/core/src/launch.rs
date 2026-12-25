@@ -211,7 +211,7 @@ pub async fn open_as(
     };
     let compact = agy::compact_at(project.compact_at);
     env.extend(compact.iter().map(|at| (agy::COMPACT, at.into())));
-    share::refresh_mcp(&home, &app.store().real_home, &account)?;
+    share::catch_up(app, &home, &account);
     let terminal = self::terminal(terminal)?;
     let name = copies::project(std::slice::from_ref(&project), folder)
         .map_or_else(|| project.name.clone(), |(_, name)| name);
