@@ -32,7 +32,7 @@ import { usePrivate } from "../privacy";
 import { isUsedUp, left, percent } from "../quota";
 import { useShell } from "../shell";
 import { RulesDialog } from "./RulesDialog";
-import { Notify, ProblemNote } from "./ui";
+import { Named, Notify, ProblemNote } from "./ui";
 
 /** Chooses the project's account, with what each one has left. */
 export function AccountPicker({ project }: { project: Project }) {
@@ -117,7 +117,7 @@ export function ProjectNotes({ project }: { project: Project }) {
         kind="care"
         action={
         <Button small disabled={!ready} busy={switching} onClick={move}>
-          {t("switchTo", { name: other.name })}
+          <Named text="switchTo" name={other.name} />
         </Button>
         }
       >
@@ -131,7 +131,7 @@ export function ProjectNotes({ project }: { project: Project }) {
         kind="care"
         action={
         <Button small onClick={() => run(() => backend.assignProject(project.id, expected.id))}>
-          {t("useInstead", { name: expected.name })}
+          <Named text="useInstead" name={expected.name} />
         </Button>
         }
       >
