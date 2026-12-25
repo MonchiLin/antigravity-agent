@@ -1456,25 +1456,61 @@ async fn dismiss_recovery(app: AppHandle) {
     publish(&app);
 }
 
-/// Opens Google's page for the account's problem. Does nothing when the problem
-/// turned out to be solved.
+/// Google's page for the account's problem. None when the problem turned out to be solved.
+async fn help_link(app: &AppHandle, account_id: Option<&str>) -> Result<Option<String>> {
+    let link = accounts::help_link(core(app), account_id).await?;
+    let solved = match account_id {
+        Some(id) if link.is_none() => accounts::find(core(app), id)?.problem.is_none(),
+        _ => false,
+    };
+    if link.is_none() && !solved {
+        return Err(Problem::new("no_link"));
+    }
+    Ok(link)
+}
+
 #[tauri::command]
 async fn open_help_link(app: AppHandle, account_id: Option<String>) -> Result<()> {
-    let id = account_id.as_deref();
-    let Some(link) = accounts::help_link(core(&app), id).await? else {
-        let solved = match id {
-            Some(id) => accounts::find(core(&app), id)?.problem.is_none(),
-            None => false,
-        };
-        return if solved {
-            Ok(())
-        } else {
-            Err(Problem::new("no_link"))
-        };
+    let Some(link) = help_link(&app, account_id.as_deref()).await? else {
+        return Ok(());
     };
     app.opener()
         .open_url(link, None::<&str>)
         .map_err(|_| Problem::new("browser_failed"))
+}
+
+/// For a browser in which another account is signed in. Tells whether there was a link to
+/// copy. It never reaches the page of the window.
+#[tauri::command]
+async fn copy_help_link(app: AppHandle, account_id: Option<String>) -> Result<bool> {
+    let Some(link) = help_link(&app, account_id.as_deref()).await? else {
+        return Ok(false);
+    };
+    let (done, copied) = tokio::sync::oneshot::channel();
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = done.send(copy(&handle, |clipboard| private(clipboard).text(link)));
+    })
+    .map_err(|e| Problem::with("copy_failed", e))?;
+    copied
+        .await
+        .map_err(|e| Problem::with("copy_failed", e))?
+        .map(|()| true)
+}
+
+/// Asks the system, and programs that keep what was copied, not to remember it or send it to
+/// other devices.
+fn private(clipboard: &mut arboard::Clipboard) -> arboard::Set<'_> {
+    #[cfg(target_os = "macos")]
+    use arboard::SetExtApple as _;
+    #[cfg(target_os = "linux")]
+    use arboard::SetExtLinux as _;
+    #[cfg(windows)]
+    use arboard::SetExtWindows as _;
+    let set = clipboard.set();
+    #[cfg(windows)]
+    let set = set.exclude_from_monitoring();
+    set.exclude_from_history()
 }
 
 #[tauri::command]
@@ -1678,6 +1714,7 @@ pub fn run() {
             install_agy,
             open_download_page,
             open_help_link,
+            copy_help_link,
             open_data_folder,
             open_release_notes,
             save_table,

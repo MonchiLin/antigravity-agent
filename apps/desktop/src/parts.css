@@ -196,6 +196,12 @@
   background: color-mix(in srgb, var(--ui-mid) 11%, transparent);
 }
 
+.help-link {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
 /* A button with a name in it. The name gives way, so the verb can always be read. */
 .named {
   display: flex;

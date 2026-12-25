@@ -746,6 +746,8 @@ const en = {
   verifyAccount: "Verify with Google",
   appeal: "Appeal to Google",
   openingLink: "Opening…",
+  copyHelpLink: "Copy link, for the browser where this account is signed in",
+  helpLinkCopied: "Link copied. Open it in the browser where this account is signed in.",
 
   shareDev: "Use my Git and tool settings",
   shareDevHint: "Git identity, npm, Cargo, Go and Gradle work the same as in your own terminal.",
@@ -1725,6 +1727,8 @@ const zhCN: Record<Key, string> = {
   verifyAccount: "去 Google 验证",
   appeal: "向 Google 申诉",
   openingLink: "正在打开…",
+  copyHelpLink: "复制链接，在登录了这个账号的浏览器里打开",
+  helpLinkCopied: "已复制链接，请在登录了这个账号的浏览器里打开。",
 
   shareDev: "使用我的 Git 和开发工具配置",
   shareDevHint: "Git 身份、npm、Cargo、Go 和 Gradle 与你平时的终端一致。",
@@ -2702,6 +2706,8 @@ const zhTW: Record<Key, string> = {
   verifyAccount: "前往 Google 驗證",
   appeal: "向 Google 申訴",
   openingLink: "正在開啟…",
+  copyHelpLink: "複製連結，在登入了這個帳號的瀏覽器裡開啟",
+  helpLinkCopied: "已複製連結，請在登入了這個帳號的瀏覽器裡開啟。",
 
   shareDev: "使用我的 Git 和開發工具設定",
   shareDevHint: "Git 身分、npm、Cargo、Go 和 Gradle 與你平時的終端機一致。",
