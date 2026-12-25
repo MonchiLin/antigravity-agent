@@ -683,7 +683,9 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             )}
             <ContextRing context={talk.context} long />
             {all(sum) > 0 && (
-              <span title={`${exact(all(sum))} token`}>
+              <span
+                title={[`${exact(all(sum))} token`, content?.forked && t("usedNoCopied")].filter(Boolean).join("\n")}
+              >
                 {short(all(sum))} token
                 {known && ` · ${money(spent)}`}
               </span>
