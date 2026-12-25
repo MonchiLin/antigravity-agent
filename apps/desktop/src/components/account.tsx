@@ -13,6 +13,7 @@ import { useContext, useState } from "react";
 import { type Account, backend } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
+import { needsSignIn } from "../quota";
 import { useShell } from "../shell";
 import { HelpLink, Notify } from "./ui";
 
@@ -23,7 +24,6 @@ export function AccountProblem({ account }: { account: Account }) {
   const { run, signIn, state } = useShell();
   const { problem } = account;
   const app = state.appAccounts[account.id];
-  const signedOut = problem?.code === "signed_out";
   const detail = problem && detailOf(problem);
   const wrong = problem && !account.paused;
   if (!wrong && app?.kind !== "different" && app?.kind !== "stopped") return null;
@@ -33,7 +33,7 @@ export function AccountProblem({ account }: { account: Account }) {
         <Note
           more={detail ? { label: t("details"), text: shown(detail) } : undefined}
           action={
-            signedOut ? (
+            needsSignIn(account) ? (
               <Button small kind="main" onClick={() => signIn(account)}>
                 {t("signInAgain")}
               </Button>
@@ -75,7 +75,7 @@ export function OpenApp({ account, kind, small }: {
   const notify = useContext(Notify);
   const { state, run } = useShell();
   const [busy, setBusy] = useState(false);
-  if (!state.app || account.paused || account.problem?.code === "signed_out") return null;
+  if (!state.app || account.paused || needsSignIn(account)) return null;
   const running = state.running.includes(account.id);
   const using = state.appAccounts[account.id]?.kind;
   const about = using === "checking" ? "appChecking" : using === "unknown" ? "appUnknown" : using ? "appMatch" : "appRunning";

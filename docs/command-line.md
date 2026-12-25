@@ -52,7 +52,7 @@ JSON 的格式：
 - `remaining` 从 0 到 1；上次查询后已经重置的是 `null`。
 - `checkedAt` 和 `runsOutAt` 是 1970 年以来的秒数。`runsOutAt` 是按最近速度估计的用完时间，能撑到重置时是 `null`。
 - 同一组模型的每周额度用完时，5 小时额度的 `weekUsedUp` 是 `true`，这时不管 `remaining` 是多少都用不了。
-- `problem` 是上次查询失败的原因，例如 `signed_out`。
+- `problem` 是上次查询失败的原因，例如 `signed_out`。`wrong_account` 表示 `agy` 登录的是另一个 Google 账号，这时的额度是换登录之前查到的。
 - 以后可能增加字段。已有字段的含义改变时，`version` 会加一。
 
 账号还有 `id`，改名后也不变，可以用来区分重名的账号。

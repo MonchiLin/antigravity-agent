@@ -38,6 +38,9 @@ pub struct Store {
     pub refreshing: Mutex<HashSet<String>>,
     pub attempts: Mutex<HashMap<String, u64>>,
     pub plan_checks: Mutex<HashMap<String, u64>>,
+    /// Whose the sign-in of each account is, as agy said. Kept with the state of its files,
+    /// because agy is only asked again after they have changed.
+    pub signed_in: Mutex<HashMap<String, (accounts::SignIn, String)>>,
     pub app_accounts: Mutex<HashMap<String, AppAccount>>,
     /// Accounts whose desktop app is open.
     pub running: Mutex<HashSet<String>>,
@@ -85,6 +88,7 @@ impl Store {
             refreshing: Mutex::default(),
             attempts: Mutex::default(),
             plan_checks: Mutex::default(),
+            signed_in: Mutex::default(),
             new_proxies: Mutex::default(),
             app_accounts: Mutex::default(),
             running: Mutex::default(),

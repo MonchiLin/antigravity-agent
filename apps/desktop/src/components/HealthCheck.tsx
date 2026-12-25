@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { type Account, backend, type Finding, type Problem, toProblem } from "../backend";
 import { describe, type Key, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { needsUser } from "../quota";
+import { needsSignIn, needsUser } from "../quota";
 import { useShell } from "../shell";
 import { HelpLink, ProblemNote } from "./ui";
 
@@ -86,7 +86,7 @@ export function HealthCheck({ account }: { account: Account }) {
       {findings && (
         <ul className="checks" aria-busy={busy}>
           {/* What Google said when the quota was asked for. */}
-          {account.problem?.code !== "signed_out" && (account.quota || account.problem)
+          {!needsSignIn(account) && (account.quota || account.problem)
             ? line(
                 "google",
                 needsUser(account) ? "bad" : account.problem ? "notice" : "good",
@@ -103,10 +103,12 @@ export function HealthCheck({ account }: { account: Account }) {
             : null}
           {findings.map(({ id, state, detail }) => {
             const [label, fix] = fixes[id] ?? [];
+            const name = NAMES[id] ? t(NAMES[id][state === "good" ? 0 : 1]) : id;
             return line(
               id,
               state,
-              NAMES[id] ? t(NAMES[id][state === "good" ? 0 : 1]) : id,
+              // It can also be somebody else who is signed in.
+              id === "signIn" && account.problem && needsSignIn(account) ? shown(describe(t, account.problem)) : name,
               detail,
               label && fix && (
                 <Button small onClick={fix}>

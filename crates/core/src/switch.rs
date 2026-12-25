@@ -307,6 +307,8 @@ pub async fn switch(app: &Core, project_id: &str, auto: bool) -> Result<Account>
         accounts::refresh(app, &target.id).await?;
         (project, target) = planned(app, project_id)?;
     }
+    // Before the conversation is copied, so it can't get to somebody else.
+    accounts::confirm(app, &target).await?;
     let from = project
         .account_id
         .clone()
