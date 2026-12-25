@@ -266,7 +266,8 @@ export function List({ label, columns, tall, raised, children }: {
   columns: Column[];
   /** For lines with two rows of text. */
   tall?: boolean;
-  /** In a wide list the names of the columns are next to the heading of its group. */
+  /** In a wide list the names of the columns are next to the heading of its group, if the last
+   * column has none. The button of the group is above that one. */
   raised?: boolean;
   children: ReactNode;
 }) {
@@ -278,7 +279,13 @@ export function List({ label, columns, tall, raised, children }: {
       .join(" ");
   }
   return (
-    <div className="ui-list" data-tall={tall || undefined} data-raised={raised || undefined} style={style as CSSProperties} onKeyDown={step}>
+    <div
+      className="ui-list"
+      data-tall={tall || undefined}
+      data-raised={(raised && !columns.at(-1)?.title) || undefined}
+      style={style as CSSProperties}
+      onKeyDown={step}
+    >
       {columns.some((column) => column.title) && (
         <div className="ui-list-head" aria-hidden="true">
           {columns.map((column) => (
