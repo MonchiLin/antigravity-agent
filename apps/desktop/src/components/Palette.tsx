@@ -376,6 +376,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
           run: () =>
             usable
               ? run(async () => {
+                  // The page says why it can't go on, and what helps.
+                  if (await backend.lostFolder(item.accountId, item.conversationId, folder))
+                    return go({ name: "talks", id: item.conversationId });
                   await backend.resumeFound(item.accountId, item.conversationId, folder);
                   notify({ text: t("continued", { name: account.name }) });
                 })
