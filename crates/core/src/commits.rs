@@ -27,7 +27,9 @@ pub(crate) fn git(folder: &Path, filters: &[String]) -> Command {
         .arg(folder)
         .args(["-c", "core.fsmonitor=false"])
         .args(["-c", "log.showSignature=false"])
-        .args(["-c", "core.quotePath=false"]);
+        .args(["-c", "core.quotePath=false"])
+        // For new files with longer paths than 260 characters on Windows.
+        .args(["-c", "core.longpaths=true"]);
     for name in filters {
         // Some repositories insist on their filter, which would then be an error.
         for (key, value) in [
