@@ -110,7 +110,7 @@ Your usual Antigravity keeps the account it is signed in with now, its settings 
 
 ## Development
 
-See the [architecture](architecture.md) and [contribution rules](../AGENTS.md), both in Chinese.
+To contribute, please describe your change in an issue first, and open a pull request once it was agreed to, see [Contributing](../CONTRIBUTING.md). The [architecture](architecture.md) and the [rules for code and commits](../AGENTS.md) are in Chinese.
 
 You need Node.js, Rust and [Tauri's system dependencies](https://tauri.app/start/prerequisites/).
 

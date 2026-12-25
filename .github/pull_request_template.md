@@ -1,4 +1,9 @@
-<!-- Related issue: Fixes #number -->
+<!--
+From outside the project? Please describe your change in an issue first, and wait until a
+maintainer has agreed. Pull requests without that are closed. See CONTRIBUTING.md.
+
+Related issue: Fixes #number
+-->
 
 ## Why
 

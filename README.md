@@ -110,7 +110,7 @@ macOS 首次打开前要先运行一条命令，见 [macOS 安装说明](docs/ma
 
 ## 开发
 
-实现见[架构说明](docs/architecture.md)，提交规则见 [AGENTS.md](AGENTS.md)。
+想参与贡献，请先建 issue 说明想改什么，同意后再提 PR，见[参与贡献](CONTRIBUTING.md)。实现见[架构说明](docs/architecture.md)，提交规则见 [AGENTS.md](AGENTS.md)。
 
 需要 Node.js、Rust 和 [Tauri 的系统依赖](https://tauri.app/start/prerequisites/)。
 
