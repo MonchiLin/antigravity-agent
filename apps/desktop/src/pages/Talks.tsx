@@ -129,10 +129,12 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   }, [talks, state.projects, language]);
 
   const today = dayOf(now);
-  // One that went on since is listed again.
+  // One that went on since is listed again, and so is one that was archived while it is at work.
   const away = useMemo(() => {
     const times = new Map(state.away.map(({ id, changed }) => [id, changed]));
-    return new Set((talks ?? []).filter((talk) => times.get(talk.id) === talk.changed).map((talk) => talk.id));
+    const isAway = (talk: Talk) =>
+      (talk.archived && talk.state === "idle") || times.get(talk.id) === talk.changed;
+    return new Set((talks ?? []).filter(isAway).map((talk) => talk.id));
   }, [talks, state.away]);
   // Only those of conversations that are still there.
   const tags = useMemo(
@@ -399,7 +401,11 @@ function TalkLine({ talk, snippet, away, chosen, onOpen }: {
         <span className="two-rows">
           <span>
             <strong title={title}>{title}</strong>
-            {away && <small className="tag-small">{t("awayTalk")}</small>}
+            {away && (
+              <small className="tag-small" title={talk.archived ? t("archivedHint") : undefined}>
+                {t(talk.archived ? "archivedTalk" : "awayTalk")}
+              </small>
+            )}
             {(state.talkTags[talk.id] ?? []).slice(0, 2).map((one) => (
               <small key={one} className="tag-small project-tag">
                 {one}
@@ -591,7 +597,8 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
       icon: <Folder />,
       onSelect: () => go({ name: "projects", id: project.id }),
     },
-    {
+    // One that was archived in Antigravity is away already, and only comes back from there.
+    !talk.archived && {
       label: t(isAway ? "bringBack" : "putAway"),
       icon: isAway ? <ArchiveRestore /> : <Archive />,
       // Nobody loses sight of something that is still at work.
@@ -636,13 +643,16 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
       ref={pane}
       title={title}
       lead={
-        <span title={shown(talk.folder ?? "")}>
+        <span title={[shown(talk.folder ?? ""), talk.archived && t("archivedHint")].filter(Boolean).join("\n")}>
           {[
             account.name,
             talk.folder === null ? t("noFolder") : (project?.name ?? shown(talk.folder)),
             t(terminal ? "terminal" : "desktopApp"),
             ago(language, changedAt(talk) / 1000, now),
-          ].join(" · ")}
+            talk.archived && t("archivedIn"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       }
       picture={<Letter name={account.name} hue={account.color} />}
