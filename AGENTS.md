@@ -31,6 +31,7 @@ cargo fmt --all --check && cargo clippy --workspace --locked -- -D warnings
 - 同一原因造成的多个现象合成一个 issue，提之前先查重。
 - issue 逐个建，准备开始做时才建，不批量创建。还没开始的任务写在 [docs/roadmap.md](docs/roadmap.md)。
 - 安全漏洞不提公开 issue，按 [SECURITY.md](SECURITY.md) 处理。
+- 外部 PR 要先在 issue 里说明意图，并由维护者同意，见 [CONTRIBUTING.md](CONTRIBUTING.md)。没有同意的，说明原因后关闭，不批准运行检查，也不合并。
 
 ## 发布
 
@@ -48,6 +49,7 @@ cargo fmt --all --check && cargo clippy --workspace --locked -- -D warnings
 | 位置 | 写什么 |
 |---|---|
 | `README.md`、`docs/README.en.md` | 给用户看的说明，两种语言一起改 |
+| `CONTRIBUTING.md` | 外部贡献的规则，两种语言写在一起 |
 | `docs/architecture.md` | 现在的实现，改了结构就同步更新 |
 | `docs/design.md` | 界面的规则：布局、颜色、文字、组件和动效。改界面前先读 |
 | `docs/roadmap.md` | 版本目标、发布条件、不做的功能，以及还没建 issue 的任务 |
