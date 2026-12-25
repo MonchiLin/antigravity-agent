@@ -60,7 +60,7 @@ import { ContextParts, ContextRing } from "../components/Context";
 import { CopyButton, Markdown } from "../components/Markdown";
 import { allTags, TagField } from "../components/Tags";
 import { Named, Notify, ProblemNote } from "../components/ui";
-import { add, all, dayOf, formats, none } from "../format";
+import { add, all, dayOf, formats, later, none } from "../format";
 import { ShowAll, useFilters } from "../filters";
 import { ago, type Language, type Translate, useI18n } from "../i18n";
 import { cost, type Prices, usePrices } from "../prices";
@@ -92,9 +92,8 @@ function span(t: Translate, language: Language, time: number, now: number): stri
 function inTime(when: string, time: number, today: number) {
   if (!when) return true;
   const days = when === "older" ? 30 : Number(when);
-  const start = new Date(today);
-  start.setDate(start.getDate() - days + 1);
-  return when === "older" ? time < start.getTime() : time >= start.getTime();
+  const start = later(today, 1 - days);
+  return when === "older" ? time < start : time >= start;
 }
 
 const NONE = { text: "", account: "", folder: "", place: "", when: "", tag: "" };
