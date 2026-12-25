@@ -79,6 +79,8 @@ pub struct Talk {
     pub changed: String,
     pub state: State,
     pub context: Option<Context>,
+    /// The user archived it in the desktop app or on agy's web page.
+    pub archived: bool,
 }
 
 /// More than anybody finds again in a list. The oldest make room for new ones, so those
@@ -208,6 +210,7 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
             Some(Talk {
                 account_id: account.to_owned(),
                 context: context_in(&file),
+                archived: is_archived(&data, &id),
                 id,
                 place,
                 title,
@@ -217,6 +220,36 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
             })
         })
         .collect())
+}
+
+/// agy's list of conversations doesn't say this, only its notes about each of them do.
+fn is_archived(data: &Path, id: &str) -> bool {
+    std::fs::read_to_string(data.join(format!("annotations/{id}.pbtxt")))
+        .is_ok_and(|notes| says_archived(&notes))
+}
+
+/// The notes are a protobuf message as text, such as `title:"x"  archived:true`.
+fn says_archived(notes: &str) -> bool {
+    let (mut quoted, mut escaped) = (false, false);
+    // A title can say anything.
+    let fields: String = notes
+        .chars()
+        .filter(|c| {
+            let hidden = quoted || *c == '"';
+            if escaped {
+                escaped = false;
+            } else if quoted && *c == '\\' {
+                escaped = true;
+            } else if *c == '"' {
+                quoted = !quoted;
+            }
+            !hidden
+        })
+        .collect();
+    let mut words = fields
+        .split(|c: char| c == ':' || c.is_whitespace())
+        .filter(|word| !word.is_empty());
+    words.any(|word| word == "archived") && words.next() == Some("true")
 }
 
 /// When something last happened in a conversation of this folder, in seconds since 1970.
