@@ -489,12 +489,32 @@
   flex: 0 1 220px;
 }
 
+/* Opening a conversation shouldn't move the list. So the search field gives way until all
+   icons fit next to it. */
 [data-details="reading"] .filters {
-  gap: 4px;
+  container: filters / inline-size;
+  gap: 4px 0;
 }
 
 [data-details="reading"] .filters .ui-search {
-  flex: 1 1 96px;
+  --least: 30px;
+  flex: 1 1 var(--least);
+  margin-right: 4px;
+}
+
+/* What was searched for stays in sight. */
+[data-details="reading"] .filters .ui-search:has(input:not(:placeholder-shown)) {
+  --least: 96px;
+}
+
+/* While it is used it lies over the icons. They keep their places, so Tab leads to them. */
+@container filters (width < 300px) {
+  .filters .ui-search:focus-within {
+    z-index: 1;
+    flex: none;
+    width: 100cqw;
+    margin-right: calc(var(--least) + 4px - 100cqw);
+  }
 }
 
 .filters .ui-field {
