@@ -3,13 +3,15 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
 
 use crate::model::Problem;
 use crate::search::{folder, written};
@@ -345,16 +347,24 @@ pub fn at_work(data: &Path, id: &str) -> rusqlite::Result<Vec<String>> {
 
 /// What agy saves about a conversation as a whole.
 fn about(data: &Path, id: &str) -> Option<Vec<u8>> {
-    let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
+    about_in(&open(&data.join(format!("conversations/{id}.db"))).ok()?)
+}
+
+fn about_in(db: &Connection) -> Option<Vec<u8>> {
     db.query_row("select data from trajectory_metadata_blob", [], |row| {
         row.get(0)
     })
     .ok()
 }
 
-/// When a conversation began, in seconds since 1970.
+/// When a conversation began, in seconds since 1970. For a fork that is when it was made.
 fn started(data: &Path, id: &str) -> Option<u64> {
-    number(part(&about(data, id)?, 2)?, 1)
+    began(&open(&data.join(format!("conversations/{id}.db"))).ok()?)
+}
+
+/// The same, from the database of the conversation.
+pub fn began(db: &Connection) -> Option<u64> {
+    number(part(&about_in(db)?, 2)?, 1)
 }
 
 /// The conversation in which agy waits for the user: this one, or that of a subagent.
@@ -374,6 +384,48 @@ pub fn starters(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
     )?;
     let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.flatten().collect())
+}
+
+/// In which conversation each side question was asked. agy saves such a question as a
+/// conversation of its own, and leaves it out of its list.
+pub fn side_questions(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
+    let listed: HashSet<String> = ids(data)?.into_iter().collect();
+    Ok(fs::read_dir(data.join("conversations"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let id = name
+                .strip_suffix(".db")
+                .filter(|id| !listed.contains(*id))?;
+            let db = open(&entry.path()).ok()?;
+            Some((id.to_owned(), asked_in(&db, id)?))
+        })
+        .collect())
+}
+
+/// The conversation a side question was asked in. None if this isn't one.
+pub fn asked_in(db: &Connection, id: &str) -> Option<String> {
+    /// agy's number for them.
+    const SIDE_QUESTION: i64 = 22;
+    let mut query = db
+        // One that was asked in a fork names the original as well. The last is the closest.
+        .prepare(
+            "select data from parent_references
+             where (select trajectory_type from trajectory_meta) = ?1 order by idx desc",
+        )
+        .ok()?;
+    let mut rows = query.query([SIDE_QUESTION]).ok()?;
+    while let Some(row) = rows.next().ok()? {
+        let from: Vec<u8> = row.get(0).ok()?;
+        let from = part(&from, 6).and_then(|from| std::str::from_utf8(from).ok());
+        // It can name itself, after the user went back in it.
+        if let Some(from) = from.filter(|from| *from != id && uuid::Uuid::parse_str(from).is_ok()) {
+            return Some(from.to_owned());
+        }
+    }
+    None
 }
 
 /// Whether agy has a conversation of the terminal open. One that was ended while it
@@ -660,6 +712,8 @@ pub struct Content {
     pub left_out: Vec<String>,
     /// It started subagents. Their tokens are in conversations of their own.
     pub helpers: bool,
+    /// It is a fork and has answers of the original, whose tokens count there.
+    pub forked: bool,
 }
 
 #[derive(Deserialize)]
@@ -926,6 +980,10 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
     else {
         return without_transcript(&home.join(place.data()), id);
     };
+    let data = home.join(place.data());
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok();
+    let began = db.as_ref().and_then(began);
+    let mut forked = false;
     let mut blocks: Vec<Block> = Vec::new();
     let mut files: Vec<(String, u32)> = Vec::new();
     let mut tokens: Vec<Tokens> = Vec::new();
@@ -984,7 +1042,13 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
                     if let Some(Block::User { used, .. }) = last {
                         count(used, &answer);
                     }
-                    count(&mut tokens, &answer);
+                    let asked = OffsetDateTime::parse(&at, &Rfc3339).map(|at| at.unix_timestamp());
+                    let older = |began: u64| asked.is_ok_and(|asked| asked < began.cast_signed());
+                    if began.is_some_and(older) {
+                        forked = true;
+                    } else {
+                        count(&mut tokens, &answer);
+                    }
                 }
                 if let Some(text) = text(step.content) {
                     let at = at.clone();
@@ -1029,12 +1093,11 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
             _ => {}
         }
     }
-    let data = home.join(place.data());
-    let db = open(&data.join(format!("conversations/{id}.db"))).ok();
     Some(Content {
         blocks,
         files,
         tokens,
+        forked,
         helpers: starters(&data).is_ok_and(|all| all.iter().any(|(_, starter)| starter == id)),
         parts: db.as_ref().map(parts).unwrap_or_default(),
         left_out: db.as_ref().map(left_out).unwrap_or_default(),
@@ -1058,6 +1121,7 @@ fn without_transcript(data: &Path, id: &str) -> Option<Content> {
         parts: Vec::new(),
         left_out: Vec::new(),
         helpers: false,
+        forked: false,
     })
 }
 

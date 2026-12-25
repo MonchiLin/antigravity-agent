@@ -22,10 +22,13 @@ pub struct Leftovers {
     pub bytes: u64,
 }
 
-/// The conversations with all helpers they started, because agy deletes those as well.
+/// The conversations with all helpers they started and all side questions asked in them,
+/// because agy deletes those as well.
 pub fn with_helpers(data: &Path, ids: &[String]) -> Vec<String> {
     let mut helpers: HashMap<String, Vec<String>> = HashMap::new();
-    for (helper, starter) in talks::starters(data).unwrap_or_default() {
+    let started = talks::starters(data).unwrap_or_default();
+    let asked = talks::side_questions(data).unwrap_or_default();
+    for (helper, starter) in started.into_iter().chain(asked) {
         helpers.entry(starter).or_default().push(helper);
     }
     let mut all: Vec<String> = Vec::new();
