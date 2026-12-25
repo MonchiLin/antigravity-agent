@@ -756,7 +756,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
           known={allTags(Object.values(state.talkTags).map((tags) => ({ tags })))}
           onChange={(tags) => run(() => backend.tagTalk(talk.id, tags))}
         />
-        {content && <ContextParts context={talk.context} parts={content.parts} />}
+        {content && <ContextParts context={talk.context} parts={content.parts} leftOut={content.leftOut} />}
         {hidden > 0 && (
           <Button small onClick={() => setWhole(true)}>
             {t("showEarlier", { n: hidden })}

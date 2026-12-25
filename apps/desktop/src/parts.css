@@ -1417,7 +1417,7 @@ p.page-note {
 }
 
 /* What fills the context: a name, a bar and two numbers in columns */
-.fold.context-parts li {
+.fold.context-parts ul:not(.left-out) li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(24px, 90px) 60px 38px;
   gap: 10px;
