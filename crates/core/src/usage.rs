@@ -9,6 +9,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::UNIX_EPOCH;
 
 use memchr::memmem;
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -112,7 +113,12 @@ struct Deleted {
     id: String,
     folder: Option<String>,
     starter: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    asked_in: Option<String>,
     since: i64,
+    /// Earlier versions didn't save it.
+    #[serde(default)]
+    began: Option<i64>,
     answers: Vec<Tokens>,
 }
 
@@ -135,15 +141,17 @@ fn numbers(data: &Path, ids: &[String]) -> io::Result<String> {
     let mut text = String::new();
     for id in ids {
         let folder = data.join("brain").join(id);
-        let answers = read(&folder, true);
-        if answers.is_empty() {
+        let found = read(&folder, true);
+        if found.answers.is_empty() {
             continue;
         }
         let deleted = Deleted {
             folder: folders.remove(id),
             starter: starters.remove(id),
+            asked_in: found.asked_in,
             since: made(&folder),
-            answers: answers.to_vec(),
+            began: Some(found.began),
+            answers: found.answers.to_vec(),
             id: id.clone(),
         };
         text += &serde_json::to_string(&deleted)?;
@@ -180,8 +188,14 @@ fn deleted(data: &Path) -> Vec<Deleted> {
 struct Counted {
     owner: usize,
     since: i64,
+    /// When the conversation itself began.
+    began: i64,
     answer: Tokens,
 }
+
+/// The conversation, the step in it, and when it was.
+type Which = (String, u64, i64);
+type Answers = HashMap<Which, Counted>;
 
 /// What is needed of an answer.
 #[derive(Clone, Serialize, Deserialize)]
@@ -291,16 +305,17 @@ pub fn usage_everywhere(
 
 fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
     // Switching accounts copies the conversation, so an answer can be in several.
-    let mut answers: HashMap<(String, u64, i64), Counted> = HashMap::new();
+    let mut answers: Answers = HashMap::new();
     let mut folders: HashMap<String, String> = HashMap::new();
     let mut starters: HashMap<String, String> = HashMap::new();
+    let mut asked_in: HashMap<String, String> = HashMap::new();
     let is_other = |i: usize| places[i].0.starts_with("other:");
     for (owner, (_, data)) in places.iter().enumerate() {
         for (id, folder) in talks::folders(data).unwrap_or_default() {
             folders.entry(id).or_insert(folder);
         }
         starters.extend(talks::starters(data).unwrap_or_default());
-        let mut found: Vec<(String, i64, Arc<[Tokens]>)> = Vec::new();
+        let mut found: Vec<(String, i64, Transcript)> = Vec::new();
         for entry in fs::read_dir(data.join("brain"))
             .into_iter()
             .flatten()
@@ -321,21 +336,32 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
                 if let Some(starter) = gone.starter {
                     starters.entry(gone.id.clone()).or_insert(starter);
                 }
-                found.push((gone.id, gone.since, gone.answers.into()));
+                let read = Transcript {
+                    began: gone.began.unwrap_or(gone.since),
+                    asked_in: gone.asked_in,
+                    answers: gone.answers.into(),
+                };
+                found.push((gone.id, gone.since, read));
             }
         }
-        for (id, since, tokens) in found {
-            for answer in tokens.iter() {
+        for (id, since, read) in found {
+            if let Some(other) = read.asked_in {
+                asked_in.insert(id.clone(), other);
+            }
+            let began = read.began;
+            for answer in read.answers.iter() {
                 let at = answer.at;
                 let new = Counted {
                     owner,
                     since,
+                    began,
                     answer: answer.clone(),
                 };
                 answers
                     .entry((id.clone(), answer.step, at))
                     .and_modify(|old| {
                         old.answer.times = old.answer.times.or(answer.times);
+                        old.began = old.began.min(began);
                         let better = match (is_other(owner), is_other(old.owner)) {
                             (true, false) => false,
                             (false, true) => true,
@@ -351,13 +377,14 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
         }
     }
 
+    leave_out_copies(&mut answers);
+
     let mut sums: BTreeMap<(i64, &str, String, bool, String), [u64; 7]> = BTreeMap::new();
     for ((conversation, _, at), counted) in answers {
         let answer = counted.answer;
         let quarter = at - at.rem_euclid(QUARTER);
         let owner = places[counted.owner].0.as_str();
-        let first = first(&starters, &conversation);
-        let helper = first != conversation;
+        let (first, helper) = first(&starters, &asked_in, &conversation);
         // Where the user began counts, even if a helper worked in another folder.
         let sum = sums
             .entry((quarter, owner, first.to_owned(), helper, answer.model))
@@ -391,17 +418,50 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
         .collect()
 }
 
-/// The conversation of the user behind this one. Helpers can have helpers.
-fn first<'a>(starters: &'a HashMap<String, String>, conversation: &'a str) -> &'a str {
-    let mut at = conversation;
-    // Never more steps than there are, in case the list goes round in a circle.
-    for _ in 0..=starters.len() {
-        match starters.get(at) {
-            Some(starter) => at = starter,
-            None => return at,
+/// Takes out what a fork has from the conversation it was made from. agy can copy the
+/// transcript up to there, so these answers are older than the fork. Others that only look
+/// the same are answers of their own.
+fn leave_out_copies(answers: &mut Answers) {
+    type Look<'a> = (u64, i64, &'a str, [u64; 3]);
+    let mut alike: HashMap<Look, Vec<(i64, &Which)>> = HashMap::new();
+    for (which, Counted { began, answer, .. }) in &*answers {
+        let used = [answer.input, answer.cached, answer.output];
+        alike
+            .entry((answer.step, answer.at, &answer.model, used))
+            .or_default()
+            .push((*began, which));
+    }
+    let mut copies: Vec<Which> = Vec::new();
+    for ((_, at, ..), mut all) in alike {
+        all.sort_unstable();
+        // The first one stays, also when the original is gone and only forks are left.
+        let copied = all.into_iter().skip(1).filter(|(began, _)| *began > at);
+        copies.extend(copied.map(|(_, which)| which.clone()));
+    }
+    for copy in copies {
+        answers.remove(&copy);
+    }
+}
+
+/// The conversation of the user behind this one, and whether a helper is in between. Helpers
+/// can have helpers. A side question is one of the user, like those in the conversation.
+fn first<'a>(
+    starters: &'a HashMap<String, String>,
+    asked_in: &'a HashMap<String, String>,
+    conversation: &'a str,
+) -> (&'a str, bool) {
+    let (mut at, mut helper) = (conversation, false);
+    // Never more steps than there are, in case the lists go round in a circle.
+    for _ in 0..=starters.len() + asked_in.len() {
+        if let Some(other) = asked_in.get(at) {
+            at = other;
+        } else if let Some(starter) = starters.get(at) {
+            (at, helper) = (starter, true);
+        } else {
+            return (at, helper);
         }
     }
-    conversation
+    (conversation, false)
 }
 
 /// Whether the copy made at `new` is where the answer was written, rather than the one
@@ -425,13 +485,22 @@ fn made(folder: &Path) -> i64 {
 
 /// What a transcript said when it and the database of the conversation were like this.
 /// Most of them never change again, and reading hundreds of them takes seconds.
-type Known = HashMap<PathBuf, ([Stamp; 3], Arc<[Tokens]>)>;
+type Known = HashMap<PathBuf, ([Stamp; 3], Transcript)>;
 static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+
+#[derive(Clone)]
+struct Transcript {
+    /// When the conversation began, in seconds since 1970. For a fork that is when it was made.
+    began: i64,
+    /// Where it was asked, if it is a side question.
+    asked_in: Option<String>,
+    answers: Arc<[Tokens]>,
+}
 
 /// The answers of a conversation, with their times if it is one of this app's accounts.
 /// Reading a database can leave files next to it, which has no place in the folders of
-/// other programs.
-fn read(folder: &Path, own: bool) -> Arc<[Tokens]> {
+/// other programs. There the folder has to say when the conversation began.
+fn read(folder: &Path, own: bool) -> Transcript {
     let logs = folder.join(".system_generated/logs");
     let found = ["transcript_full.jsonl", "transcript.jsonl"]
         .iter()
@@ -440,22 +509,28 @@ fn read(folder: &Path, own: bool) -> Arc<[Tokens]> {
             Some((File::open(&path).ok()?, path))
         });
     let Some((file, path)) = found else {
-        return Arc::from([]);
+        return Transcript {
+            began: 0,
+            asked_in: None,
+            answers: Arc::from([]),
+        };
     };
-    let database = database(folder).filter(|_| own);
+    let saved_in = saved_in(folder).filter(|_| own);
+    let database = saved_in.map(|(data, id)| data.join(format!("conversations/{id}.db")));
     let [saved, log] = database.as_deref().map(tasks::stamps).unwrap_or_default();
     let stamps = [tasks::stamp(&path), saved, log];
     let known = |all: &Known| {
         all.get(&path)
             .filter(|(old, _)| *old == stamps)
-            .map(|(_, tokens)| tokens.clone())
+            .map(|(_, read)| read.clone())
     };
-    if let Some(tokens) = known(&KNOWN.lock().unwrap()) {
-        return tokens;
+    if let Some(read) = known(&KNOWN.lock().unwrap()) {
+        return read;
     }
     let mut tokens = answers(file);
-    if let (false, Some(database)) = (tokens.is_empty(), database) {
-        let times = times(&database).unwrap_or_default();
+    let db = database.and_then(|database| tasks::open(&database).ok());
+    if let (false, Some(db)) = (tokens.is_empty(), &db) {
+        let times = times(db).unwrap_or_default();
         for answer in &mut tokens {
             // After going back in a conversation, a step can have the number of another one.
             answer.times = times
@@ -464,23 +539,26 @@ fn read(folder: &Path, own: bool) -> Arc<[Tokens]> {
                 .map(|(_, times)| *times);
         }
     }
-    let tokens: Arc<[Tokens]> = tokens.into();
-    KNOWN.lock().unwrap().insert(path, (stamps, tokens.clone()));
-    tokens
+    let began = db.as_ref().and_then(talks::began);
+    let read = Transcript {
+        began: began.map_or_else(|| made(folder), u64::cast_signed),
+        asked_in: db.and_then(|db| talks::asked_in(&db, saved_in?.1)),
+        answers: tokens.into(),
+    };
+    KNOWN.lock().unwrap().insert(path, (stamps, read.clone()));
+    read
 }
 
-/// The database of the conversation that has this folder in `brain`.
-fn database(folder: &Path) -> Option<PathBuf> {
+/// The data and the ID of the conversation that has this folder in `brain`.
+fn saved_in(folder: &Path) -> Option<(&Path, &str)> {
     let id = folder.file_name()?.to_str()?;
-    let data = folder.parent()?.parent()?;
-    Some(data.join(format!("conversations/{id}.db")))
+    Some((folder.parent()?.parent()?, id))
 }
 
 /// When the answers of a conversation were asked for and how long they took, by their step.
-fn times(database: &Path) -> rusqlite::Result<HashMap<u64, (i64, Times)>> {
+fn times(db: &Connection) -> rusqlite::Result<HashMap<u64, (i64, Times)>> {
     /// agy's number for a step with an answer of the model.
     const ANSWER: u8 = 15;
-    let db = tasks::open(database)?;
     let mut query = db.prepare("select idx, metadata from steps where step_type = ?1")?;
     let rows = query.query_map([ANSWER], |row| {
         Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?))
