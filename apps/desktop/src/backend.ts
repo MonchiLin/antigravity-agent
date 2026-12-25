@@ -282,6 +282,9 @@ export type Talk = {
   state: "idle" | "working" | "waiting";
   /** Tokens the model has in mind, out of what it can. */
   context: { used: number; limit: number } | null;
+  /** The user archived it in the desktop app or on agy's web page. Only there it can be
+   * restored. */
+  archived: boolean;
 };
 export type Tool = {
   name: string;
