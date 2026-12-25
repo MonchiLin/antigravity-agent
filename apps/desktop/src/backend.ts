@@ -339,6 +339,8 @@ export type TalkContent = {
   helpers: boolean;
   /** What the context is made of, the largest first, in agy's own words. */
   parts: { name: string; tokens: number; largest: [string, number][] }[];
+  /** Files with rules that agy left out, because all together were too long. */
+  leftOut: string[];
 };
 
 export type Found = {

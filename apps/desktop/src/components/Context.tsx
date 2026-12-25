@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import type { TalkContent, Talk } from "../backend";
 import { formats } from "../format";
 import { type Key, useI18n } from "../i18n";
+import { usePrivate } from "../privacy";
 
 /** From here on it is worth starting a new conversation. */
 const FULL = 0.8;
@@ -44,16 +45,21 @@ const PARTS: Record<string, Key> = {
   "Chat Messages": "partMessages",
 };
 
-/** What fills the context, to see whether tools, rules or the messages take the space. */
-export function ContextParts({ context, parts }: { context: Talk["context"]; parts: TalkContent["parts"] }) {
+/** What fills the context, to see whether tools, rules or the messages take the space, and
+ * which rules had no room. */
+export function ContextParts({ context, parts, leftOut }: { context: Talk["context"] } & Pick<TalkContent, "parts" | "leftOut">) {
   const { t, language } = useI18n();
+  const shown = usePrivate();
   if (!context || parts.length === 0) return null;
   const { exact, share } = formats(language);
   return (
     <details className="fold context-parts">
       <summary>
         <ChevronRight />
-        <span>{t("contextParts")}</span>
+        <span>
+          {t("contextParts")}
+          {leftOut.length > 0 && <span className="soon"> · {t("rulesLeftOut", { n: leftOut.length })}</span>}
+        </span>
       </summary>
       <ul>
         {parts.map(({ name, tokens, largest }) => (
@@ -77,6 +83,19 @@ export function ContextParts({ context, parts }: { context: Talk["context"]; par
         ))}
       </ul>
       <p className="details-note">{t("contextPartsHint")}</p>
+      {leftOut.length > 0 && (
+        <>
+          <p className="details-note">{t("rulesLeftOutHint")}</p>
+          <ul className="left-out">
+            {leftOut.map((path) => (
+              // Several can have the same name, so the folder is there, too.
+              <li key={path}>
+                <span title={shown(path)}>{shown(path.split(/[\\/]/).slice(-2).join("/"))}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </details>
   );
 }

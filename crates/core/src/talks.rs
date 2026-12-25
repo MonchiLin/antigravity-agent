@@ -447,6 +447,37 @@ fn parts(db: &Connection) -> Vec<Part> {
     read().unwrap_or_default()
 }
 
+/// The files with rules that agy left out of the last request, because all together were too
+/// long. It only tells the model where they are, at the end of the rules.
+fn left_out(db: &Connection) -> Vec<String> {
+    const SENTENCE: &str = "exceeded the rules token budget and were excluded";
+    let read = || -> Option<Vec<String>> {
+        let data = last_notes(db)?;
+        let rules = instructions(&data)?
+            .into_iter()
+            .find(|one| part(one, 1) == Some(b"user_rules"))?;
+        let text = std::str::from_utf8(part(rules, 2)?).ok()?;
+        let (_, list) = text.rsplit_once(SENTENCE)?.1.split_once('\n')?;
+        // Anything else after it means that one of the rules has this sentence itself.
+        let list = list.trim_end().strip_suffix("</user_rules>")?;
+        let files = list.lines().filter_map(|line| {
+            // The description of a rule can follow, which can have several lines.
+            let file = line.strip_prefix("- ")?;
+            let end = file.find(".md: ").map_or(file.len(), |at| at + 3);
+            Path::new(&file[..end])
+                .is_absolute()
+                .then(|| file[..end].to_owned())
+        });
+        Some(files.collect())
+    };
+    read().unwrap_or_default()
+}
+
+/// The parts of what agy tells the model at the beginning, each with a name and a text.
+fn instructions(notes: &[u8]) -> Option<Vec<&[u8]>> {
+    all(part(notes, 1)?, 16)
+}
+
 /// agy's number for the part with the messages.
 const MESSAGES: u64 = 7;
 
@@ -584,6 +615,7 @@ pub struct Tokens {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Content {
     pub blocks: Vec<Block>,
     /// The files agy wrote, and how often.
@@ -591,6 +623,8 @@ pub struct Content {
     pub tokens: Vec<Tokens>,
     /// What the context is made of.
     pub parts: Vec<Part>,
+    /// Files with rules that didn't reach the model.
+    pub left_out: Vec<String>,
     /// It started subagents. Their tokens are in conversations of their own.
     pub helpers: bool,
 }
@@ -840,8 +874,7 @@ pub fn began_on(data: &Path, id: &str) -> Option<String> {
 /// Whether one model planned and another one did the work, which agy calls Orchestrator.
 /// Its instructions to the model have a part about it then. Nothing when they can't be read.
 fn works_with_two(notes: &[u8]) -> Option<bool> {
-    const INSTRUCTIONS: u64 = 16;
-    let parts = all(part(notes, 1)?, INSTRUCTIONS)?;
+    let parts = instructions(notes)?;
     let names: Vec<&[u8]> = parts.iter().filter_map(|one| part(one, 1)).collect();
     // One that every conversation has. Without it something else is there by now.
     names
@@ -963,19 +996,15 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
             _ => {}
         }
     }
+    let data = home.join(place.data());
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok();
     Some(Content {
         blocks,
         files,
         tokens,
-        helpers: starters(&home.join(place.data()))
-            .is_ok_and(|all| all.iter().any(|(_, starter)| starter == id)),
-        parts: open(
-            &home
-                .join(place.data())
-                .join(format!("conversations/{id}.db")),
-        )
-        .map(|db| parts(&db))
-        .unwrap_or_default(),
+        helpers: starters(&data).is_ok_and(|all| all.iter().any(|(_, starter)| starter == id)),
+        parts: db.as_ref().map(parts).unwrap_or_default(),
+        left_out: db.as_ref().map(left_out).unwrap_or_default(),
     })
 }
 
@@ -994,6 +1023,7 @@ fn without_transcript(data: &Path, id: &str) -> Option<Content> {
         files: Vec::new(),
         tokens: Vec::new(),
         parts: Vec::new(),
+        left_out: Vec::new(),
         helpers: false,
     })
 }
