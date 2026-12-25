@@ -1,7 +1,7 @@
 import { HeatMap as Squares } from "@antigravity-agent/ui";
 import { useMemo } from "react";
 import type { Used } from "../backend";
-import { add, all, dayOf, formats, none } from "../format";
+import { add, all, dayOf, formats, later, none } from "../format";
 import { useI18n } from "../i18n";
 
 /** The tokens of each day, up to today. */
@@ -17,14 +17,10 @@ export function HeatMap({ used, weeks }: { used: Used[]; weeks: number }) {
       add(sum, item);
       byDay.set(day, (byDay.get(day) ?? 0) + all(sum));
     }
-    const day = new Date(today);
-    // Back to the Monday of the first week.
-    day.setDate(day.getDate() - ((day.getDay() + 6) % 7) - (weeks - 1) * 7);
     const days: { at: number; value: number }[] = [];
-    while (day.getTime() <= today) {
-      days.push({ at: day.getTime(), value: byDay.get(day.getTime()) ?? 0 });
-      day.setDate(day.getDate() + 1);
-    }
+    // From the Monday of the first week.
+    const first = later(today, -((new Date(today).getDay() + 6) % 7) - (weeks - 1) * 7);
+    for (let at = first; at <= today; at = later(at, 1)) days.push({ at, value: byDay.get(at) ?? 0 });
     const active = days.filter(({ value }) => value > 0);
     return { days, active: active.length, total: active.reduce((sum, { value }) => sum + value, 0) };
   }, [used, weeks, today]);

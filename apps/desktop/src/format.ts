@@ -29,6 +29,14 @@ export function price(prices: Prices, used: Used[]) {
 /** The start of the day in the user's time zone. */
 export const dayOf = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
+/** The start of the day some days later. Not every day has 24 hours, and where the clocks
+ * change at midnight one of them begins at 1:00. */
+export const later = (day: number, days: number) => {
+  const date = new Date(day);
+  date.setDate(date.getDate() + days);
+  return dayOf(date.getTime());
+};
+
 /** `yuan` for a US dollar, when prices are shown in Chinese yuan. They are always given in
  * dollars. */
 export function formats(language: Language, yuan?: number | null) {
