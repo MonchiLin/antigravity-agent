@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
-import type { Problem } from "./backend";
+import type { Account, Problem } from "./backend";
 import { dayOf } from "./format";
+import { isOld } from "./quota";
 
 const en = {
   accounts: "Accounts",
@@ -674,6 +675,8 @@ const en = {
   quotaUnknown: "Quota not checked yet",
   checking: "Checking quota…",
   updated: "Checked {time}",
+  oldNumbers: "Quota not up to date",
+  oldSince: "Last checked {time}",
 
   name: "Name",
   namePlaceholder: "Work",
@@ -1631,6 +1634,8 @@ const zhCN: Record<Key, string> = {
   quotaUnknown: "还没有查询额度",
   checking: "正在查询额度…",
   updated: "{time}查询",
+  oldNumbers: "额度不是最新的",
+  oldSince: "上次查询：{time}",
 
   name: "名称",
   namePlaceholder: "工作",
@@ -2586,6 +2591,8 @@ const zhTW: Record<Key, string> = {
   quotaUnknown: "尚未查詢額度",
   checking: "正在查詢額度…",
   updated: "{time}查詢",
+  oldNumbers: "額度不是最新的",
+  oldSince: "上次查詢：{time}",
 
   name: "名稱",
   namePlaceholder: "工作",
@@ -2953,6 +2960,12 @@ export function ago(language: Language, seconds: number, now: number): string {
   // that is 24 hours ago.
   return format.format(Math.min(-1, daysTo(seconds * 1000, now)), "day");
 }
+
+/** Why the numbers of an account are old, or nothing while they aren't. */
+export const oldBecause = (t: Translate, language: Language, account: Account, refreshMinutes: number, now: number) =>
+  isOld(account, refreshMinutes, now)
+    ? `${describe(t, account.problem ?? { code: "unknown", detail: null })} · ${t("oldSince", { time: ago(language, account.quota?.updatedAt ?? 0, now) })}`
+    : null;
 
 export const I18n = createContext<{ t: Translate; language: Language }>({
   t: translator("en"),

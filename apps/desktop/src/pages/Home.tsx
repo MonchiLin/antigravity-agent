@@ -1,6 +1,7 @@
 import { Button, Cell, Empty, Group, IconButton, Line, List, Page } from "@antigravity-agent/ui";
 import {
   ArrowRightLeft,
+  CloudOff,
   FolderPlus,
   FolderX,
   Hourglass,
@@ -19,9 +20,9 @@ import { Guide, type Step } from "../components/Guide";
 import { ProjectList } from "../components/ProjectList";
 import { HelpLink, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
-import { describe, duration, moment, useI18n } from "../i18n";
+import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { left, needsUser, percent, tightest } from "../quota";
+import { isOld, left, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 import { folderName, projectOf } from "../talks";
@@ -179,7 +180,29 @@ function useTodo(): Item[] {
       ),
     }),
   );
-  return [...asks, ...reopen, ...broken, ...wrong, ...moves, ...ending, ...gone];
+  // The connection is the same for most of them, so they have one line together.
+  const old = active.filter((a) => isOld(a, state.settings.refreshMinutes, now));
+  const reasons = [...new Set(old.map((a) => a.problem?.code))];
+  const unchecked = reasons.map((code): Item => {
+    const list = old.filter((a) => a.problem?.code === code);
+    const oldest = list.reduce((a, b) => ((a.quota?.updatedAt ?? 0) <= (b.quota?.updatedAt ?? 0) ? a : b));
+    return {
+      id: `old ${code}`, icon: CloudOff,
+      title: list.length === active.length ? t("oldNumbers") : list.map((a) => a.name).join(", "),
+      text: oldBecause(t, language, oldest, state.settings.refreshMinutes, now),
+      action: (
+        <Button
+          small
+          disabled={!ready}
+          busy={list.some((a) => state.refreshing.includes(a.id))}
+          onClick={() => run(async () => void (await Promise.all(list.map((a) => backend.refreshAccount(a.id)))))}
+        >
+          {t("tryAgain")}
+        </Button>
+      ),
+    };
+  });
+  return [...asks, ...reopen, ...broken, ...unchecked, ...wrong, ...moves, ...ending, ...gone];
 }
 
 export function Home({ steps }: { steps: Step[] | null }) {

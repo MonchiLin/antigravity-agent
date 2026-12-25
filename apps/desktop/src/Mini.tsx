@@ -4,7 +4,8 @@ import { IconButton, Letter, levelOf, Meter } from "@antigravity-agent/ui";
 import { AppWindow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type State } from "./backend";
-import { resolveLanguage, translator } from "./i18n";
+import { Old } from "./components/ui";
+import { oldBecause, resolveLanguage, translator } from "./i18n";
 import { needsUser, percent, tightest, visibleQuota } from "./quota";
 
 /** The small window that stays in front of the others. */
@@ -86,10 +87,14 @@ export function Mini() {
           const quota = visibleQuota(account, hiddenModels);
           const low = tightest(quota);
           const left = low && low.bucket.remaining;
+          const old = oldBecause(t, language, account, state.settings.refreshMinutes, Date.now());
           return (
             <li key={account.id}>
               <Letter name={account.name} hue={account.color} />
-              <span title={account.name}>{account.name}</span>
+              <span className="mini-name">
+                <span title={account.name}>{account.name}</span>
+                {old && <Old why={old} />}
+              </span>
               {needsUser(account) ? (
                 <small className="bad">{t("needsAttention")}</small>
               ) : left !== undefined ? (
