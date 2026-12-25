@@ -92,6 +92,15 @@ pub fn project<'a>(projects: &'a [Project], folder: &Path) -> Option<(&'a Projec
 }
 
 fn git(folder: &Path) -> Command {
+    let mut command = as_set(folder);
+    // Without it Git for Windows neither sees nor deletes files with longer paths than 260
+    // characters.
+    command.args(["-c", "core.longpaths=true"]);
+    command
+}
+
+/// Git with the limits that the user's own has.
+fn as_set(folder: &Path) -> Command {
     let mut command = Command::new("git");
     command
         .arg("-C")
@@ -106,14 +115,22 @@ fn git(folder: &Path) -> Command {
 
 /// What git says, or why it didn't work.
 async fn run(command: &mut Command) -> Result<String> {
+    answer(command).await.map(|(said, _)| said)
+}
+
+/// The same, with what it says about problems that didn't keep it from going on.
+async fn answer(command: &mut Command) -> Result<(String, String)> {
     let output = tokio::time::timeout(LONGEST, command.output())
         .await
         .map_err(|_| Problem::new("copy_timeout"))?
         .map_err(|e| Problem::with("copy_git", e))?;
+    let text = String::from_utf8_lossy(&output.stderr).into_owned();
     if output.status.success() {
-        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+        return Ok((String::from_utf8_lossy(&output.stdout).into_owned(), text));
     }
-    let text = String::from_utf8_lossy(&output.stderr);
+    if text.contains("Filename too long") {
+        return Err(Problem::new("copy_long"));
+    }
     let why = text
         .lines()
         .rev()
@@ -241,12 +258,14 @@ async fn changed(folder: &Path) -> Result<u32> {
     ask.args(["-c", "status.showUntrackedFiles=normal"])
         .args(["status", "--porcelain=v1", "-z", "--no-renames"])
         .arg("--ignore-submodules=none")
-        .env("GIT_OPTIONAL_LOCKS", "0");
-    let count = run(&mut ask)
-        .await?
-        .split('\0')
-        .filter(|f| !f.is_empty())
-        .count();
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("LC_ALL", "C");
+    let (files, problems) = answer(&mut ask).await?;
+    // Then what is new in there is missing from the answer.
+    if problems.contains("could not open directory") {
+        return Err(Problem::new("copy_git"));
+    }
+    let count = files.split('\0').filter(|f| !f.is_empty()).count();
     Ok(u32::try_from(count).unwrap_or(u32::MAX))
 }
 
@@ -561,8 +580,7 @@ pub async fn make(project: &Path, wanted: &str) -> Result<Made> {
     if !has(&top, "HEAD").await {
         return Err(Problem::new("copy_empty"));
     }
-    let start = ["-b", &name, "--no-track"];
-    add(&top, &folder, &start, "HEAD").await?;
+    add(&top, &folder, Some((&name, "--no-track")), "HEAD").await?;
     complete(&top, &folder, &inside, &name).await
 }
 
@@ -576,20 +594,59 @@ async fn has_branch(top: &Path, name: &str) -> bool {
     has(top, &format!("refs/heads/{name}")).await
 }
 
-/// Adds a worktree. The repository's own hooks and filters run, as with every checkout of
-/// the user.
-async fn add(top: &Path, folder: &Path, how: &[&str], from: &str) -> Result<()> {
+/// Adds a worktree, with a new branch if one is given, and whether that follows the one it
+/// begins at. The repository's own hooks and filters run, as with every checkout of the user.
+async fn add(top: &Path, folder: &Path, new: Option<(&str, &str)>, from: &str) -> Result<()> {
     // Git still has those whose folder was deleted without telling it.
     let left = worktrees(top)
         .await?
         .into_iter()
         .any(|w| w.gone && (w.folder == folder || w.branch.as_deref() == Some(from)));
-    let mut add = git(top);
-    add.args(["worktree", "add"]).args(how);
+    let made = match new {
+        Some((branch, _)) if !has_branch(top, branch).await => Some(branch),
+        _ => None,
+    };
+    // Not with longer paths than the user's own Git allows. That one couldn't add anything in
+    // the copy then, and neither could agy.
+    let mut add = as_set(top);
+    add.args(["worktree", "add"]);
+    if let Some((branch, follow)) = new {
+        add.args([follow, "-b", branch]);
+    }
     if left {
         add.arg("--force");
     }
-    run(add.arg("--").arg(folder).arg(from)).await.map(drop)
+    let added = run(add.arg("--").arg(folder).arg(from)).await.map(drop);
+    if added.is_err() {
+        // Git deletes the folder again, but not the branch.
+        if let (Some(branch), false) = (made, folder.exists()) {
+            undo_branch(top, branch, from).await;
+        }
+        drop_home(top);
+    }
+    added
+}
+
+/// Deletes a branch that was made a moment ago, if it is still where it began.
+async fn undo_branch(top: &Path, branch: &str, from: &str) {
+    let mut ask = git(top);
+    ask.args(["rev-parse", from, &format!("refs/heads/{branch}")]);
+    let at = run(&mut ask).await.unwrap_or_default();
+    let mut at = at.lines();
+    if at.next().is_some_and(|from| at.next() == Some(from)) {
+        let mut delete = git(top);
+        delete.args(["branch", "-D", "--", branch]);
+        // Why there is no copy is more important than a branch that is left.
+        let _ = run(&mut delete).await;
+    }
+}
+
+/// Deletes the folder with all copies when the last one is gone.
+fn drop_home(top: &Path) {
+    if let Some(home) = home(top) {
+        // Fails while there is anything in it.
+        let _ = std::fs::remove_dir(home);
+    }
 }
 
 /// Makes a copy of a branch that is there already, here or on a server.
@@ -616,11 +673,10 @@ pub async fn make_of(project: &Path, branch: &str) -> Result<Made> {
 /// it, or nothing if it uses one that was here already.
 async fn add_of<'a>(top: &Path, folder: &Path, branch: &'a Branch) -> Result<&'a str> {
     if branch.remote.is_some() {
-        let start = ["--track", "-b", &branch.name];
-        add(top, folder, &start, &branch.id).await?;
+        add(top, folder, Some((&branch.name, "--track")), &branch.id).await?;
         return Ok(&branch.name);
     }
-    add(top, folder, &[], &branch.name).await?;
+    add(top, folder, None, &branch.name).await?;
     Ok("")
 }
 
@@ -729,8 +785,8 @@ pub async fn make_again(project: &Path, path: &Path, branch: Option<&str>) -> Re
     let made = if let Some(old) = &plan.old {
         add_of(&plan.top, &plan.folder, old).await?
     } else {
-        let start = ["-b", &plan.again.branch, "--no-track"];
-        add(&plan.top, &plan.folder, &start, &plan.from).await?;
+        let new = Some((plan.again.branch.as_str(), "--no-track"));
+        add(&plan.top, &plan.folder, new, &plan.from).await?;
         &plan.again.branch
     };
     complete(&plan.top, &plan.folder, &plan.inside, made).await
@@ -830,8 +886,9 @@ async fn places() -> Vec<PathBuf> {
 async fn delete(top: &Path, folder: &Path, force: bool) -> Result<()> {
     #[cfg(windows)]
     if !stays(folder, force) {
-        let folder = folder.to_owned();
-        tokio::task::spawn_blocking(move || unlink(&folder))
+        // Windows takes every name in a path of this kind as it is.
+        let folder = folder.canonicalize().unwrap_or_else(|_| folder.to_owned());
+        tokio::task::spawn_blocking(move || clear(&folder))
             .await
             .map_err(std::io::Error::other)
             .flatten()
@@ -853,27 +910,45 @@ fn stays(folder: &Path, force: bool) -> bool {
     })
 }
 
-/// Deletes the directory junctions in a folder, such as those that npm makes for linked
-/// packages. Git for Windows goes through them before 2.54 and deletes what they lead to.
-/// Later versions leave them behind. It knows symbolic links, which can be part of a commit.
+/// Deletes what Git for Windows can't delete in a folder, or not without harm:
+///
+/// - Directory junctions, such as those that npm makes for linked packages. Before 2.54 it
+///   goes through them and deletes what they lead to. Later versions leave them behind. It
+///   knows symbolic links, which can be part of a commit.
+/// - Files and folders with names that mean something else to Windows, such as the "NUL" that
+///   `> NUL` makes in Git Bash.
 #[cfg(windows)]
-fn unlink(folder: &Path) -> std::io::Result<()> {
+fn clear(folder: &Path) -> std::io::Result<()> {
     use std::os::windows::fs::FileTypeExt;
 
     for entry in std::fs::read_dir(folder)? {
         let entry = entry?;
         let (path, kind) = (entry.path(), entry.file_type()?);
+        let odd = means_something_else(&entry.file_name());
         if kind.is_symlink_dir() {
             // One that leads nowhere counts as a junction. Git makes links to folders only
             // while they are there.
-            if !path.exists() || junction::exists(&path)? {
+            if odd || !path.exists() || junction::exists(&path)? {
                 std::fs::remove_dir(path)?;
             }
         } else if kind.is_dir() {
-            unlink(&path)?;
+            clear(&path)?;
+            if odd {
+                std::fs::remove_dir_all(path)?;
+            }
+        } else if odd {
+            std::fs::remove_file(path)?;
         }
     }
     Ok(())
+}
+
+/// Whether Windows takes a name for another one: that of a device, or the same without the
+/// dots and spaces at its end. Which ones it does that with depends on its version.
+#[cfg(windows)]
+fn means_something_else(name: &std::ffi::OsStr) -> bool {
+    let path = Path::new(r"C:\").join(name);
+    std::path::absolute(&path).map_or(true, |seen| seen.as_os_str() != path.as_os_str())
 }
 
 /// Removes a copy and the branch made for it. Without `force` only when nothing would be lost.
@@ -909,9 +984,6 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
         delete.args(["branch", "-D", "--", &branch]);
         run(&mut delete).await?;
     }
-    // Only when it was the last one.
-    if let Some(home) = home(&top) {
-        let _ = std::fs::remove_dir(home);
-    }
+    drop_home(&top);
     Ok(())
 }
