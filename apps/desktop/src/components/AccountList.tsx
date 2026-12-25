@@ -4,7 +4,7 @@ import { type Account, type Bucket } from "../backend";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { backAt, byQuota, isBlocked, isOld, isUsedUp, left, needsUser, percent, wasReset } from "../quota";
+import { backAt, byQuota, isBlocked, isOld, isUsedUp, left, needsSignIn, needsUser, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { OpenApp, useAccountMenu } from "./account";
 import { Grip, Old } from "./ui";
@@ -90,7 +90,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
   const end = endOf(account, now);
   const stopped = needsUser(account) || account.paused;
   const plan = account.plan && (account.plan.id === "free-tier" ? t("freePlan") : account.plan.name.replace(/^Google AI /, ""));
-  const why = account.paused ? t("paused") : describe(t, account.problem ?? { code: "unknown", detail: null });
+  const why = account.paused ? t("paused") : shown(describe(t, account.problem ?? { code: "unknown", detail: null }));
   const about = shown(account.note || (account.email ?? ""));
   const old = oldBecause(t, language, account, state.settings.refreshMinutes, now);
   const picking = picked !== undefined;
@@ -180,7 +180,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
       )}
       {state.app && (
         <Cell end from={full ? 440 : 600}>
-          {account.paused ? null : account.problem?.code === "signed_out" ? (
+          {account.paused ? null : needsSignIn(account) ? (
             <Button small onClick={() => signIn(account)}>
               {t("signInAgain")}
             </Button>

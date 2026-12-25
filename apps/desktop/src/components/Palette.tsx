@@ -27,7 +27,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { backend, type Found, onSsh, type Problem, toProblem } from "../backend";
 import { type Key, translator, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { byQuota, left, needsUser, percent } from "../quota";
+import { byQuota, left, needsSignIn, needsUser, percent } from "../quota";
 import { score } from "../score";
 import { type Section, useShell } from "../shell";
 import { idIn, isWhole } from "../talks";
@@ -206,7 +206,7 @@ function useCommands(): Command[] {
       const { id, name, color, paused } = account;
       const rest = quota(id);
       const hint = rest === null ? undefined : t("left", { percent: rest });
-      const signedOut = account.problem?.code === "signed_out";
+      const signedOut = needsSignIn(account);
       const running = state.running.includes(id);
       const about = `${account.email ?? ""} ${account.note}`;
       return [

@@ -1,8 +1,12 @@
 //! Accounts: adding, changing and removing them, and checking their quota.
 
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use tokio::sync::oneshot;
 
 use crate::core::Core;
 use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Project, Quota, Result};
@@ -360,13 +364,113 @@ pub fn remove_sign_in(home: &Path) -> Result<()> {
     desktop::remove_window_data(home).map_err(|e| Problem::with("storage", e))
 }
 
-/// Whether agy has saved a sign-in here. What is in it is nobody's business.
-pub fn has_sign_in(home: &Path) -> bool {
+/// The files with agy's sign-in: their names and sizes, and when they were written. What is in
+/// them is nobody's business.
+pub type SignIn = Vec<(OsString, u64, Option<SystemTime>)>;
+
+fn sign_in(home: &Path) -> SignIn {
     let files = fs::read_dir(home.join(".gemini/antigravity-cli"));
-    files.into_iter().flatten().flatten().any(|entry| {
-        entry.file_name().to_string_lossy().contains("oauth-token")
-            && entry.metadata().is_ok_and(|m| m.len() > 0)
-    })
+    let mut found: SignIn = files
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().contains("oauth-token"))
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok()?;
+            Some((entry.file_name(), meta.len(), meta.modified().ok()))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// Whether agy has saved a sign-in here.
+pub fn has_sign_in(home: &Path) -> bool {
+    sign_in(home).iter().any(|(_, size, _)| *size > 0)
+}
+
+/// agy is signed in with another Google account than the one that belongs here. The detail
+/// is its address.
+const OTHER: &str = "wrong_account";
+
+/// What was last known about that. It counts until agy says something else.
+pub fn check_known(account: &Account) -> Result<()> {
+    match &account.problem {
+        Some(problem) if problem.code == OTHER => Err(problem.clone()),
+        _ => Ok(()),
+    }
+}
+
+/// Makes sure that agy is still signed in as this account. The user can sign out in a terminal
+/// and choose another Google account there, and agy doesn't say whose quota it shows.
+async fn check_sign_in(app: &Core, account: &Account, home: &Path) -> Result<()> {
+    let saved = sign_in(home);
+    let Some(email) = &account.email else {
+        return Ok(());
+    };
+    if !saved.iter().any(|(_, size, _)| *size > 0) {
+        return Ok(());
+    }
+    let known = {
+        let all = app.store().signed_in.lock().unwrap();
+        all.get(&account.id)
+            .filter(|(of, _)| *of == saved)
+            .map(|(_, who)| who.clone())
+    };
+    let who = match known {
+        Some(who) => who,
+        None => {
+            // Without an answer nothing new is known.
+            let Ok(who) = agy::email(app, home).await else {
+                return check_known(account);
+            };
+            // Otherwise it was renewed meanwhile, or somebody signed in again, and the answer
+            // may be about the one before.
+            if sign_in(home) == saved {
+                let mut all = app.store().signed_in.lock().unwrap();
+                all.insert(account.id.clone(), (saved, who.clone()));
+            }
+            who
+        }
+    };
+    if who.eq_ignore_ascii_case(email) {
+        Ok(())
+    } else {
+        Err(Problem::with(OTHER, who))
+    }
+}
+
+/// Has to hold before something is opened with the account.
+pub async fn confirm(app: &Core, account: &Account) -> Result<()> {
+    /// Nobody waits longer than this for a terminal, so then what was known before counts.
+    const PATIENCE: Duration = Duration::from_secs(5);
+    let (done, answer) = oneshot::channel();
+    let (work, asked) = (app.clone(), account.clone());
+    // On its own, because agy may be saving a renewed sign-in when the time is up.
+    app.spawn(async move {
+        let home = work.store().account_home(&asked.id);
+        let _ = done.send(check_sign_in(&work, &asked, &home).await);
+    });
+    let answer = match tokio::time::timeout(PATIENCE, answer).await {
+        Ok(Ok(answer)) => answer,
+        _ => check_known(account),
+    };
+    let Err(problem) = answer else {
+        if check_known(account).is_err() {
+            // Solved in a terminal, so its quota can be checked again.
+            refresh_in_background(app, account.id.clone());
+        }
+        return Ok(());
+    };
+    // The account's page then says how to solve it.
+    app.update(|data| {
+        let now = find_mut(data, &account.id)?;
+        if now.email == account.email {
+            now.problem = Some(problem);
+        }
+        Ok(())
+    })?;
+    Err(Problem::with("account_other", &account.name))
 }
 
 /// When agy can't renew the sign-in without a connection, it asks for the quota as if
@@ -384,8 +488,17 @@ async fn quota(app: &Core, home: &Path) -> Result<Quota> {
     }
 }
 
+/// The quota, if agy is signed in as this account all the while.
+async fn own_quota(app: &Core, account: &Account, home: &Path) -> Result<Quota> {
+    check_sign_in(app, account, home).await?;
+    let quota = quota(app, home).await?;
+    check_sign_in(app, account, home).await?;
+    Ok(quota)
+}
+
 pub async fn refresh(app: &Core, id: &str) -> Result<()> {
-    find(app, id)?;
+    let account = find(app, id)?;
+    let email = account.email.clone();
     // Not this account's problem, so it isn't stored with the account.
     agy::ready(app).await?;
     {
@@ -397,7 +510,7 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
     }
     app.publish();
     let home = app.store().account_home(id);
-    let result = quota(app, &home).await;
+    let result = own_quota(app, &account, &home).await;
     // Plans rarely change, so one look a day is enough.
     let due = result.is_ok() && plan_is_due(app, id);
     let plan = if due {
@@ -416,10 +529,6 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
     } else {
         None
     };
-    let result = result.map(|mut quota| {
-        history::record(&home, &mut quota);
-        quota
-    });
     app.store().refreshing.lock().unwrap().remove(id);
     let mut news = Vec::new();
     let mut trouble = false;
@@ -429,8 +538,13 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
         let hidden = data.settings.hidden_models.clone();
         let levels = data.settings.levels();
         let account = find_mut(data, id)?;
+        if account.email != email {
+            // It was signed in with another Google account meanwhile, so this is old news.
+            return Ok(None);
+        }
         match result {
-            Ok(quota) => {
+            Ok(mut quota) => {
+                history::record(&home, &mut quota);
                 // Kept up to date while turned off, so turning it on again
                 // doesn't bring up old news.
                 let before = account.quota.as_ref().map(|quota| quota.updated_at);
@@ -457,8 +571,12 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
         }
         // Also kept up to date while turned off.
         trouble = alerts::is_new_problem(account) && concerned;
-        Ok(account.clone())
+        Ok(Some(account.clone()))
     })?;
+    let Some(account) = account else {
+        refresh_in_background(app, id.to_owned());
+        return Ok(());
+    };
     alerts::show(app, &account, &news);
     if trouble {
         alerts::show_problem(app, &account);

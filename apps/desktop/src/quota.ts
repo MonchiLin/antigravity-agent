@@ -37,6 +37,11 @@ export function tightest(quota: Quota | null) {
 export const needsUser = ({ problem }: Account) =>
   problem !== null && !["network", "proxy", "timeout"].includes(problem.code);
 
+/** Signing in again is what solves it: agy is signed out, or signed in as somebody else. The
+ * same as in the core. */
+export const needsSignIn = ({ problem }: Account) =>
+  problem !== null && ["signed_out", "wrong_account"].includes(problem.code);
+
 export type Health = "ready" | "low" | "attention";
 
 export function health(account: Account): Health {

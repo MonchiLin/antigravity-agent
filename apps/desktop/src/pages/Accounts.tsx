@@ -23,7 +23,7 @@ import { allTags } from "../components/Tags";
 import { Notify } from "../components/ui";
 import { ShowAll, useFilters } from "../filters";
 import { moment, useI18n } from "../i18n";
-import { byQuota, type Health, health, percent } from "../quota";
+import { byQuota, type Health, health, needsSignIn, percent } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 
@@ -238,7 +238,7 @@ function Several({
   const [busy, setBusy] = useState(false);
   const [tag, setTag] = useState("");
   const n = accounts.length;
-  const usable = accounts.filter((a) => !a.paused && a.problem?.code !== "signed_out");
+  const usable = accounts.filter((a) => !a.paused && !needsSignIn(a));
   const active = accounts.filter((a) => !a.paused);
   /** One after the other. The first problem ends it and is shown. */
   const each = async (list: Account[], action: (account: Account) => Promise<unknown>) => {

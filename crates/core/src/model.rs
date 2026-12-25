@@ -48,6 +48,11 @@ impl Problem {
         }
     }
 
+    /// Signing in again is what solves it.
+    pub fn needs_sign_in(&self) -> bool {
+        ["signed_out", "wrong_account"].contains(&self.code.as_str())
+    }
+
     /// A connection that is down says nothing about the account.
     pub fn is_offline(&self) -> bool {
         ["network", "proxy", "timeout"].contains(&self.code.as_str())

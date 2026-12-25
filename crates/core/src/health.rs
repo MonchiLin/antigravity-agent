@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::core::Core;
-use crate::model::{Account, Result};
+use crate::model::{Account, Problem, Result};
 use crate::{accounts, agy, desktop, git};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -103,11 +103,7 @@ fn local(account: &Account, home: &Path, real_home: &Path, app_path: Option<&str
 }
 
 fn signed_in(home: &Path, account: &Account) -> bool {
-    accounts::has_sign_in(home)
-        && account
-            .problem
-            .as_ref()
-            .is_none_or(|p| p.code != "signed_out")
+    accounts::has_sign_in(home) && !account.problem.as_ref().is_some_and(Problem::needs_sign_in)
 }
 
 fn writable(folder: &Path) -> bool {

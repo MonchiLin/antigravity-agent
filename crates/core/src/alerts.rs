@@ -121,6 +121,11 @@ fn told_about(code: &str) -> Option<[&'static str; 3]> {
             "已退出登录，重新登录后可以继续使用。",
             "已登出，重新登入後可以繼續使用。",
         ],
+        "wrong_account" => [
+            "agy is signed in with another Google account. Sign in again to keep using this one.",
+            "agy 登录的是另一个 Google 账号，重新登录后可以继续使用这个账号。",
+            "agy 登入的是另一個 Google 帳號，重新登入後可以繼續使用這個帳號。",
+        ],
         "blocked" => [
             "Google has suspended Antigravity access for this account.",
             "Google 已停用这个账号的 Antigravity 权限。",
