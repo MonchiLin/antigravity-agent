@@ -624,6 +624,8 @@ export const backend = {
   installAgy: () => invoke<void>("install_agy"),
   /** Google's page for verifying an account or appealing; without an ID, for the sign-in that just failed. */
   openHelpLink: (accountId: string | null) => invoke<void>("open_help_link", { accountId }),
+  /** Whether there was a link to copy. There is none when the problem was solved meanwhile. */
+  copyHelpLink: (accountId: string | null) => invoke<boolean>("copy_help_link", { accountId }),
   saveBackup: (path: string) => invoke<void>("save_backup", { path }),
   restoreBackup: (path: string) =>
     invoke<{ accounts: number; projects: number }>("restore_backup", { path }),
