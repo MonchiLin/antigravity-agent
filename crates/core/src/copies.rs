@@ -29,6 +29,9 @@ pub struct Copy {
     pub open: Option<u32>,
     /// Commits that only this branch has.
     pub ahead: Option<u32>,
+    /// Submodules with commits or stashes that are nowhere else. Git keeps those with the
+    /// copy, so they go with it even if the branch stays. Nothing when git couldn't tell.
+    pub submodules: Option<Vec<String>>,
     /// The branch wasn't made for the copy, so it stays when the copy is removed.
     pub keeps: bool,
 }
@@ -199,10 +202,20 @@ pub async fn list(project: &Path) -> Result<Vec<Copy>> {
             continue;
         }
         let made = made_for(&folder);
+        // One that is broken doesn't hide the others.
+        let submodules = submodules(&folder).await.ok();
+        // Git follows a link in the place of a submodule. If that leads back to the copy, it
+        // goes round in circles.
+        let changed = match &submodules {
+            Some(all) if !all.linked => changed(&folder).await.ok(),
+            _ => None,
+        };
         copies.push(Copy {
-            // One that is broken doesn't hide the others.
-            open: changed(&folder).await.ok(),
+            open: changed
+                .zip(submodules.as_ref())
+                .map(|(changed, all)| changed.saturating_add(all.files)),
             ahead: ahead(&folder, branch.as_deref()).await.ok(),
+            submodules: submodules.filter(|all| !all.linked).map(|all| all.own),
             keeps: branch.is_some() && branch != made,
             path: written(&folder, &inside),
             branch,
@@ -223,9 +236,11 @@ async fn changed(folder: &Path) -> Result<u32> {
         .await
         .ok_or_else(|| Problem::new("copy_git"))?;
     let mut ask = commits::git(folder, &filters);
-    // The user can have set Git to leave out new files.
-    ask.args(["status", "--porcelain=v1", "-z", "--no-renames"])
-        .arg("--untracked-files=normal")
+    // The user can have set Git to leave out new files, or what is changed in submodules.
+    // The first one has to be a setting, or it wouldn't count for the submodules.
+    ask.args(["-c", "status.showUntrackedFiles=normal"])
+        .args(["status", "--porcelain=v1", "-z", "--no-renames"])
+        .arg("--ignore-submodules=none")
         .env("GIT_OPTIONAL_LOCKS", "0");
     let count = run(&mut ask)
         .await?
@@ -245,6 +260,147 @@ async fn ahead(folder: &Path, branch: Option<&str>) -> Result<u32> {
     }
     ask.args(["--branches", "--remotes"]);
     Ok(run(&mut ask).await?.trim().parse().unwrap_or(u32::MAX))
+}
+
+/// What a copy has in its submodules, and in theirs, that Git doesn't tell about the copy.
+#[derive(Default)]
+struct Submodules {
+    /// Files in the folders of those that aren't in use. Git never looks there.
+    files: u32,
+    /// Those with commits or stashes that are nowhere else.
+    own: Vec<String>,
+    /// Git only removes the copy when it is forced to.
+    used: bool,
+    /// One of them is a link to somewhere else.
+    linked: bool,
+}
+
+async fn submodules(copy: &Path) -> Result<Submodules> {
+    let failed = |e| Problem::with("copy_git", e);
+    let kept = gits(copy).map_err(failed)?.join("modules");
+    let mut found = Submodules {
+        used: kept.is_dir(),
+        ..Default::default()
+    };
+    // Also those whose folder is gone, such as after switching to another branch.
+    for repository in repositories(&kept) {
+        let name = repository.strip_prefix(&kept).unwrap_or(&repository);
+        // The project has its own one of each, next to the folder with all copies.
+        let twin = kept.join("../../../modules").join(name);
+        if has_own(&repository, is_repository(&twin).then_some(&twin)).await? {
+            let name = name.to_string_lossy().replace('\\', "/");
+            found.own.push(name.replace("/modules/", "/"));
+        }
+    }
+    let mut folders = vec![copy.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for path in links(&folder).await? {
+            let inner = folder.join(&path);
+            if leads_away(&folder, &path) {
+                found.linked = true;
+                return Ok(found);
+            }
+            let git = inner.join(".git");
+            if !git.exists() {
+                let files = std::fs::read_dir(inner).map_or(0, Iterator::count);
+                found.files = found
+                    .files
+                    .saturating_add(files.try_into().unwrap_or(u32::MAX));
+                continue;
+            }
+            found.used = true;
+            // One that was added as it is, with its repository in the copy itself.
+            if git.is_dir() && has_own(&git, None).await? {
+                let name = inner.strip_prefix(copy).unwrap_or(&inner);
+                found.own.push(name.to_string_lossy().replace('\\', "/"));
+            }
+            folders.push(inner);
+        }
+    }
+    found.own.sort();
+    Ok(found)
+}
+
+/// Whether a folder on the way to this path is a link.
+fn leads_away(folder: &Path, path: &str) -> bool {
+    let mut at = folder.to_owned();
+    path.split('/').any(|part| {
+        at.push(part);
+        at.symlink_metadata()
+            .is_ok_and(|meta| meta.file_type().is_symlink())
+    })
+}
+
+/// The paths of the submodules that belong to what is checked out in a folder.
+async fn links(folder: &Path) -> Result<Vec<String>> {
+    let mut ask = git(folder);
+    ask.args(["ls-files", "--stage", "-z"]);
+    let text = run(&mut ask).await?;
+    Ok(text
+        .split('\0')
+        .filter(|entry| entry.starts_with("160000 "))
+        .filter_map(|entry| Some(entry.split_once('\t')?.1.to_owned()))
+        .collect())
+}
+
+fn is_repository(folder: &Path) -> bool {
+    folder.join("HEAD").is_file() && folder.join("objects").is_dir()
+}
+
+/// The repositories of submodules below one of Git's own folders. Names can have slashes.
+fn repositories(modules: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut folders = vec![modules.to_owned()];
+    while let Some(folder) = folders.pop() {
+        if is_repository(&folder) {
+            folders.push(folder.join("modules"));
+            found.push(folder);
+            continue;
+        }
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        folders.extend(
+            entries
+                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                .map(|entry| entry.path()),
+        );
+    }
+    found
+}
+
+/// Whether the repository of a submodule has commits or stashes that are neither on a server,
+/// as of the last fetch, nor in the project's own repository of it.
+async fn has_own(repository: &Path, twin: Option<&PathBuf>) -> Result<bool> {
+    let mut ask = bare(repository);
+    ask.args(["rev-list", "--ignore-missing"])
+        // A tag usually comes from the server, but its commit can be on no branch.
+        .args(["--exclude=refs/tags/*", "--all", "--not", "--remotes"])
+        .arg(format!("--max-count={MOST_OWN}"))
+        // What was only fetched for the commit that the project wants. There is also a file
+        // with this name, so Git has to know that it isn't meant.
+        .args(["FETCH_HEAD", "--"]);
+    let own = run(&mut ask).await?;
+    let own: Vec<&str> = own.lines().collect();
+    let Some(twin) = twin.filter(|_| !own.is_empty() && own.len() < MOST_OWN) else {
+        return Ok(!own.is_empty());
+    };
+    // A commit that is there as well isn't lost.
+    let mut ask = bare(twin);
+    ask.args(["rev-list", "--no-walk", "--ignore-missing"])
+        .args(&own)
+        .arg("--");
+    let there = run(&mut ask).await?;
+    let there: HashSet<&str> = there.lines().collect();
+    Ok(own.iter().any(|commit| !there.contains(commit)))
+}
+
+/// More commits than this aren't looked up one by one.
+const MOST_OWN: usize = 200;
+
+/// Asks a repository whose folder with the files can be gone.
+fn bare(repository: &Path) -> Command {
+    let mut ask = git(repository);
+    ask.args(["--git-dir=.", "--work-tree=."]);
+    ask
 }
 
 /// Git's own folder for a copy, whose `.git` is a file that says where it is.
@@ -601,7 +757,8 @@ fn unlink(folder: &Path) -> std::io::Result<()> {
 pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let copy = find(project, path).await?;
     let commits_stay = copy.keeps || copy.ahead == Some(0);
-    if !force && (copy.open != Some(0) || !commits_stay) {
+    let nothing_inside = copy.submodules.as_ref().is_some_and(Vec::is_empty);
+    if !force && (copy.open != Some(0) || !commits_stay || !nothing_inside) {
         return Err(Problem::new("copy_work"));
     }
     let (top, inside) = place(project).await?;
@@ -615,7 +772,13 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let aside = folder.with_extension("removing");
     std::fs::rename(&folder, &aside).map_err(|_| Problem::new("copy_busy"))?;
     std::fs::rename(&aside, &folder).map_err(|e| Problem::with("copy_git", e))?;
-    delete(&top, &folder, force).await?;
+    // Git doesn't look into submodules, so it would refuse a copy that has some in use. When
+    // it is forced it doesn't look at all, so that is done once more right before.
+    let used = !force && submodules(&folder).await?.used;
+    if used && find(project, path).await? != copy {
+        return Err(Problem::new("copy_work"));
+    }
+    delete(&top, &folder, force || used).await?;
     // One that was there before, or was checked out there later, is the user's own.
     if let Some(branch) = copy.branch.filter(|_| !copy.keeps) {
         // Checked above: its commits are elsewhere, or the user gave them up.

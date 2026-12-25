@@ -234,6 +234,9 @@ export type Copy = {
   open: number | null;
   /** Commits that only this branch has. */
   ahead: number | null;
+  /** Submodules with commits or stashes that are nowhere else. They go with the copy, even if
+   * its branch stays. None when git couldn't tell. */
+  submodules: string[] | null;
   /** The branch wasn't made for the copy, so it stays when the copy is removed. */
   keeps: boolean;
 };
