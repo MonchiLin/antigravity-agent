@@ -196,6 +196,18 @@
   background: color-mix(in srgb, var(--ui-mid) 11%, transparent);
 }
 
+/* The numbers next to it could not be checked for a while. */
+.old {
+  display: inline-flex;
+  flex: none;
+  color: var(--ui-gold);
+}
+
+.old svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* A meter with its number and reset. The reset gives way first. */
 .left {
   display: flex;
@@ -2047,7 +2059,14 @@ p.page-note {
   padding: 0 8px;
 }
 
-.mini li > span {
+.mini-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mini-name > span[title]:not(.old) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
