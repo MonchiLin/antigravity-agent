@@ -884,6 +884,8 @@ const en = {
   "error.verify": "Google wants you to verify this account. Refresh its quota afterwards.",
   "error.bad_code": "That code didn't work. Get a new link and try again.",
   "error.signed_out": "Signed out",
+  "error.wrong_account": "Wrong account: agy is signed in as {detail}. Sign in again to go on with this one.",
+  "error.account_other": "agy of {detail} is signed in with another Google account. Sign in to {detail} again first.",
   "error.sign_in_expired": "This sign-in has ended. Start again.",
   "error.already_added": "That Google account is already added as {detail}",
   "error.name_required": "Enter a name",
@@ -1867,6 +1869,8 @@ const zhCN: Record<Key, string> = {
   "error.verify": "Google 要求验证这个账号，完成后请刷新额度。",
   "error.bad_code": "授权码无效，请重新获取链接再试。",
   "error.signed_out": "已退出登录",
+  "error.wrong_account": "登录的不是这个账号：agy 用的是 {detail}。重新登录后可以继续使用。",
+  "error.account_other": "{detail} 的 agy 登录的是另一个 Google 账号，请先重新登录 {detail}。",
   "error.sign_in_expired": "这次登录已结束，请重新开始。",
   "error.already_added": "这个 Google 账号已经添加过，名称是 {detail}",
   "error.name_required": "请输入名称",
@@ -2848,6 +2852,8 @@ const zhTW: Record<Key, string> = {
   "error.verify": "Google 要求驗證這個帳號，完成後請重新整理額度。",
   "error.bad_code": "授權碼無效，請重新取得連結再試。",
   "error.signed_out": "已登出",
+  "error.wrong_account": "登入的不是這個帳號：agy 用的是 {detail}。重新登入後可以繼續使用。",
+  "error.account_other": "{detail} 的 agy 登入的是另一個 Google 帳號，請先重新登入 {detail}。",
   "error.sign_in_expired": "這次登入已結束，請重新開始。",
   "error.already_added": "這個 Google 帳號已經新增過，名稱是 {detail}",
   "error.name_required": "請輸入名稱",
@@ -2977,7 +2983,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "switch_both", "mcp_kept", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "wrong_account", "account_other", "account_paused", "switch_open", "switch_both", "mcp_kept", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;

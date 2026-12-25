@@ -6,6 +6,7 @@ use tauri::{AppHandle, PhysicalRect, Wry};
 use crate::store::{core, shell, store};
 use crate::window;
 use antigravity_agent_core::lang::pick;
+use antigravity_agent_core::model::Problem;
 use antigravity_agent_core::talks::State;
 use antigravity_agent_core::{accounts, desktop, switch, tasks};
 
@@ -287,10 +288,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
             entries.push(item(format!("account:{}", account.id), label));
             continue;
         }
-        let signed_out = account
-            .problem
-            .as_ref()
-            .is_some_and(|p| p.code == "signed_out");
+        let signed_out = account.problem.as_ref().is_some_and(Problem::needs_sign_in);
         let mut more = vec![Entry::Item {
             id: format!("app:{}", account.id),
             label: open_app.to_owned(),

@@ -203,6 +203,10 @@ pub async fn open_as(
         }
     }
     let binary = agy::ready(app).await?;
+    // On another system the script there looks after that.
+    if place.is_none() {
+        accounts::confirm(app, &account).await?;
+    }
     let (home, mut env) = {
         let store = app.store();
         let home = store.account_home(&account.id);

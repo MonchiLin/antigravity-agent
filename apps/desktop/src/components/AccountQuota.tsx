@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Account } from "../backend";
 import { useI18n } from "../i18n";
 import { limitName, mainLimits } from "../limits";
+import { needsSignIn } from "../quota";
 import { useShell } from "../shell";
 import { LimitCurve, useHistory } from "./LimitCurve";
 import { ProblemNote } from "./ui";
@@ -24,7 +25,7 @@ export function AccountQuota({ account }: { account: Account }) {
       </p>
     );
   // Its quota isn't checked, so only what was recorded is known.
-  const past = account.paused || account.problem?.code === "signed_out";
+  const past = account.paused || needsSignIn(account);
   const others = account.quota.groups.flatMap((group) =>
     group.buckets.filter((bucket) => past || bucket !== week).map((bucket) => ({ bucket, name: limitName(t, group, bucket) })),
   );

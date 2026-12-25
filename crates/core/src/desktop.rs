@@ -68,6 +68,8 @@ fn real_user_data(real_home: &Path) -> PathBuf {
 
 pub fn open(app: &Core, account_id: &str) -> Result<()> {
     let account = accounts::usable(app, account_id)?;
+    // The first time, the app gets a copy of agy's sign-in.
+    accounts::check_known(&account).map_err(|_| Problem::with("account_other", &account.name))?;
     let (binary, home, env) = {
         let store = app.store();
         let custom = store.data().settings.app_path.clone();

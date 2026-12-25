@@ -22,7 +22,7 @@ import { HelpLink, Named, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { isOld, left, needsUser, percent, tightest } from "../quota";
+import { isOld, left, needsSignIn, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 import { folderName, projectOf } from "../talks";
@@ -73,12 +73,11 @@ function useTodo(): Item[] {
   ];
 
   const broken = active.filter(needsUser).map((account): Item => {
-    const signedOut = account.problem?.code === "signed_out";
     return {
       id: `problem ${account.id}`, icon: LogIn, bad: true,
       title: account.name,
       text: shown(describe(t, account.problem ?? { code: "unknown", detail: null })),
-      action: signedOut ? (
+      action: needsSignIn(account) ? (
         <Button small onClick={() => signIn(account)}>
           {t("signInAgain")}
         </Button>
