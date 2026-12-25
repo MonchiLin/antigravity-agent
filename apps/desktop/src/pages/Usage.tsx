@@ -276,8 +276,19 @@ export function Usage({ folder: inside }: { folder?: string }) {
     }
   };
 
-  const partly = (price: { value: number; partly: boolean }) =>
-    price.value > 0 || !price.partly ? money(price.value) : "–";
+  type Price = { value: number; partly: boolean };
+  const partly = (price: Price) => (price.value > 0 || !price.partly ? money(price.value) : "–");
+  /** With a sign when it leaves something out, as in the total. */
+  const costOf = (price: Price) =>
+    price.partly && price.value > 0 ? (
+      <span title={t("costMissing")}>
+        {money(price.value)}
+        <span aria-hidden="true">*</span>
+        <span className="ui-hidden"> {t("costMissing")}</span>
+      </span>
+    ) : (
+      partly(price)
+    );
 
   return (
     <Page
@@ -457,7 +468,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                   active: folder === id,
                   onChoose: () => choose({ folder: folder === id ? "" : id }),
                   sum,
-                  price: partly(price),
+                  price: costOf(price),
                 }))}
               />
             </Group>
@@ -493,7 +504,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                     active: account === id,
                     onChoose: one && (() => choose({ account: account === id ? "" : id })),
                     sum,
-                    price: partly(price),
+                    price: costOf(price),
                   };
                 })}
               />
@@ -559,7 +570,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                     ),
                     onChoose: talk && (() => go({ name: "talks", id })),
                     sum,
-                    price: partly(price),
+                    price: costOf(price),
                   };
                 })}
               />
@@ -609,7 +620,7 @@ function Table({ head, rows, open }: {
     active?: boolean;
     onChoose?: () => void;
     sum: Sum;
-    price: string;
+    price: ReactNode;
   }[];
 }) {
   const { t, language } = useI18n();
