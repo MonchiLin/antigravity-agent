@@ -49,6 +49,24 @@ export function HelpLink({
   );
 }
 
+/** The text of a button with a name in it. Only the name is shortened, so it always says
+ * what the button does. */
+export function Named({ text, name }: {
+  text: "switchTo" | "useInstead" | "continueAs" | "continueInApp";
+  name: string;
+}) {
+  const { t } = useI18n();
+  // Where the name is depends on the language.
+  const [before, after] = t(text, { name: "\n" }).split("\n");
+  return (
+    <span className="named" title={t(text, { name })}>
+      {before}
+      <span>{name}</span>
+      {after}
+    </span>
+  );
+}
+
 /** Next to numbers that could not be checked for a while. Says since when, and why. */
 export const Old = ({ why }: { why: string }) => (
   <span className="old" role="img" aria-label={why} title={why}>

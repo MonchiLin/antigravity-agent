@@ -18,7 +18,7 @@ import { AccountDetails } from "../components/AccountDetails";
 import { AccountList } from "../components/AccountList";
 import { Guide, type Step } from "../components/Guide";
 import { ProjectList } from "../components/ProjectList";
-import { HelpLink, Notify } from "../components/ui";
+import { HelpLink, Named, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
@@ -138,7 +138,7 @@ function useTodo(): Item[] {
               })
             }
           >
-            {t("switchTo", { name: to.name })}
+            <Named text="switchTo" name={to.name} />
           </Button>
         ),
       },
