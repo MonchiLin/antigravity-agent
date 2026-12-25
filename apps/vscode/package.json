@@ -2,7 +2,7 @@
   "name": "antigravity-agent",
   "displayName": "Antigravity Agent",
   "description": "%description%",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "publisher": "MonchiLin",
   "license": "MIT",
   "icon": "icon.png",
