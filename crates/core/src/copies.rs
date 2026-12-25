@@ -21,6 +21,7 @@ const LONGEST: Duration = Duration::from_secs(300);
 const ENDING: &str = ".copies";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Copy {
     pub path: String,
     /// Nothing while it isn't on a branch.
@@ -31,6 +32,10 @@ pub struct Copy {
     pub ahead: Option<u32>,
     /// The branch wasn't made for the copy, so it stays when the copy is removed.
     pub keeps: bool,
+    /// Commits in submodules that aren't on a server. Nothing when git couldn't tell.
+    pub sub_ahead: Option<u32>,
+    /// Stashes in submodules. Nothing when git couldn't tell.
+    pub sub_stashes: Option<u32>,
 }
 
 /// A branch that a copy can be made of.
@@ -101,6 +106,31 @@ fn git(folder: &Path) -> Command {
     command
 }
 
+fn git_dir(folder: &Path) -> Command {
+    let mut command = Command::new("git");
+    command
+        .arg("--git-dir")
+        .arg(folder)
+        .args(["-c", "core.fsmonitor=false"])
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    command
+}
+
+fn failure(stderr: &[u8]) -> Problem {
+    let text = String::from_utf8_lossy(stderr);
+    let why = text
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| line.starts_with("fatal:") || line.starts_with("error:"))
+        .unwrap_or_default();
+    Problem::with("copy_git", why)
+}
+
 /// What git says, or why it didn't work.
 async fn run(command: &mut Command) -> Result<String> {
     let output = tokio::time::timeout(LONGEST, command.output())
@@ -110,14 +140,20 @@ async fn run(command: &mut Command) -> Result<String> {
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
     }
-    let text = String::from_utf8_lossy(&output.stderr);
-    let why = text
-        .lines()
-        .rev()
-        .map(str::trim)
-        .find(|line| line.starts_with("fatal:") || line.starts_with("error:"))
-        .unwrap_or_default();
-    Err(Problem::with("copy_git", why))
+    Err(failure(&output.stderr))
+}
+
+/// Runs a git check whose exit code is 0 (found) or 1 (not found).
+async fn status(command: &mut Command) -> Result<bool> {
+    let output = tokio::time::timeout(LONGEST, command.output())
+        .await
+        .map_err(|_| Problem::new("copy_timeout"))?
+        .map_err(|e| Problem::with("copy_git", e))?;
+    match output.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => Err(failure(&output.stderr)),
+    }
 }
 
 /// The folder of the repository a project is in, and where the project is in it.
@@ -199,11 +235,17 @@ pub async fn list(project: &Path) -> Result<Vec<Copy>> {
             continue;
         }
         let made = made_for(&folder);
+        let (sub_ahead, sub_stashes) = match submodules(&folder).await {
+            Ok(mods) => sub_work(&mods).await,
+            Err(_) => (None, None),
+        };
         copies.push(Copy {
             // One that is broken doesn't hide the others.
             open: changed(&folder).await.ok(),
             ahead: ahead(&folder, branch.as_deref()).await.ok(),
             keeps: branch.is_some() && branch != made,
+            sub_ahead,
+            sub_stashes,
             path: written(&folder, &inside),
             branch,
         });
@@ -245,6 +287,113 @@ async fn ahead(folder: &Path, branch: Option<&str>) -> Result<u32> {
     }
     ask.args(["--branches", "--remotes"]);
     Ok(run(&mut ask).await?.trim().parse().unwrap_or(u32::MAX))
+}
+
+/// Walks Git's `modules` folder for a copy and finds every submodule repository inside it,
+/// including nested ones.
+fn collect_modules(dir: &Path, found: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        if path.join("HEAD").is_file() {
+            let nested = path.join("modules");
+            found.push(path);
+            if std::fs::symlink_metadata(&nested).is_ok_and(|m| m.is_dir()) {
+                collect_modules(&nested, found)?;
+            }
+        } else {
+            collect_modules(&path, found)?;
+        }
+    }
+    Ok(())
+}
+
+/// Git folders of the submodules initialized in a copy, including ones cloned straight into
+/// the submodule's folder and nested ones.
+async fn submodules(folder: &Path) -> Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    let modules = gits(folder)
+        .map_err(|e| Problem::with("copy_git", e))?
+        .join("modules");
+    if std::fs::symlink_metadata(&modules).is_ok_and(|m| m.is_dir()) {
+        collect_modules(&modules, &mut found).map_err(|e| Problem::with("copy_git", e))?;
+    }
+    let mut ask = git(folder);
+    ask.args(["ls-files", "--stage", "-z"]);
+    let text = run(&mut ask).await?;
+    for entry in text.split('\0') {
+        if let Some((_, rel)) = entry
+            .strip_prefix("160000 ")
+            .and_then(|rest| rest.split_once('\t'))
+        {
+            let direct = folder.join(rel).join(".git");
+            if std::fs::symlink_metadata(&direct).is_ok_and(|m| m.is_dir()) {
+                let nested = direct.join("modules");
+                found.push(direct);
+                if std::fs::symlink_metadata(&nested).is_ok_and(|m| m.is_dir()) {
+                    collect_modules(&nested, &mut found)
+                        .map_err(|e| Problem::with("copy_git", e))?;
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Commits in a submodule that aren't on any server.
+async fn submodule_ahead(gitdir: &Path) -> Result<u32> {
+    let mut head = git_dir(gitdir);
+    head.args(["rev-parse", "--verify", "-q", "HEAD"]);
+    let has_head = status(&mut head).await?;
+    let mut ask = git_dir(gitdir);
+    ask.args(["rev-list", "--count", "--branches"]);
+    if has_head {
+        ask.arg("HEAD");
+    }
+    ask.args(["--not", "--remotes"]);
+    run(&mut ask)
+        .await?
+        .trim()
+        .parse()
+        .map_err(|_| Problem::new("copy_git"))
+}
+
+/// Stashes in a submodule.
+async fn submodule_stashes(gitdir: &Path) -> Result<u32> {
+    let mut stash = git_dir(gitdir);
+    stash.args(["rev-parse", "--verify", "-q", "refs/stash"]);
+    if !status(&mut stash).await? {
+        return Ok(0);
+    }
+    let mut ask = git_dir(gitdir);
+    ask.args(["rev-list", "--walk-reflogs", "--count", "refs/stash"]);
+    let count: u32 = run(&mut ask)
+        .await?
+        .trim()
+        .parse()
+        .map_err(|_| Problem::new("copy_git"))?;
+    Ok(count.max(1))
+}
+
+/// Total commits not on a server and stashes across the given submodules.
+/// Nothing for a count if any submodule couldn't be checked.
+async fn sub_work(mods: &[PathBuf]) -> (Option<u32>, Option<u32>) {
+    let mut commits = Some(0u32);
+    let mut stashes = Some(0u32);
+    for gitdir in mods {
+        commits = match (commits, submodule_ahead(gitdir).await) {
+            (Some(total), Ok(n)) => Some(total.saturating_add(n)),
+            _ => None,
+        };
+        stashes = match (stashes, submodule_stashes(gitdir).await) {
+            (Some(total), Ok(n)) => Some(total.saturating_add(n)),
+            _ => None,
+        };
+    }
+    (commits, stashes)
 }
 
 /// Git's own folder for a copy, whose `.git` is a file that says where it is.
@@ -601,11 +750,22 @@ fn unlink(folder: &Path) -> std::io::Result<()> {
 pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let copy = find(project, path).await?;
     let commits_stay = copy.keeps || copy.ahead == Some(0);
-    if !force && (copy.open != Some(0) || !commits_stay) {
+    let sub_clean = copy.sub_ahead == Some(0) && copy.sub_stashes == Some(0);
+    if !force && (copy.open != Some(0) || !commits_stay || !sub_clean) {
         return Err(Problem::new("copy_work"));
     }
     let (top, inside) = place(project).await?;
     let folder = whole(path, &inside);
+    let has_submodules = if force {
+        false
+    } else {
+        let mods = submodules(&folder).await?;
+        let (sub_ahead, sub_stashes) = sub_work(&mods).await;
+        if sub_ahead != Some(0) || sub_stashes != Some(0) {
+            return Err(Problem::new("copy_work"));
+        }
+        !mods.is_empty()
+    };
     #[cfg(unix)]
     if in_use(&folder).await {
         return Err(Problem::new("copy_busy"));
@@ -615,7 +775,8 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
     let aside = folder.with_extension("removing");
     std::fs::rename(&folder, &aside).map_err(|_| Problem::new("copy_busy"))?;
     std::fs::rename(&aside, &folder).map_err(|e| Problem::with("copy_git", e))?;
-    delete(&top, &folder, force).await?;
+    // Git refuses a worktree with submodules without --force even when they are clean.
+    delete(&top, &folder, force || has_submodules).await?;
     // One that was there before, or was checked out there later, is the user's own.
     if let Some(branch) = copy.branch.filter(|_| !copy.keeps) {
         // Checked above: its commits are elsewhere, or the user gave them up.
@@ -628,4 +789,476 @@ pub async fn remove(project: &Path, path: &str, force: bool) -> Result<()> {
         let _ = std::fs::remove_dir(home);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_dir(label: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "antigravity-agent-copies-{label}-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn git_ok(dir: &Path, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    }
+
+    fn setup_with_submodule(label: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let root = test_dir(label);
+        let sub_origin = root.join("sub-origin.git");
+        let sub_work = root.join("sub-work");
+        let main = root.join("main");
+        std::fs::create_dir_all(&sub_origin).unwrap();
+        std::fs::create_dir_all(&main).unwrap();
+
+        git_ok(&sub_origin, &["init", "--bare", "-b", "main"]);
+        git_ok(
+            &root,
+            &[
+                "clone",
+                sub_origin.to_str().unwrap(),
+                sub_work.to_str().unwrap(),
+            ],
+        );
+        git_ok(&sub_work, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub_work, &["config", "user.name", "Test"]);
+        std::fs::write(sub_work.join("s.txt"), "hello\n").unwrap();
+        git_ok(&sub_work, &["add", "s.txt"]);
+        git_ok(&sub_work, &["commit", "-m", "sub init"]);
+        git_ok(&sub_work, &["push", "origin", "HEAD:main"]);
+
+        git_ok(&main, &["init", "-b", "main"]);
+        git_ok(&main, &["config", "user.email", "test@example.com"]);
+        git_ok(&main, &["config", "user.name", "Test"]);
+        git_ok(
+            &main,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                sub_origin.to_str().unwrap(),
+                "sub",
+            ],
+        );
+        git_ok(&main, &["commit", "-m", "add sub"]);
+
+        (root, main, sub_origin)
+    }
+
+    #[tokio::test]
+    async fn removes_copy_with_clean_submodule() {
+        let (root, main, _) = setup_with_submodule("clean");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.open, Some(0));
+        assert_eq!(copy.ahead, Some(0));
+        assert_eq!(copy.sub_ahead, Some(0));
+        assert_eq!(copy.sub_stashes, Some(0));
+
+        let result = remove(&main, &made.path, false).await;
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            result.is_ok(),
+            "expected clean submodule copy to be removed, got {result:?}"
+        );
+        assert!(!wt.exists());
+    }
+
+    #[tokio::test]
+    async fn blocks_removal_with_unpushed_submodule_commit_on_branch() {
+        let (root, main, _) = setup_with_submodule("branch-commit");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        let sub = wt.join("sub");
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        let orig = git_ok(&sub, &["rev-parse", "HEAD"]).trim().to_owned();
+        git_ok(&sub, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub, &["config", "user.name", "Test"]);
+        git_ok(&sub, &["checkout", "-b", "local-work"]);
+        std::fs::write(sub.join("s.txt"), "changed\n").unwrap();
+        git_ok(&sub, &["commit", "-am", "local commit"]);
+        // Detach back to the commit the project wants so `git status` shows nothing.
+        git_ok(&sub, &["checkout", "--detach", &orig]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.open, Some(0));
+        assert_eq!(copy.sub_ahead, Some(1));
+        assert_eq!(copy.sub_stashes, Some(0));
+
+        let refused = remove(&main, &made.path, false).await;
+        assert_eq!(refused.unwrap_err().code, "copy_work");
+        assert!(wt.exists());
+
+        remove(&main, &made.path, true).await.unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!wt.exists());
+    }
+
+    #[tokio::test]
+    async fn blocks_removal_with_detached_submodule_commit() {
+        let (root, main, _) = setup_with_submodule("detached-commit");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        let sub = wt.join("sub");
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        git_ok(&sub, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub, &["config", "user.name", "Test"]);
+        std::fs::write(sub.join("s.txt"), "detached\n").unwrap();
+        git_ok(&sub, &["commit", "-am", "detached commit"]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.sub_ahead, Some(1));
+        assert_eq!(copy.sub_stashes, Some(0));
+        assert_eq!(remove(&main, &made.path, false).await.unwrap_err().code, "copy_work");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn blocks_removal_with_submodule_stash() {
+        let (root, main, _) = setup_with_submodule("stash");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        let sub = wt.join("sub");
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        git_ok(&sub, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub, &["config", "user.name", "Test"]);
+        std::fs::write(sub.join("s.txt"), "stashed\n").unwrap();
+        git_ok(&sub, &["stash", "push", "-m", "wip"]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.open, Some(0));
+        assert_eq!(copy.sub_ahead, Some(0));
+        assert_eq!(copy.sub_stashes, Some(1));
+        assert_eq!(remove(&main, &made.path, false).await.unwrap_err().code, "copy_work");
+
+        remove(&main, &made.path, true).await.unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!wt.exists());
+    }
+
+    #[tokio::test]
+    async fn blocks_existing_branch_copy_with_submodule_work() {
+        let (root, main, _) = setup_with_submodule("keeps-branch");
+        git_ok(&main, &["branch", "existing"]);
+        let made = make_of(&main, "refs/heads/existing").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        let sub = wt.join("sub");
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        git_ok(&sub, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub, &["config", "user.name", "Test"]);
+        std::fs::write(sub.join("s.txt"), "stashed\n").unwrap();
+        git_ok(&sub, &["stash", "push", "-m", "wip"]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert!(copy.keeps);
+        assert_eq!(copy.sub_stashes, Some(1));
+        assert_eq!(remove(&main, &made.path, false).await.unwrap_err().code, "copy_work");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn checks_deinitialized_submodule() {
+        let (root, main, _) = setup_with_submodule("deinit");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        let sub = wt.join("sub");
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        let orig = git_ok(&sub, &["rev-parse", "HEAD"]).trim().to_owned();
+        git_ok(&sub, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub, &["config", "user.name", "Test"]);
+        git_ok(&sub, &["checkout", "-b", "local-work"]);
+        std::fs::write(sub.join("s.txt"), "local\n").unwrap();
+        git_ok(&sub, &["commit", "-am", "local"]);
+        git_ok(&sub, &["checkout", "--detach", &orig]);
+        git_ok(&wt, &["submodule", "deinit", "sub"]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.open, Some(0));
+        assert_eq!(copy.sub_ahead, Some(1));
+        assert_eq!(remove(&main, &made.path, false).await.unwrap_err().code, "copy_work");
+
+        // Remove the local commit and verify clean deinitialized submodule can be removed.
+        let mod_dir = submodules(&wt).await.unwrap().pop().unwrap();
+        git_ok(&mod_dir, &["branch", "-D", "local-work"]);
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.sub_ahead, Some(0));
+        remove(&main, &made.path, false).await.unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!wt.exists());
+    }
+
+    #[tokio::test]
+    async fn checks_nested_submodule() {
+        let root = test_dir("nested");
+        let inner_origin = root.join("inner-origin.git");
+        let inner_work = root.join("inner-work");
+        let outer_origin = root.join("outer-origin.git");
+        let outer_work = root.join("outer-work");
+        let main = root.join("main");
+        for dir in [&inner_origin, &outer_origin, &main] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+
+        git_ok(&inner_origin, &["init", "--bare", "-b", "main"]);
+        git_ok(
+            &root,
+            &[
+                "clone",
+                inner_origin.to_str().unwrap(),
+                inner_work.to_str().unwrap(),
+            ],
+        );
+        git_ok(&inner_work, &["config", "user.email", "test@example.com"]);
+        git_ok(&inner_work, &["config", "user.name", "Test"]);
+        std::fs::write(inner_work.join("i.txt"), "inner\n").unwrap();
+        git_ok(&inner_work, &["add", "i.txt"]);
+        git_ok(&inner_work, &["commit", "-m", "inner init"]);
+        git_ok(&inner_work, &["push", "origin", "HEAD:main"]);
+
+        git_ok(&outer_origin, &["init", "--bare", "-b", "main"]);
+        git_ok(
+            &root,
+            &[
+                "clone",
+                outer_origin.to_str().unwrap(),
+                outer_work.to_str().unwrap(),
+            ],
+        );
+        git_ok(&outer_work, &["config", "user.email", "test@example.com"]);
+        git_ok(&outer_work, &["config", "user.name", "Test"]);
+        git_ok(
+            &outer_work,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                inner_origin.to_str().unwrap(),
+                "inner",
+            ],
+        );
+        git_ok(&outer_work, &["commit", "-m", "add inner"]);
+        git_ok(&outer_work, &["push", "origin", "HEAD:main"]);
+
+        git_ok(&main, &["init", "-b", "main"]);
+        git_ok(&main, &["config", "user.email", "test@example.com"]);
+        git_ok(&main, &["config", "user.name", "Test"]);
+        git_ok(
+            &main,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                outer_origin.to_str().unwrap(),
+                "outer",
+            ],
+        );
+        git_ok(&main, &["commit", "-m", "add outer"]);
+
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+                "--recursive",
+            ],
+        );
+        let inner = wt.join("outer").join("inner");
+        let orig = git_ok(&inner, &["rev-parse", "HEAD"]).trim().to_owned();
+        git_ok(&inner, &["config", "user.email", "test@example.com"]);
+        git_ok(&inner, &["config", "user.name", "Test"]);
+        git_ok(&inner, &["checkout", "-b", "nested-work"]);
+        std::fs::write(inner.join("i.txt"), "nested change\n").unwrap();
+        git_ok(&inner, &["commit", "-am", "nested commit"]);
+        git_ok(&inner, &["checkout", "--detach", &orig]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.sub_ahead, Some(1));
+        assert_eq!(copy.sub_stashes, Some(0));
+        assert_eq!(remove(&main, &made.path, false).await.unwrap_err().code, "copy_work");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn checks_directly_cloned_submodule() {
+        let (root, main, sub_origin) = setup_with_submodule("direct-clone");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        let sub = wt.join("sub");
+        std::fs::remove_dir_all(&sub).unwrap();
+        git_ok(
+            &wt,
+            &[
+                "clone",
+                sub_origin.to_str().unwrap(),
+                sub.to_str().unwrap(),
+            ],
+        );
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.sub_ahead, Some(0));
+        assert_eq!(copy.sub_stashes, Some(0));
+
+        // Add a local commit on a branch and detach back.
+        let orig = git_ok(&sub, &["rev-parse", "HEAD"]).trim().to_owned();
+        git_ok(&sub, &["config", "user.email", "test@example.com"]);
+        git_ok(&sub, &["config", "user.name", "Test"]);
+        git_ok(&sub, &["checkout", "-b", "direct-work"]);
+        std::fs::write(sub.join("s.txt"), "direct\n").unwrap();
+        git_ok(&sub, &["commit", "-am", "direct commit"]);
+        git_ok(&sub, &["checkout", "--detach", &orig]);
+
+        let copy = find(&main, &made.path).await.unwrap();
+        assert_eq!(copy.sub_ahead, Some(1));
+        assert_eq!(remove(&main, &made.path, false).await.unwrap_err().code, "copy_work");
+
+        git_ok(&sub, &["branch", "-D", "direct-work"]);
+        remove(&main, &made.path, false).await.unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!wt.exists());
+    }
+
+    #[tokio::test]
+    async fn keeps_locked_copy_with_clean_submodule() {
+        let (root, main, _) = setup_with_submodule("locked");
+        let made = make(&main, "wt1").await.unwrap();
+        let wt = PathBuf::from(&made.path);
+        git_ok(
+            &wt,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        git_ok(&main, &["worktree", "lock", wt.to_str().unwrap()]);
+
+        let result = remove(&main, &made.path, false).await;
+        assert!(result.is_err());
+        assert!(wt.exists());
+
+        git_ok(&main, &["worktree", "unlock", wt.to_str().unwrap()]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn handles_unborn_submodule_and_reflogless_stash() {
+        let root = test_dir("unborn-stash");
+        let empty = root.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        git_ok(&empty, &["init", "-b", "main"]);
+        let gitdir = empty.join(".git");
+        assert_eq!(submodule_ahead(&gitdir).await.unwrap(), 0);
+        assert_eq!(submodule_stashes(&gitdir).await.unwrap(), 0);
+
+        git_ok(&empty, &["config", "user.email", "test@example.com"]);
+        git_ok(&empty, &["config", "user.name", "Test"]);
+        std::fs::write(empty.join("a.txt"), "a\n").unwrap();
+        git_ok(&empty, &["add", "a.txt"]);
+        git_ok(&empty, &["commit", "-m", "first"]);
+        let head = git_ok(&empty, &["rev-parse", "HEAD"]).trim().to_owned();
+        git_ok(&empty, &["update-ref", "refs/stash", &head]);
+        assert_eq!(submodule_stashes(&gitdir).await.unwrap(), 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn serializes_copy_with_camel_case_fields() {
+        let copy = Copy {
+            path: "p".into(),
+            branch: Some("b".into()),
+            open: Some(0),
+            ahead: Some(0),
+            keeps: false,
+            sub_ahead: Some(2),
+            sub_stashes: Some(1),
+        };
+        let value = serde_json::to_value(copy).unwrap();
+        assert_eq!(value["subAhead"], 2);
+        assert_eq!(value["subStashes"], 1);
+    }
 }

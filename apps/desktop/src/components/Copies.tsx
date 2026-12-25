@@ -81,7 +81,9 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
     state.tasks.some(
       (task) => task.state !== "idle" && task.folder !== null && plainPath(task.folder) === plainPath(copy.path),
     );
-  const spare = copies.filter((copy) => copy.open === 0 && copy.ahead === 0 && !inUse(copy));
+  const spare = copies.filter(
+    (copy) => copy.open === 0 && copy.ahead === 0 && copy.subAhead === 0 && copy.subStashes === 0 && !inUse(copy),
+  );
   return (
     <Group
       title={t("copies")}
@@ -103,19 +105,33 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
       {copies.length === 0 && <p className="details-note">{t("copiesHint")}</p>}
       {copies.map((copy) => {
         const name = nameOf(copy.path);
-        // Commits stay together with their branch.
-        const safe = copy.open === 0 && (copy.ahead === 0 || copy.keeps);
+        const subSafe = copy.subAhead === 0 && copy.subStashes === 0;
+        // Commits stay together with their branch, but submodules go with the copy.
+        const safe = copy.open === 0 && (copy.ahead === 0 || copy.keeps) && subSafe;
         const works = inUse(copy);
+        const unknown =
+          copy.open === null || copy.ahead === null || copy.subAhead === null || copy.subStashes === null;
         const work = [
           works && t("copyWorking"),
           copy.branch !== name && (copy.branch === null ? t("copyNoBranch") : shown(copy.branch)),
-          (copy.open === null || copy.ahead === null) && t("copyUnknown"),
+          unknown && t("copyUnknown"),
           !!copy.open && t("copyOpen", { n: copy.open }),
           !!copy.ahead && t("copyAhead", { n: copy.ahead }),
-          copy.open === 0 && copy.ahead === 0 && t("copyClean"),
+          !!copy.subAhead && t("copySubAhead", { n: copy.subAhead }),
+          !!copy.subStashes && t("copySubStashes", { n: copy.subStashes }),
+          copy.open === 0 && copy.ahead === 0 && subSafe && t("copyClean"),
         ].filter(Boolean);
         const ask = copy.keeps ? (safe ? "copyRemoveKeep" : "copyLoseKeep") : safe ? "copyRemoveAsk" : "copyLoseAsk";
-        const lost = !copy.keeps ? work.join(" · ") : copy.open === null ? t("copyUnknown") : t("copyOpen", { n: copy.open });
+        const lost = !copy.keeps
+          ? work.join(" · ")
+          : [
+              (copy.open === null || copy.subAhead === null || copy.subStashes === null) && t("copyUnknown"),
+              !!copy.open && t("copyOpen", { n: copy.open }),
+              !!copy.subAhead && t("copySubAhead", { n: copy.subAhead }),
+              !!copy.subStashes && t("copySubStashes", { n: copy.subStashes }),
+            ]
+              .filter(Boolean)
+              .join(" · ");
         return leaving === copy.path ? (
           <div key={copy.path} className="extra-leaving" role="alert">
             <p>

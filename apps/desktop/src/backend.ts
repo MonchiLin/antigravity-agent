@@ -236,6 +236,10 @@ export type Copy = {
   ahead: number | null;
   /** The branch wasn't made for the copy, so it stays when the copy is removed. */
   keeps: boolean;
+  /** Commits in submodules that aren't on a server. None when git couldn't tell. */
+  subAhead: number | null;
+  /** Stashes in submodules. None when git couldn't tell. */
+  subStashes: number | null;
 };
 
 /** A branch that a copy can be made of. */
