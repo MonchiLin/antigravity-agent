@@ -5,7 +5,7 @@
 //! that look at every file of the project would otherwise find everything twice.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -555,19 +555,25 @@ pub async fn make(project: &Path, wanted: &str) -> Result<Made> {
     if folder.exists() {
         return Err(Problem::with("copy_taken", &name));
     }
-    let mut known = git(&top);
-    known.args(["rev-parse", "--verify", "-q", &format!("refs/heads/{name}")]);
-    if run(&mut known).await.is_ok() {
+    if has_branch(&top, &name).await {
         return Err(Problem::with("copy_taken", &name));
     }
-    let mut first = git(&top);
-    first.args(["rev-parse", "--verify", "-q", "HEAD"]);
-    if run(&mut first).await.is_err() {
+    if !has(&top, "HEAD").await {
         return Err(Problem::new("copy_empty"));
     }
     let start = ["-b", &name, "--no-track"];
     add(&top, &folder, &start, "HEAD").await?;
     complete(&top, &folder, &inside, &name).await
+}
+
+async fn has(top: &Path, commit: &str) -> bool {
+    let mut ask = git(top);
+    ask.args(["rev-parse", "--verify", "-q", commit]);
+    run(&mut ask).await.is_ok()
+}
+
+async fn has_branch(top: &Path, name: &str) -> bool {
+    has(top, &format!("refs/heads/{name}")).await
 }
 
 /// Adds a worktree. The repository's own hooks and filters run, as with every checkout of
@@ -602,15 +608,132 @@ pub async fn make_of(project: &Path, branch: &str) -> Result<Made> {
         .map(|name| home.join(name))
         .find(|folder| !folder.exists())
         .ok_or_else(|| Problem::with("copy_taken", &name))?;
-    let made = if branch.remote.is_some() {
-        let start = ["--track", "-b", &branch.name];
-        add(&top, &folder, &start, &branch.id).await?;
-        branch.name.as_str()
-    } else {
-        add(&top, &folder, &[], &branch.name).await?;
-        ""
-    };
+    let made = add_of(&top, &folder, &branch).await?;
     complete(&top, &folder, &inside, made).await
+}
+
+/// Adds a worktree for a branch from `all_branches`. Gives back the branch that was made for
+/// it, or nothing if it uses one that was here already.
+async fn add_of<'a>(top: &Path, folder: &Path, branch: &'a Branch) -> Result<&'a str> {
+    if branch.remote.is_some() {
+        let start = ["--track", "-b", &branch.name];
+        add(top, folder, &start, &branch.id).await?;
+        return Ok(&branch.name);
+    }
+    add(top, folder, &[], &branch.name).await?;
+    Ok("")
+}
+
+/// The folder of a conversation is gone.
+#[derive(Debug, Serialize)]
+pub struct Lost {
+    /// It was in a copy, which can be made again.
+    pub again: Option<Again>,
+}
+
+/// How a copy that is gone can be made again in the same place.
+#[derive(Debug, Serialize)]
+pub struct Again {
+    pub branch: String,
+    pub begins: Begins,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Begins {
+    /// The branch is still there, here or on a server.
+    Old,
+    /// It is open somewhere else, so a new one begins where that one is now.
+    Beside,
+    /// It is gone, so a new one begins at the project's commit.
+    New,
+}
+
+struct Plan {
+    top: PathBuf,
+    inside: PathBuf,
+    folder: PathBuf,
+    again: Again,
+    /// The one that is still there.
+    old: Option<Branch>,
+    /// Where a new one begins.
+    from: String,
+}
+
+/// `path` is the project's folder in the copy that is gone, and `branch` the one it was on,
+/// if that is known.
+async fn plan(project: &Path, path: &Path, branch: Option<&str>) -> Result<Plan> {
+    let gone = || Problem::new("copy_gone");
+    let (_, name) = origin(path).ok_or_else(gone)?;
+    let mut parts = Path::new(&name).components();
+    if !matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    ) {
+        return Err(gone());
+    }
+    let (top, inside) = place(project).await?;
+    let folder = home(&top).ok_or_else(gone)?.join(&name);
+    // It could be another folder that only looks like a copy.
+    if plain(&folder.join(&inside)) != plain(path) {
+        return Err(gone());
+    }
+    if folder.exists() {
+        return Err(Problem::with("copy_taken", &name));
+    }
+    let branch = branch.unwrap_or(&name).to_owned();
+    let old = all_branches(&top)
+        .await?
+        .into_iter()
+        .find(|known| known.name == branch);
+    let (again, from) = if old.is_some() {
+        let begins = Begins::Old;
+        (Again { branch, begins }, String::new())
+    } else if has_branch(&top, &branch).await {
+        let mut n = 2;
+        while has_branch(&top, &format!("{branch}-{n}")).await {
+            n += 1;
+        }
+        let again = Again {
+            branch: format!("{branch}-{n}"),
+            begins: Begins::Beside,
+        };
+        (again, format!("refs/heads/{branch}"))
+    } else if !has(&top, "HEAD").await {
+        return Err(Problem::new("copy_empty"));
+    } else {
+        let begins = Begins::New;
+        (Again { branch, begins }, "HEAD".to_owned())
+    };
+    Ok(Plan {
+        top,
+        inside,
+        folder,
+        again,
+        old,
+        from,
+    })
+}
+
+/// Whether a copy that is gone can be made again, and how.
+pub async fn again(project: &Path, path: &Path, branch: Option<&str>) -> Option<Again> {
+    plan(project, path, branch)
+        .await
+        .ok()
+        .map(|plan| plan.again)
+}
+
+/// Makes a copy again that is gone, so the conversations that began in it can go on.
+pub async fn make_again(project: &Path, path: &Path, branch: Option<&str>) -> Result<Made> {
+    let plan = plan(project, path, branch).await?;
+    let made = if let Some(old) = &plan.old {
+        add_of(&plan.top, &plan.folder, old).await?
+    } else {
+        let start = ["-b", &plan.again.branch, "--no-track"];
+        add(&plan.top, &plan.folder, &start, &plan.from).await?;
+        &plan.again.branch
+    };
+    complete(&plan.top, &plan.folder, &plan.inside, made).await
 }
 
 /// Notes which branch was made for a new copy, and brings the files along that Git ignores.

@@ -196,7 +196,16 @@
 }
 
 .ui-note > div {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ui-note > div > div {
+  flex: 1 1 200px;
   min-width: 0;
   padding: 1px 0;
   overflow-wrap: anywhere;

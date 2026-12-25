@@ -243,6 +243,11 @@ export type Copy = {
   keeps: boolean;
 };
 
+/** The folder of a conversation is gone. If it was in a copy, that can be made again: with its
+ * branch, with a new one from there because it is open somewhere else, or with a new one from
+ * the project's commit. */
+export type Lost = { again: { branch: string; begins: "old" | "beside" | "new" } | null };
+
 /** A branch that a copy can be made of. */
 export type Branch = {
   id: string;
@@ -503,6 +508,12 @@ export const backend = {
   /** The same for a branch that is there already. */
   makeCopyOf: (id: string, branch: string) =>
     invoke<{ path: string; missed: string[] }>("make_copy_of", { id, branch }),
+  /** Whether the folder of a conversation in the terminal is gone, and if it was in a copy,
+   * how that can be made again. */
+  lostFolder: (accountId: string, id: string, folder: string) =>
+    invoke<Lost | null>("lost_folder", { accountId, id, folder }),
+  makeCopyAgain: (accountId: string, id: string, folder: string) =>
+    invoke<{ path: string; missed: string[] }>("make_copy_again", { accountId, id, folder }),
   /** Those with the latest commits first. */
   listBranches: (id: string) => invoke<{ list: Branch[]; more: boolean }>("list_branches", { id }),
   openCopy: (id: string, path: string, message?: string) =>
