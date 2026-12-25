@@ -38,6 +38,20 @@ export const placeOf = (projects: Project[], folder: string) => plainPath(projec
 
 export const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder;
 
+/** The ID of a conversation in what was typed, or at least its first eight characters: alone,
+ * or in a command such as "agy --conversation=…", which agy prints when one is closed. */
+export function idIn(text: string) {
+  const words = text.trim().toLowerCase().split(/[\s="'`]+/).filter(Boolean);
+  const flag = words.findIndex((word) => ["--conversation", "--resume", "-r"].includes(word));
+  const id = words.length === 1 ? words[0] : flag >= 0 ? words[flag + 1] : undefined;
+  if (!id || id.length < 8 || id.length > 36) return null;
+  const fits = (c: string, i: number) => ([8, 13, 18, 23].includes(i) ? c === "-" : /[0-9a-f]/.test(c));
+  return [...id].every(fits) ? id : null;
+}
+
+/** Whether it is an ID as a whole, so nothing else can be meant. */
+export const isWhole = (id: string | null) => id?.length === 36;
+
 export const changedAt = (talk: { changed: string }) => Date.parse(talk.changed.replace(" ", "T"));
 
 const PAUSE = 10_000;
