@@ -824,6 +824,19 @@ pub fn last_model(data: &Path, id: &str) -> Option<String> {
         .map(|step| step.model)
 }
 
+/// The branch that was checked out when a conversation began. agy saves it next to the folder.
+pub fn began_on(data: &Path, id: &str) -> Option<String> {
+    let db = open(&data.join(format!("conversations/{id}.db"))).ok()?;
+    let notes: Vec<u8> = db
+        .query_row("select data from trajectory_metadata_blob", [], |row| {
+            row.get(0)
+        })
+        .ok()?;
+    let branch = std::str::from_utf8(part(part(&notes, 1)?, 4)?).ok()?;
+    // Without a branch, some versions could give the name Git has for that.
+    (!branch.is_empty() && branch != "HEAD").then(|| branch.to_owned())
+}
+
 /// Whether one model planned and another one did the work, which agy calls Orchestrator.
 /// Its instructions to the model have a part about it then. Nothing when they can't be read.
 fn works_with_two(notes: &[u8]) -> Option<bool> {

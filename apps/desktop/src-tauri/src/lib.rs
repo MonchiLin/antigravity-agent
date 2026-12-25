@@ -818,6 +818,65 @@ fn quota_history(app: AppHandle, account_id: String) -> Result<Vec<history::Poin
     Ok(history::read(&home))
 }
 
+/// The project whose copy a conversation in the terminal began in, and the branch it had.
+fn copy_of_talk(
+    app: &AppHandle,
+    account_id: &str,
+    id: &str,
+    folder: &Path,
+) -> Result<(PathBuf, Option<String>)> {
+    let project = copies::project(&store(app).data().projects, folder)
+        .map(|(project, _)| PathBuf::from(&project.path))
+        .ok_or_else(|| Problem::new("copy_gone"))?;
+    if uuid::Uuid::parse_str(id).is_err() {
+        return Err(Problem::new("conversation_gone"));
+    }
+    let home = store(app).account_home(&accounts::find(core(app), account_id)?.id);
+    Ok((project, talks::began_on(&home.join(switch::DATA), id)))
+}
+
+/// Whether the folder in which a conversation of the terminal began is gone. agy runs its
+/// commands only there.
+#[tauri::command]
+async fn lost_folder(
+    app: AppHandle,
+    account_id: String,
+    id: String,
+    folder: String,
+) -> Result<Option<copies::Lost>> {
+    // Looking there would start the other system.
+    if remote::place(&folder).is_some() {
+        return Ok(None);
+    }
+    let folder = PathBuf::from(folder);
+    // A disk that is away can take a while to answer.
+    let looked = folder.clone();
+    let there = tauri::async_runtime::spawn_blocking(move || looked.is_dir())
+        .await
+        .map_err(|e| Problem::with("unknown", e))?;
+    if there {
+        return Ok(None);
+    }
+    let again = match copy_of_talk(&app, &account_id, &id, &folder) {
+        Ok((project, branch)) => copies::again(&project, &folder, branch.as_deref()).await,
+        Err(_) => None,
+    };
+    Ok(Some(copies::Lost { again }))
+}
+
+/// Makes the copy again in which a conversation began.
+#[tauri::command]
+async fn make_copy_again(
+    app: AppHandle,
+    account_id: String,
+    id: String,
+    folder: String,
+) -> Result<copies::Made> {
+    let folder = Path::new(&folder);
+    let (project, branch) = copy_of_talk(&app, &account_id, &id, folder)?;
+    copies::make_again(&project, folder, branch.as_deref()).await
+}
+
 /// Goes on with a conversation that was found. Its folder becomes a project, if it
 /// isn't one already.
 #[tauri::command]
@@ -1522,6 +1581,8 @@ pub fn run() {
             list_copies,
             make_copy,
             make_copy_of,
+            lost_folder,
+            make_copy_again,
             list_branches,
             open_copy,
             show_copy,

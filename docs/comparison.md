@@ -26,6 +26,12 @@
 | [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-25 | 几十种工具的用量，多台设备同步，订阅是否回本 |
 | [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-25 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
+| [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 2026-12-25 | Antigravity 账号切换、额度折算成费用，带终端界面 |
+| [Antigravity Context Viewer](https://github.com/elvisc06/antigravity-context-viewer) | 2026-12-25 | 在 Antigravity 窗口里显示上下文、额度和用量 |
+| [Antigravity Panel](https://github.com/n2ns/antigravity-panel) | 2026-12-25 | 编辑器扩展：额度、上下文、清理缓存 |
+| [usage](https://github.com/aqua5230/usage)、[Quosparr](https://github.com/Licoy/Quosparr)、[ClaudeBar](https://github.com/tddworks/ClaudeBar)、[Pulse](https://github.com/qunqin24/Pulse)、[cc-bar](https://github.com/nanvon/cc-bar)、[codenotch](https://github.com/vinzdg/codenotch)、[onWatch](https://github.com/onllm-dev/onWatch) | 2026-12-25 | 菜单栏或托盘里查看多种工具的额度，只看了说明和最近的更新 |
+| [Agent HUD](https://github.com/jazzenchen/agent-hud-open)、[Coucou](https://github.com/Louis-CFM/coucou)、[QuotaView](https://github.com/Duoasa/QuotaView) | 2026-12-25 | 在桌面一角和手机上看任务、处理确认，只看了说明和最近的更新 |
+| [agy-family](https://github.com/xy-tuoren/agy-family) | 2026-12-25 | 家庭组里每个人用了多少额度 |
 | [Quotio](https://github.com/nguyenphutrong/quotio) | 2026-12-24 | macOS 菜单栏查看额度，管理本地反代 |
 | [Supacode](https://github.com/supabitapp/supacode)、[agent-manager](https://github.com/wainmann/agent-manager)、[agentbox](https://github.com/savannahfeder/agentbox) | 2026-12-24 | 每个任务一个 worktree，只看了 issue |
 
@@ -70,10 +76,17 @@
 | 额度都用完时，按恢复时间排列账号 | 本软件用户的提议（#38） | #466 |
 | 用 PowerShell 7 打开终端 | CC Switch、Orca 用户的提议 | #471 |
 | 任务运行时不让电脑睡眠 | T3 Code 用户的提议、Orca | #470 |
+| 副本移除后还能继续里面的对话 | `agy` 用户的反馈 | #507 |
+| 说明哪些规则因为总量太大没有生效 | `agy` 用户的反馈 | #508 |
+| 没在用的账号少查额度 | AntiGravity Switch、`agy` 官方支持的答复 | #509 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
 从一个对话分出新对话（`/fork`）时，新对话的记录里只有分出之后的回答，所以用量不会重复计算。用 `agy` 1.6.4 的 ACP 接口实测过，没有试终端里的 `/fork`。
+
+付费 Pro 的 Gemini 4 Argon 曾经有单独的每周额度，AntiGravity Switch 为此单独显示一份。Argon 已在 2026-12-01 从个人套餐下线，也没有找到现在还有单独额度的依据，所以没有另外处理。`agy` 返回新的额度组时，这里会直接显示出来。
+
+`agy` 1.5.17 到 1.5.22 有个问题：另一个 `agy` 一启动，就会接管正在运行的对话。本软件会在后台运行 `agy` 查额度，所以用本地的假模型服务测了 1.5.28、1.6.3 和 1.6.4：任务运行中、后台命令运行中和终端被强行关闭后，运行 `usage`、`models` 等命令都没有影响原来的对话。支持的最低版本就是 1.5.28。
 
 ## 没采用的功能
 
@@ -91,6 +104,10 @@
 | 创建 worktree 后自动运行命令 | CCManager | 仓库里的配置能让电脑运行任意命令，需要先想好怎么确认 |
 | 额度和时间赛跑的动画 | Token Monitor 用户的提议 | 额度曲线里已经有匀速线，也写了比匀速多还是少 |
 | 登录前查看出口 IP 和地区 | cockpit-tools 用户的提议 | 要把请求发给第三方网站。健康检查会说明代理有没有响应 |
+| 把通知发到手机、飞书或 Telegram | ClaudeBar、Agent HUD | 要经过第三方服务或自己的服务器。官方的远程控制网页能在手机上收到通知，项目选项里可以打开 |
+| 默认不自动查额度 | AntiGravity Switch | 会看不到最新的额度，提醒和自动换账号也会失效。改为少查没在用的账号，设置里也可以关掉 |
+| 在本软件里处理 `agy` 的确认 | Agent HUD、Coucou | 只能调用 `agy` 的内部接口，官方明确不允许 |
+| 家庭组成员之间汇总用量、超额时拦截请求 | agy-family | 要上传用量，还要改动 `agy` 的请求 |
 
 ## 还没做的想法
 

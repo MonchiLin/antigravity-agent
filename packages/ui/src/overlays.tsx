@@ -267,17 +267,20 @@ export function Note({ kind = "problem", title, action, more, close, onClose, ch
         <circle cx="8" cy="8" r="6" />
         <path d="M8 5v3.5M8 11h.01" />
       </svg>
+      {/* Without room next to the text, the button is below it. */}
       <div>
-        {title && <strong>{title}</strong>}
-        <p>{children}</p>
-        {more && (
-          <details>
-            <summary>{more.label}</summary>
-            <code>{more.text}</code>
-          </details>
-        )}
+        <div>
+          {title && <strong>{title}</strong>}
+          <p>{children}</p>
+          {more && (
+            <details>
+              <summary>{more.label}</summary>
+              <code>{more.text}</code>
+            </details>
+          )}
+        </div>
+        {action}
       </div>
-      {action}
       {onClose && close && (
         <IconButton small name={close} onClick={onClose}>
           <Cross />

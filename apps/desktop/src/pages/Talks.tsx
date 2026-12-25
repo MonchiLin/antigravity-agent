@@ -46,6 +46,7 @@ import {
   backend,
   type Block,
   type Found,
+  type Lost,
   type Problem,
   type Talk,
   type TalkTokens,
@@ -450,6 +451,9 @@ function TalkLine({ talk, snippet, away, chosen, onOpen }: {
   );
 }
 
+/** Which branch a copy gets when it is made again. */
+const AGAIN = { old: "copyAgainOld", beside: "copyAgainBeside", new: "copyAgainNew" } as const;
+
 /** One conversation, from its end. */
 function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => void; onClose: () => void }) {
   const { t, language } = useI18n();
@@ -461,6 +465,11 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   const [asking, setAsking] = useState(false);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Its folder is gone. */
+  const [lost, setLost] = useState<Lost | null>(null);
+  const looks = useRef(0);
+  /** Files that couldn't be brought to the copy that was made again. */
+  const [missed, setMissed] = useState<string[]>([]);
   const [whole, setWhole] = useState(false);
   const [finding, setFinding] = useState(false);
   const prices = usePrices();
@@ -502,6 +511,22 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
     };
   }, [talk.accountId, talk.place, talk.id, talk.changed]);
 
+  useEffect(() => {
+    if (talk.place !== "terminal" || talk.folder === null) return;
+    const { accountId, id, folder } = talk;
+    const look = () => {
+      const mine = ++looks.current;
+      backend.lostFolder(accountId, id, folder).then((lost) => mine === looks.current && setLost(lost), () => {});
+    };
+    look();
+    // It may have been put back in the meantime.
+    window.addEventListener("focus", look);
+    return () => {
+      looks.current++;
+      window.removeEventListener("focus", look);
+    };
+  }, [talk]);
+
   const written = useMemo(() => writtenIn(content?.blocks ?? []), [content]);
 
   if (!account) return null;
@@ -514,11 +539,21 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
     await run(action);
     setBusy(false);
   };
-  const goOn = () =>
+  const goOn = async () => {
+    await backend.resumeFound(talk.accountId, talk.id, talk.folder ?? "");
+    notify({ text: t("continued", { name: account.name }) });
+    onChanged();
+  };
+  const usable = ready && idle && !account.paused && talk.folder !== null;
+  const makeAgain = () =>
     act(async () => {
-      await backend.resumeFound(talk.accountId, talk.id, talk.folder ?? "");
-      notify({ text: t("continued", { name: account.name }) });
-      onChanged();
+      const { missed } = await backend.makeCopyAgain(talk.accountId, talk.id, talk.folder ?? "");
+      // An answer from before doesn't count any more.
+      looks.current++;
+      setLost(null);
+      setMissed(missed);
+      // The user may want to copy them first.
+      if (missed.length === 0) await goOn();
     });
   const openApp = () =>
     act(async () => {
@@ -621,9 +656,9 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
               kind="main"
               icon={<Play />}
               title={idle ? undefined : t("error.conversation_open")}
-              busy={busy}
-              disabled={!ready || !idle || account.paused || talk.folder === null}
-              onClick={goOn}
+              busy={busy && !lost}
+              disabled={!usable || !!lost}
+              onClick={() => act(goOn)}
             >
               <Named text="continueAs" name={account.name} />
             </Button>
@@ -662,6 +697,28 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
       )}
       {finding && <FindBar area={text} version={content} onClose={() => setFinding(false)} />}
       <div className="reading" ref={text} data-finding={finding || undefined}>
+        {lost && (
+          <Note
+            kind="care"
+            title={t(lost.again ? "copyLost" : "folderLost")}
+            action={
+              lost.again && (
+                <Button small busy={busy} disabled={!usable} onClick={makeAgain}>
+                  {t("copyAgain")}
+                </Button>
+              )
+            }
+          >
+            {lost.again
+              ? t(AGAIN[lost.again.begins], { branch: shown(lost.again.branch) })
+              : t("folderLostHint")}
+          </Note>
+        )}
+        {missed.length > 0 && (
+          <Note kind="care" close={t("close")} onClose={() => setMissed([])}>
+            {t("copyMissed", { files: missed.slice(0, 5).map(shown).join(", "), n: missed.length })}
+          </Note>
+        )}
         {asking && (
           <Note
             title={t("deleteAsk", { n: 1 })}
