@@ -244,9 +244,14 @@ export function Bars({ name, bars, format, exact = format }: {
         <ol aria-hidden="true">
           {bars.map((bar, i) => (
             <li key={bar.id} data-at={i === at || undefined} data-last={(at === null && i === bars.length - 1) || undefined} onPointerEnter={() => look(i)}>
-              {bar.parts.filter((part) => part.value > 0).map((part) => (
-                <i key={part.id} style={{ height: share(part.value / top), "--hue": mixed && part.hue !== undefined ? `var(--ui-chart-${part.hue})` : undefined } as CSSProperties} />
-              ))}
+              {totals[i] > 0 && (
+                // The whole bar has the height, so that parts and gaps can't add to it.
+                <span style={{ height: share(totals[i] / top) }}>
+                  {bar.parts.filter((part) => part.value > 0).map((part) => (
+                    <i key={part.id} style={{ flexGrow: part.value, "--hue": mixed && part.hue !== undefined ? `var(--ui-chart-${part.hue})` : undefined } as CSSProperties} />
+                  ))}
+                </span>
+              )}
             </li>
           ))}
         </ol>
