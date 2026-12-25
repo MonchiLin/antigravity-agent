@@ -55,6 +55,9 @@ pub struct Store {
     pub tasks: Mutex<Vec<Task>>,
     /// Conversations in terminals, and those that can be opened again.
     pub again: Mutex<again::Record>,
+    /// Conversations that stay with their account, because the one they would move to went on
+    /// with them, too. The user was told.
+    pub stays: Mutex<HashSet<again::Which>>,
     /// Why the computer can't be kept from falling asleep.
     pub awake: Mutex<Option<Problem>>,
     /// Set when the saved data was damaged, until the user has seen it.
@@ -72,6 +75,7 @@ impl Store {
             listener: Mutex::default(),
             tasks: Mutex::default(),
             again: Mutex::default(),
+            stays: Mutex::default(),
             awake: Mutex::default(),
             agy: Mutex::default(),
             agy_alone: Mutex::default(),

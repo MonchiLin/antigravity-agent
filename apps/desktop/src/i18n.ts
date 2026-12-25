@@ -900,6 +900,7 @@ const en = {
   "error.switch_working": "This project is still working. Switch when it's done.",
   "error.switch_open": "Close the terminal where {detail} has this conversation open, then try again",
   "error.switch_failed": "Couldn't move the conversation, so nothing was changed",
+  "error.switch_both": "{detail} went on with this conversation, too. Moving it would delete that part, so nothing was changed. To go on with either of them, choose the account for the project and continue its last conversation.",
   "error.project_missing": "This project no longer exists",
   "error.folder_missing": "Folder not found: {detail}",
   "error.file_missing": "File not found: {detail}",
@@ -1871,6 +1872,7 @@ const zhCN: Record<Key, string> = {
   "error.switch_working": "这个项目还在执行任务，等它结束再换。",
   "error.switch_open": "{detail} 的终端里还开着这个对话，请先关闭",
   "error.switch_failed": "无法转移对话，没有做任何更改",
+  "error.switch_both": "{detail} 也继续过这个对话，转移会删掉那部分内容，所以没有做任何更改。想继续哪一份，就给项目选那个账号，再继续上次的对话。",
   "error.project_missing": "这个项目已不存在",
   "error.folder_missing": "找不到文件夹：{detail}",
   "error.file_missing": "找不到文件：{detail}",
@@ -2840,6 +2842,7 @@ const zhTW: Record<Key, string> = {
   "error.switch_working": "這個專案還在執行任務，等它結束再換。",
   "error.switch_open": "{detail} 的終端機裡還開著這個對話，請先關閉",
   "error.switch_failed": "無法轉移對話，沒有做任何更改",
+  "error.switch_both": "{detail} 也繼續過這個對話，轉移會刪掉那部分內容，所以沒有做任何更改。想繼續哪一份，就給專案選那個帳號，再繼續上次的對話。",
   "error.project_missing": "這個專案已不存在",
   "error.folder_missing": "找不到資料夾：{detail}",
   "error.file_missing": "找不到檔案：{detail}",
@@ -2941,7 +2944,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "switch_both", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;
