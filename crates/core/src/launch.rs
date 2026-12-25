@@ -444,6 +444,12 @@ fn open(
 #[cfg(windows)]
 fn call(binary: &Path, args: &[&str]) -> String {
     let args: Vec<String> = args.iter().map(|arg| native_argument(arg)).collect();
+    // 5.1 deletes a variable that is set to nothing, and the program would get its name.
+    let pass = if args.is_empty() {
+        ""
+    } else {
+        " --% %ANTIGRAVITY_AGENT_ARGS%"
+    };
     // agy runs its commands with 5.1, which can't use the modules of 7. Without the
     // variable each version finds its own.
     format!(
@@ -453,7 +459,7 @@ $env:ANTIGRAVITY_AGENT_ARGS = {}
 $PSNativeCommandArgumentPassing = 'Legacy'
 Remove-Item Env:PSModulePath -ErrorAction SilentlyContinue
 try {{
-& {} --% %ANTIGRAVITY_AGENT_ARGS%
+& {}{pass}
 }} finally {{
 $env:PSModulePath = $modules
 Remove-Item Env:ANTIGRAVITY_AGENT_ARGS -ErrorAction SilentlyContinue
