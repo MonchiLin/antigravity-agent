@@ -81,7 +81,10 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
     state.tasks.some(
       (task) => task.state !== "idle" && task.folder !== null && plainPath(task.folder) === plainPath(copy.path),
     );
-  const spare = copies.filter((copy) => copy.open === 0 && copy.ahead === 0 && !inUse(copy));
+  /** Nothing in it is lost when it is removed. Commits stay together with their branch. */
+  const isSafe = (copy: Copy) =>
+    copy.open === 0 && copy.submodules?.length === 0 && (copy.ahead === 0 || copy.keeps);
+  const spare = copies.filter((copy) => copy.ahead === 0 && isSafe(copy) && !inUse(copy));
   return (
     <Group
       title={t("copies")}
@@ -103,24 +106,30 @@ export function Copies({ project, usable }: { project: Project; usable: boolean 
       {copies.length === 0 && <p className="details-note">{t("copiesHint")}</p>}
       {copies.map((copy) => {
         const name = nameOf(copy.path);
-        // Commits stay together with their branch.
-        const safe = copy.open === 0 && (copy.ahead === 0 || copy.keeps);
+        const safe = isSafe(copy);
         const works = inUse(copy);
         const work = [
           works && t("copyWorking"),
           copy.branch !== name && (copy.branch === null ? t("copyNoBranch") : shown(copy.branch)),
-          (copy.open === null || copy.ahead === null) && t("copyUnknown"),
+          (copy.open === null || copy.ahead === null || copy.submodules === null) && t("copyUnknown"),
           !!copy.open && t("copyOpen", { n: copy.open }),
           !!copy.ahead && t("copyAhead", { n: copy.ahead }),
-          copy.open === 0 && copy.ahead === 0 && t("copyClean"),
+          !!copy.submodules?.length && t("copyInside", { names: copy.submodules.map(shown).join(", ") }),
+          copy.ahead === 0 && safe && t("copyClean"),
         ].filter(Boolean);
         const ask = copy.keeps ? (safe ? "copyRemoveKeep" : "copyLoseKeep") : safe ? "copyRemoveAsk" : "copyLoseAsk";
-        const lost = !copy.keeps ? work.join(" · ") : copy.open === null ? t("copyUnknown") : t("copyOpen", { n: copy.open });
+        // What stays with the branch isn't lost.
+        const lost = [
+          (copy.open === null || copy.submodules === null || (copy.ahead === null && !copy.keeps)) && t("copyUnknown"),
+          !!copy.open && t("copyOpen", { n: copy.open }),
+          !!copy.ahead && !copy.keeps && t("copyAhead", { n: copy.ahead }),
+          !!copy.submodules?.length && t("copyInside", { names: copy.submodules.map(shown).join(", ") }),
+        ].filter(Boolean);
         return leaving === copy.path ? (
           <div key={copy.path} className="extra-leaving" role="alert">
             <p>
               {t(ask, { name: shown(name), branch: shown(copy.branch ?? "") })}
-              {!safe && ` ${lost}`}
+              {!safe && ` ${lost.join(" · ")}`}
             </p>
             <Button small disabled={busy !== null} onClick={() => setLeaving(null)}>
               {t("cancel")}
