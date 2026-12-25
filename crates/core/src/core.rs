@@ -18,6 +18,8 @@ pub trait Host: Send + Sync {
     fn open_page(&self, url: &str) -> std::result::Result<(), String>;
     /// The version of the engine that draws the window.
     fn engine(&self) -> String;
+    /// Whether the user can see the numbers right now.
+    fn in_sight(&self) -> bool;
 }
 
 /// What a notification is about.

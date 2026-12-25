@@ -76,6 +76,15 @@ pub fn reach(app: &AppHandle, goal: Goal) {
     });
 }
 
+/// Whether the user looks at the app. The small window is always in front, and only shows
+/// the numbers, so it doesn't count: it would be the same as never.
+pub fn in_sight(app: &AppHandle) -> bool {
+    [MAIN, PANEL]
+        .iter()
+        .filter_map(|label| app.get_webview_window(label))
+        .any(|window| window.is_focused().unwrap_or(false))
+}
+
 /// Hides the window when the user is in it, and brings it up otherwise.
 pub fn toggle(app: &AppHandle) {
     let in_front = app.get_webview_window(MAIN).is_some_and(|window| {

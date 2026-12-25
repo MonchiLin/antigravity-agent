@@ -283,7 +283,7 @@ export function Settings({ section = "general" }: { section?: Section }) {
           {section === "quota" && (
             <>
               <Options title={t("tabQuota")}>
-                <Option label={t("refreshEvery")}>
+                <Option label={t("refreshEvery")} hint={settings.refreshMinutes > 0 ? t("refreshEveryHint") : undefined}>
                   <Select
                     hideLabel
                     label={t("refreshEvery")}
