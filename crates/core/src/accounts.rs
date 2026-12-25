@@ -550,6 +550,12 @@ fn has_answered(home: &Path, since: u64) -> bool {
         .any(|at| at >= since)
 }
 
+/// Whether a check at `last` is old enough. A future timestamp is due because the clock
+/// may have been set back.
+fn waited_enough(now: u64, last: u64, wait: u64) -> bool {
+    last > now || now.saturating_sub(last) >= wait * 60
+}
+
 pub async fn refresh_due(app: &Core) {
     if app.store().data().settings.refresh_minutes == 0 || agy::ready(app).await.is_err() {
         return;
@@ -633,12 +639,32 @@ pub async fn refresh_due(app: &Core) {
                 } else {
                     wait
                 };
-                now().saturating_sub(last) >= wait * 60
+                waited_enough(now(), last, wait)
             })
             .map(|a| a.id.clone())
             .collect()
     };
     for id in due {
         let _ = refresh(app, &id).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::waited_enough;
+
+    #[test]
+    fn waits_until_a_past_check_is_old_enough() {
+        let now = 1_000_000;
+        assert!(!waited_enough(now, now - 14 * 60, 15));
+        assert!(waited_enough(now, now - 15 * 60, 15));
+    }
+
+    #[test]
+    fn checks_again_when_the_last_check_is_in_the_future() {
+        let now = 1_000_000;
+        for ahead in [8 * 60 * 60, 13 * 60 * 60, 365 * 24 * 60 * 60] {
+            assert!(waited_enough(now, now + ahead, 15));
+        }
     }
 }
