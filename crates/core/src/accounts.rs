@@ -1,13 +1,14 @@
 //! Accounts: adding, changing and removing them, and checking their quota.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
 use crate::core::Core;
 use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Project, Quota, Result};
 use crate::share::{self, Shared};
-use crate::talks::State;
-use crate::{agy, alerts, desktop, git, history, proxy, switch, usage};
+use crate::talks::{Place, State};
+use crate::{agy, alerts, desktop, git, history, proxy, remote, switch, talks, usage};
 
 /// The account whose folder the path is in. The innermost folder decides.
 pub fn for_folder<'a>(data: &'a Data, path: &str) -> Option<&'a Account> {
@@ -530,12 +531,37 @@ pub async fn refresh_all(app: &Core) {
 }
 
 /// Checks accounts one at a time once their last check is old enough.
+/// Whether the numbers of an account are older than the user wants them to be, and nobody
+/// has tried to get new ones. Without automatic checks the user looks after that.
+pub fn is_unsure(app: &Core, account: &Account) -> bool {
+    let minutes = app.store().data().settings.refresh_minutes;
+    let checked = account.quota.as_ref().map_or(0, |q| q.updated_at);
+    let attempts = app.store().attempts.lock().unwrap();
+    let last = checked.max(attempts.get(&account.id).copied().unwrap_or(0));
+    minutes > 0 && now().saturating_sub(last) > minutes * 60
+}
+
+/// Whether agy or the desktop app answered in this home since a time.
+fn has_answered(home: &Path, since: u64) -> bool {
+    Place::ALL
+        .iter()
+        // The time of the file says nothing, because looking up the quota changes it.
+        .filter_map(|place| talks::last_change(&home.join(place.data())))
+        .any(|at| at >= since)
+}
+
 pub async fn refresh_due(app: &Core) {
     if app.store().data().settings.refresh_minutes == 0 || agy::ready(app).await.is_err() {
         return;
     }
     // Google needs a moment to count what a task used, in seconds.
     const COUNTED: u64 = 20;
+    /// Minutes between the checks of an account that isn't used here. It can be in use on
+    /// another computer.
+    const UNUSED: u64 = 4 * 60;
+    /// How long a project on another system counts as in use after it was opened.
+    const AWAY: u64 = 24 * 60 * 60;
+    let in_sight = app.host().in_sight();
     let due: Vec<String> = {
         let store = app.store();
         let ended: Vec<(String, u64)> = store
@@ -546,9 +572,27 @@ pub async fn refresh_due(app: &Core) {
             .filter(|task| task.state == State::Idle)
             .filter_map(|task| Some((task.account_id.clone(), task.changed? + COUNTED)))
             .collect();
+        let working: HashSet<String> = store
+            .tasks
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|task| task.state != State::Idle)
+            .map(|task| task.account_id.clone())
+            .collect();
+        let running = store.running.lock().unwrap().clone();
         let data = store.data();
         let minutes = data.settings.refresh_minutes;
         let attempts = store.attempts.lock().unwrap();
+        // Where agy runs on another system, nothing can be seen of it here.
+        let away = |a: &Account| {
+            data.projects.iter().any(|p| {
+                p.account_id.as_deref() == Some(a.id.as_str())
+                    && remote::place(&p.path).is_some()
+                    && p.last_opened_at
+                        .is_some_and(|at| now().saturating_sub(at) < AWAY)
+            })
+        };
         data.accounts
             .iter()
             .filter(|a| !a.paused)
@@ -564,14 +608,25 @@ pub async fn refresh_due(app: &Core) {
             .filter(|a| {
                 let checked = a.quota.as_ref().map_or(0, |q| q.updated_at);
                 let tried = attempts.get(&a.id).copied().unwrap_or(0);
+                let last = checked.max(tried);
+                // The last answers may not have been counted yet at the last check.
+                let since = last.saturating_sub(COUNTED);
+                let busy = in_sight
+                    || working.contains(&a.id)
+                    || running.contains(&a.id)
+                    || away(a)
+                    || has_answered(&store.account_home(&a.id), since)
+                    // The user's own agy can have the same Google account. Which one it has
+                    // isn't known.
+                    || has_answered(&store.real_home, since);
+                let usual = if busy { minutes } else { minutes.max(UNUSED) };
                 // Right after waking up there is often no connection yet.
                 let offline = a.problem.as_ref().is_some_and(Problem::is_offline);
-                let wait = if offline { minutes.min(2) } else { minutes };
+                let wait = if offline { minutes.min(2) } else { usual };
                 // A limit that has just reset is worth another look at once.
                 let reset = a.quota.as_ref().is_some_and(Quota::has_reset);
                 let wait = if reset { wait.min(2) } else { wait };
                 // A task can have used up a good part of the quota since then.
-                let last = checked.max(tried);
                 let used = |(id, at): &(String, u64)| *id == a.id && *at > last && *at <= now();
                 let wait = if ended.iter().any(used) {
                     wait.min(3)

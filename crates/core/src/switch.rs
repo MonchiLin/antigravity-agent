@@ -225,22 +225,31 @@ pub fn resumable(store: &Store, data: &Data) -> Vec<String> {
         .collect()
 }
 
+/// The project, and the account it can move to as far as is known now.
+fn planned(app: &Core, project_id: &str) -> Result<(Project, Account)> {
+    let store = app.store();
+    let data = store.data();
+    let project = data
+        .projects
+        .iter()
+        .find(|p| p.id == project_id)
+        .cloned()
+        .ok_or_else(|| Problem::new("project_missing"))?;
+    let target = target(&data, &project)
+        .cloned()
+        .ok_or_else(|| Problem::new("switch_none"))?;
+    Ok((project, target))
+}
+
 /// Moves the project and its last conversation, then opens it.
 pub async fn switch(app: &Core, project_id: &str, auto: bool) -> Result<Account> {
-    let (project, target) = {
-        let store = app.store();
-        let data = store.data();
-        let project = data
-            .projects
-            .iter()
-            .find(|p| p.id == project_id)
-            .cloned()
-            .ok_or_else(|| Problem::new("project_missing"))?;
-        let target = target(&data, &project)
-            .cloned()
-            .ok_or_else(|| Problem::new("switch_none"))?;
-        (project, target)
-    };
+    let (mut project, mut target) = planned(app, project_id)?;
+    // Accounts that aren't used are only checked every few hours. Another computer may have
+    // used this one up since then.
+    while accounts::is_unsure(app, &target) {
+        accounts::refresh(app, &target.id).await?;
+        (project, target) = planned(app, project_id)?;
+    }
     let from = project
         .account_id
         .clone()

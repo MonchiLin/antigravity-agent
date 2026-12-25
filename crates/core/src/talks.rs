@@ -219,6 +219,20 @@ fn one(account: &str, home: &Path, place: Place) -> rusqlite::Result<Vec<Talk>> 
         .collect())
 }
 
+/// When something last happened in a conversation of this folder, in seconds since 1970.
+pub fn last_change(data: &Path) -> Option<u64> {
+    let db = open(&data.join("conversation_summaries.db")).ok()?;
+    let at: Option<i64> = db
+        .query_row(
+            "select max(cast(strftime('%s', last_modified_time) as integer))
+             from conversation_summaries",
+            [],
+            |row| row.get(0),
+        )
+        .ok()?;
+    at?.try_into().ok()
+}
+
 /// The folder of each conversation, also of those that were deleted.
 pub fn folders(data: &Path) -> rusqlite::Result<Vec<(String, String)>> {
     let db = open(&data.join("conversation_summaries.db"))?;
