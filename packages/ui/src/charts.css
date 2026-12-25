@@ -201,10 +201,21 @@
 .ui-bars ol li {
   display: flex;
   flex: 1;
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 2px;
+  align-items: flex-end;
+  justify-content: center;
   min-width: 0;
+}
+
+.ui-bars ol li > span {
+  display: flex;
+  flex-direction: column-reverse;
+  /* Low bars have no room for the gaps. */
+  gap: min(2px, 6%);
+  width: min(24px, 100% - 2px);
+  /* Any use at all can be told from none. */
+  min-height: 2px;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
 }
 
 .ui-bars i {
@@ -212,16 +223,9 @@
 }
 
 .ui-bars ol i {
-  /* The gaps between the parts would push a full bar over the top. */
-  flex: 0 1 auto;
-  width: min(24px, 100% - 2px);
-  box-sizing: border-box;
-  min-height: 2px;
+  flex: 1 1 0;
+  min-height: 0;
   background: var(--hue);
-}
-
-.ui-bars ol i:last-child {
-  border-radius: 4px 4px 0 0;
 }
 
 /* With one account, only today or what is looked at has the full colour. */
