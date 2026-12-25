@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use std::{env, fs};
 
 use serde::Serialize;
+use time::{Duration, OffsetDateTime, UtcOffset};
 
 use antigravity_agent_core::alerts::is_past;
 use antigravity_agent_core::arguments::{FOLDER, PROJECT, USE};
@@ -238,7 +239,7 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
         }
     }
     let data = read(identifier)?;
-    let start = midnight() - i64::from(days - 1) * 24 * 60 * 60;
+    let start = start_of_day(days - 1);
     let folder = data_folder().ok_or("Your user folder wasn't found.")?;
     let root = folder.join(identifier);
     let prices = prices::table(&root);
@@ -305,13 +306,21 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
     Ok(text)
 }
 
-/// When today began on this computer, in seconds since 1970.
-fn midnight() -> i64 {
-    let now = now().cast_signed();
-    // Without the time zone the day of the world has to do.
-    let offset =
-        time::UtcOffset::current_local_offset().map_or(0, |o| i64::from(o.whole_seconds()));
-    now - (now + offset).rem_euclid(24 * 60 * 60)
+/// When a day began on this computer, in seconds since 1970. Not every day has 24 hours, or
+/// begins at midnight.
+fn start_of_day(days_ago: u32) -> i64 {
+    let date = |at: OffsetDateTime| {
+        // Without the time zone the day of the world has to do.
+        let offset = UtcOffset::local_offset_at(at).unwrap_or(UtcOffset::UTC);
+        at.to_offset(offset).date()
+    };
+    let day = date(OffsetDateTime::now_utc()) - Duration::days(days_ago.into());
+    // Nowhere on earth it has begun yet.
+    let mut at = day.midnight().assume_utc() - Duration::DAY;
+    while date(at) < day {
+        at += Duration::minutes(15);
+    }
+    at.unix_timestamp()
 }
 
 #[derive(Serialize)]
@@ -487,7 +496,7 @@ fn visible(text: &str) -> String {
 
 fn until(time: &str) -> Option<u64> {
     let format = time::format_description::well_known::Rfc3339;
-    let at = time::OffsetDateTime::parse(time, &format).ok()?;
+    let at = OffsetDateTime::parse(time, &format).ok()?;
     u64::try_from(at.unix_timestamp()).ok()?.checked_sub(now())
 }
 
