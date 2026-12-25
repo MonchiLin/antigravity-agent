@@ -67,7 +67,7 @@ import { cost, type Prices, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
-import { changedAt, folderName, placeOf, plainPath, projectOf, useTalks } from "../talks";
+import { changedAt, folderName, idIn, isWhole, placeOf, plainPath, projectOf, useTalks } from "../talks";
 
 const DAY = 86_400_000;
 /** More are added when the end of the list comes into sight. */
@@ -116,7 +116,9 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
   const { text, when, tag } = filters;
   const [most, setMost] = useState(STEP);
   const wanted = text.trim();
-  const { found, problem: broken } = useFound(wanted);
+  const wantedId = idIn(wanted);
+  // It can also be in a message.
+  const { found, problem: broken } = useFound(wantedId ?? wanted);
 
   const folders = useMemo(() => {
     const names = new Map<string, string>();
@@ -154,19 +156,21 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
       (talks ?? []).filter(
         (talk) =>
           accounts.some((a) => a.id === talk.accountId) &&
-          // Searching finds them, too, and so does a link from another page.
-          (place === "away" ? away.has(talk.id) : !away.has(talk.id) || !!wanted || talk.id === id) &&
-          (!account || talk.accountId === account) &&
-          (!place || place === "away" || talk.place === place) &&
-          inTime(when, changedAt(talk), today) &&
-          (!tagged || state.talkTags[talk.id]?.includes(tagged)) &&
-          (!folder ||
-            (folder === "none"
-              ? talk.folder === null
-              : talk.folder !== null && placeOf(state.projects, talk.folder) === folder)) &&
-          (!wanted || found?.has(talk.id)),
+          // Whoever has the ID of one doesn't know where it is.
+          ((wantedId !== null && talk.id.startsWith(wantedId)) ||
+            // Searching finds them, too, and so does a link from another page.
+            ((place === "away" ? away.has(talk.id) : !away.has(talk.id) || !!wanted || talk.id === id) &&
+              (!account || talk.accountId === account) &&
+              (!place || place === "away" || talk.place === place) &&
+              inTime(when, changedAt(talk), today) &&
+              (!tagged || state.talkTags[talk.id]?.includes(tagged)) &&
+              (!folder ||
+                (folder === "none"
+                  ? talk.folder === null
+                  : talk.folder !== null && placeOf(state.projects, talk.folder) === folder)) &&
+              (!wanted || found?.has(talk.id)))),
       ),
-    [talks, accounts, state.projects, account, place, when, today, folder, wanted, found, away, id, tagged, state.talkTags],
+    [talks, accounts, state.projects, account, place, when, today, folder, wanted, wantedId, found, away, id, tagged, state.talkTags],
   );
   const chosen = list.find((talk) => talk.id === id);
   const pins = state.pinnedTalks;
@@ -298,7 +302,13 @@ export function Talks({ id, account: from, folder: inside }: { id?: string; acco
         <div role="status">
           <Empty
             title={
-              wanted && !found ? t("searchingTalks") : wanted ? t("noResults", { text: wanted }) : t("talksFiltered")
+              wanted && !found
+                ? t("searchingTalks")
+                : isWhole(wantedId)
+                  ? t("noTalkWithId")
+                  : wanted
+                    ? t("noResults", { text: wanted })
+                    : t("talksFiltered")
             }
           />
         </div>
@@ -627,6 +637,7 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
       icon: <Copy />,
       onSelect: () => copy(talk.folder ?? "", t("pathCopied")),
     },
+    { label: t("copyId"), icon: <Copy />, onSelect: () => copy(talk.id, t("idCopied")) },
     // Only agy can delete one completely, and only those of the terminal.
     terminal && {
       label: t("deleteThese"),

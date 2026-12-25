@@ -30,6 +30,7 @@ import { usePrivate } from "../privacy";
 import { byQuota, left, needsUser, percent } from "../quota";
 import { score } from "../score";
 import { type Section, useShell } from "../shell";
+import { idIn, isWhole } from "../talks";
 import { Notify, ProblemNote } from "./ui";
 
 type Group = "projects" | "accounts" | "actions" | "goTo" | "conversations";
@@ -438,13 +439,26 @@ export function Palette({ onClose }: { onClose: () => void }) {
         ) : searching ? (
           t("searchingTalks")
         ) : groups.length === 0 ? (
-          t("noResults", { text: wanted })
+          isWhole(idIn(wanted)) ? t("noTalkWithId") : t("noResults", { text: wanted })
         ) : (
           t(wanted ? "searchedTalks" : "paletteKeys")
         )
       }
     />
   );
+}
+
+/** The conversations with the text in them. With an ID, the one that has it comes first. */
+async function search(wanted: string): Promise<Found[]> {
+  const id = idIn(wanted);
+  const [talks, found] = await Promise.all([
+    id === null ? [] : backend.listTalks(),
+    backend.searchConversations(id ?? wanted, "palette"),
+  ]);
+  const own = talks
+    .filter((talk) => id !== null && talk.id.startsWith(id))
+    .map((talk) => ({ ...talk, conversationId: talk.id, snippet: null }));
+  return [...own, ...found.filter((f) => !own.some((talk) => talk.id === f.conversationId))];
 }
 
 /** Conversations of all accounts with the text in them, shortly after typing. */
@@ -458,7 +472,7 @@ function useConversations(wanted: string) {
     if (!enough) return;
     let current = true;
     const timer = setTimeout(() => {
-      backend.searchConversations(wanted, "palette").then(
+      search(wanted).then(
         (list) => current && setResult({ text: wanted, list: list.slice(0, 20) }),
         (error) => current && setProblem(toProblem(error)),
       );
