@@ -83,7 +83,7 @@ pub fn open(app: &Core, account_id: &str) -> Result<()> {
         Ok(false) => return Err(Problem::new("app_outdated")),
         Err(e) => return Err(Problem::with("app_failed", e)),
     }
-    share::refresh_mcp(&home, &app.store().real_home, &account)?;
+    share::catch_up(app, &home, &account);
     let app_data = home.join(USER_DATA);
     if !app_data.exists() {
         let real_app_data = real_user_data(&app.store().real_home);
