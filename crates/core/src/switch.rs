@@ -17,7 +17,7 @@ use crate::lang::pick;
 use crate::launch::Start;
 use crate::model::{now, Account, Data, Problem, Project, Quota, Result, Switch};
 use crate::store::Store;
-use crate::{accounts, agy, alerts, launch, remote, talks};
+use crate::{accounts, again, agy, alerts, launch, remote, talks};
 
 /// Below this an account counts as used up.
 const EMPTY: f64 = 0.05;
@@ -154,23 +154,80 @@ pub fn read_only(path: &Path) -> rusqlite::Result<Connection> {
     Ok(db)
 }
 
+/// What two accounts have of one conversation, compared.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Versions {
+    /// Everything the other account has is also in this one, or it has none.
+    Here,
+    /// The other account went on with it, and this one didn't.
+    There,
+    /// Both went on. Each has something that the other one doesn't.
+    Both,
+}
+
+fn compare(here: &Path, there: &Path, id: &str) -> rusqlite::Result<Versions> {
+    if !file(there, id).is_file() {
+        return Ok(Versions::Here);
+    }
+    let (here, there) = (steps(&file(here, id))?, steps(&file(there, id))?);
+    let same = here.iter().zip(&there).take_while(|(a, b)| a == b).count();
+    Ok(if same == there.len() {
+        Versions::Here
+    } else if same == here.len() {
+        Versions::There
+    } else {
+        Versions::Both
+    })
+}
+
+/// When each step of a conversation began, to the nanosecond, as agy saves it. A step keeps
+/// its time when its state changes, so this tells which ones are the same in two copies.
+fn steps(file: &Path) -> rusqlite::Result<Vec<Option<Vec<u8>>>> {
+    let db = heal(file).and_then(|()| read_only(file))?;
+    let mut query = db.prepare("select metadata from steps order by idx")?;
+    let rows = query.query_map([], |row| row.get::<_, Option<Vec<u8>>>(0))?;
+    rows.map(|notes| Ok(notes?.and_then(|notes| talks::part(&notes, 1).map(<[u8]>::to_vec))))
+        .collect()
+}
+
+/// An agy that ended too soon can leave a journal next to a copy. Then it can't be read
+/// before SQLite was allowed to write and has tidied up. It never does that while another
+/// program is writing.
+fn heal(file: &Path) -> rusqlite::Result<()> {
+    if !file.with_extension("db-journal").is_file() {
+        return Ok(());
+    }
+    let db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    db.busy_timeout(Duration::from_secs(5))?;
+    db.query_row("select count(*) from sqlite_master", [], |_| Ok(()))
+}
+
 /// Copies one conversation. The original stays, so nothing is lost if the other
 /// account can't open it.
 pub fn copy_conversation(from: &Path, to: &Path, id: &str) -> io::Result<()> {
     let target = file(to, id);
     fs::create_dir_all(target.parent().unwrap_or(to))?;
     let part = target.with_extension("db.part");
-    remove(&part)?;
+    for extra in ["db.part", "db.part-wal", "db.part-shm", "db.part-journal"] {
+        remove(&target.with_extension(extra))?;
+    }
     // SQLite makes the copy, because an open terminal keeps recent messages in a
     // second file.
-    read_only(&file(from, id))
+    let source = file(from, id);
+    heal(&source)
+        .and_then(|()| read_only(&source))
         .and_then(|db| {
             db.execute("vacuum into ?1", [part.to_string_lossy()])
                 .map(drop)
         })
+        // agy would change this itself when it looks at the copy for the first time. If it
+        // ends in the middle of that, the copy can't be read any more.
+        .and_then(|()| {
+            Connection::open(&part)?.query_row("pragma journal_mode = wal", [], |_| Ok(()))
+        })
         .map_err(io::Error::other)?;
     // These belong to the copy that is being replaced.
-    for extra in ["db-wal", "db-shm"] {
+    for extra in ["db-wal", "db-shm", "db-journal"] {
         remove(&target.with_extension(extra))?;
     }
     fs::rename(&part, &target)?;
@@ -267,18 +324,42 @@ pub async fn switch(app: &Core, project_id: &str, auto: bool) -> Result<Account>
             return Err(Problem::with("switch_open", &target.name));
         }
         let (from, to, id) = (from_home.clone(), to_home.clone(), id.clone());
-        tokio::task::spawn_blocking(move || copy_conversation(&from, &to, &id))
-            .await
-            .map_err(|e| Problem::with("switch_failed", e))?
-            .map_err(|e| Problem::with("switch_failed", e))?;
+        let versions = tokio::task::spawn_blocking(move || {
+            let versions = compare(&from, &to, &id).map_err(io::Error::other)?;
+            // Only then nothing of the other account is lost.
+            if versions == Versions::Here {
+                copy_conversation(&from, &to, &id)?;
+            }
+            io::Result::Ok(versions)
+        })
+        .await
+        .map_err(|e| Problem::with("switch_failed", e))?
+        .map_err(|e| Problem::with("switch_failed", e))?;
+        if versions == Versions::Both {
+            return Err(Problem::with("switch_both", &target.name));
+        }
     }
-    assign(app, project_id, &target.id)?;
-    let start = conversation
-        .as_deref()
-        .map_or(Start::New, Start::Conversation);
-    if let Err(problem) = launch::open_project_at(app, project_id, start).await {
+    hand_over(app, &project, &target, conversation.as_deref(), auto).await?;
+    Ok(target)
+}
+
+/// Gives the project to the account and opens it there.
+async fn hand_over(
+    app: &Core,
+    project: &Project,
+    target: &Account,
+    conversation: Option<&str>,
+    auto: bool,
+) -> Result<()> {
+    let from = project
+        .account_id
+        .clone()
+        .ok_or_else(|| Problem::new("account_required"))?;
+    assign(app, &project.id, &target.id)?;
+    let start = conversation.map_or(Start::New, Start::Conversation);
+    if let Err(problem) = launch::open_project_at(app, &project.id, start).await {
         // Not opened, so the project stays where the user last saw it.
-        let _ = assign(app, project_id, &from);
+        let _ = assign(app, &project.id, &from);
         return Err(problem);
     }
     let _ = app.update(|data| {
@@ -298,7 +379,7 @@ pub async fn switch(app: &Core, project_id: &str, auto: bool) -> Result<Account>
         data.switches.truncate(KEPT);
         Ok(())
     });
-    Ok(target)
+    Ok(())
 }
 
 fn assign(app: &Core, project_id: &str, account_id: &str) -> Result<()> {
@@ -333,12 +414,28 @@ pub async fn run_due(app: &Core) {
         let Some(id) = last_conversation(&home, Path::new(&project.path)) else {
             continue;
         };
+        let which = again::Which {
+            account_id: project.account_id.clone().unwrap_or_default(),
+            id: id.clone(),
+        };
+        if app.store().stays.lock().unwrap().contains(&which) {
+            continue;
+        }
         // Closed projects move when they are opened the next time.
         if state(app, &home, &id).await != Ok(State::Waiting) {
             continue;
         }
-        if let Ok(target) = switch(app, &project.id, true).await {
-            tell(app, &project, &target);
+        match switch(app, &project.id, true).await {
+            Ok(target) => tell(app, &project, &target),
+            Err(Problem {
+                code,
+                detail: Some(name),
+                ..
+            }) if code == "switch_both" => {
+                app.store().stays.lock().unwrap().insert(which);
+                tell_stays(app, &project, &name);
+            }
+            Err(_) => {}
         }
     }
 }
@@ -376,6 +473,31 @@ pub fn tell(app: &Core, project: &Project, target: &Account) {
         id: project.id.clone(),
     };
     app.host().notify(title, body.to_owned(), goal);
+}
+
+/// The user has to choose, and nobody clicked on anything that could show why.
+fn tell_stays(app: &Core, project: &Project, target: &str) {
+    let name = &project.name;
+    let title = pick(
+        app,
+        [
+            format!("{name} wasn't moved"),
+            format!("{name} 没有换账号"),
+            format!("{name} 沒有換帳號"),
+        ],
+    );
+    let body = pick(
+        app,
+        [
+            format!("{target} went on with this conversation, too. Moving it would delete that part. Choose the account yourself."),
+            format!("{target} 也继续过这个对话，转移会删掉那部分内容。请自己选择账号。"),
+            format!("{target} 也繼續過這個對話，轉移會刪掉那部分內容。請自己選擇帳號。"),
+        ],
+    );
+    let goal = Goal::Project {
+        id: project.id.clone(),
+    };
+    app.host().notify(title, body, goal);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -419,6 +541,13 @@ pub async fn open_project(app: &Core, project_id: &str, message: Option<&str>) -
     if moves_on_open(app, project_id) {
         match switch(app, project_id, true).await {
             Ok(_) => return Ok(true),
+            // Each account has a part of the last conversation that the other one doesn't.
+            // The new one doesn't need it.
+            Err(p) if p.code == "switch_both" => {
+                let (project, target) = planned(app, project_id)?;
+                hand_over(app, &project, &target, None, true).await?;
+                return Ok(true);
+            }
             // Still working or open elsewhere: open it as it is.
             Err(p)
                 if ["switch_none", "switch_working", "switch_open"].contains(&p.code.as_str()) => {}
