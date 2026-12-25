@@ -1,5 +1,5 @@
-import { Button, type Message, Note } from "@antigravity-agent/ui";
-import { CloudOff, ExternalLink, GripVertical } from "lucide-react";
+import { Button, IconButton, type Message, Note } from "@antigravity-agent/ui";
+import { Check, CloudOff, Copy, ExternalLink, GripVertical } from "lucide-react";
 import { createContext, type PointerEvent, useEffect, useRef, useState } from "react";
 import { backend, type Problem, toProblem } from "../backend";
 import { describe, detailOf, useI18n } from "../i18n";
@@ -31,21 +31,39 @@ export function HelpLink({
   onProblem: (problem: Problem | null) => void;
 }) {
   const { t } = useI18n();
-  const [opening, setOpening] = useState(false);
+  const [busy, setBusy] = useState<"open" | "copy" | null>(null);
+  const [copied, setCopied] = useState(false);
   if (problem?.code !== "verify" && problem?.code !== "blocked") return null;
-  const open = async () => {
-    setOpening(true);
+  const start = async (what: "open" | "copy") => {
+    setBusy(what);
     try {
-      await backend.openHelpLink(accountId);
+      if (what === "open") await backend.openHelpLink(accountId);
+      else setCopied(await backend.copyHelpLink(accountId));
     } catch (error) {
       onProblem(toProblem(error));
     }
-    setOpening(false);
+    setBusy(null);
   };
   return (
-    <Button small busy={opening} icon={<ExternalLink />} onClick={open}>
-      {opening ? t("openingLink") : t(problem.code === "verify" ? "verifyAccount" : "appeal")}
-    </Button>
+    <span className="help-link">
+      <Button small busy={busy === "open"} disabled={busy === "copy"} icon={<ExternalLink />} onClick={() => start("open")}>
+        {busy === "open" ? t("openingLink") : t(problem.code === "verify" ? "verifyAccount" : "appeal")}
+      </Button>
+      {/* The default browser is often signed in to another account. It is said here, because
+          a dialog would cover the messages of the window. */}
+      <IconButton
+        small
+        name={t(copied ? "helpLinkCopied" : "copyHelpLink")}
+        busy={busy === "copy"}
+        disabled={busy === "open"}
+        onClick={() => start("copy")}
+      >
+        {copied ? <Check /> : <Copy />}
+      </IconButton>
+      <span className="ui-hidden" role="status">
+        {copied && t("helpLinkCopied")}
+      </span>
+    </span>
   );
 }
 
