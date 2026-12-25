@@ -22,6 +22,7 @@ pub mod git;
 pub mod health;
 pub mod history;
 pub mod hub;
+mod jsonc;
 pub mod lang;
 pub mod launch;
 pub mod leftovers;

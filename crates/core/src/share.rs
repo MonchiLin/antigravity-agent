@@ -14,6 +14,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use crate::core::Core;
+use crate::jsonc;
 use crate::model::{Account, Problem, Result};
 
 #[derive(Clone, Copy)]
@@ -68,17 +70,21 @@ fn change(config: &Path, file: &Path, source: &str, on: bool) -> io::Result<()> 
 
 /// A missing or empty file is a valid, empty configuration.
 pub(crate) fn read(file: &Path) -> io::Result<Map<String, Value>> {
-    match fs::read(file) {
-        Ok(bytes) if bytes.trim_ascii().is_empty() => Ok(Map::new()),
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+    match fs::read(file).and_then(|bytes| jsonc::read(&bytes)) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
-        Err(e) => Err(e),
+        // There are several of these files, and the user may have to correct this one.
+        Err(e) => Err(io::Error::new(e.kind(), format!("{}: {e}", file.display()))),
+        root => root,
     }
 }
 
 pub(crate) fn write(file: &Path, root: &Map<String, Value>) -> io::Result<()> {
+    let before = match fs::read(file) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+        before => before?,
+    };
     let next = file.with_extension("json.tmp");
-    fs::write(&next, serde_json::to_vec_pretty(root)?)?;
+    fs::write(&next, jsonc::write(&before, root)?)?;
     #[cfg(unix)]
     {
         // MCP servers can contain keys.
@@ -193,12 +199,35 @@ pub fn set_mcp(
     apply().map_err(|e| Problem::with("mcp_failed", e))
 }
 
+/// Brings the shared servers up to date before the account is opened. When a file can't be
+/// read, agy still works with those the account has, so the user is only told.
+pub fn catch_up(app: &Core, home: &Path, account: &Account) {
+    const KEPT: &str = "mcp_kept";
+    if account.shared_mcp.is_empty() {
+        return;
+    }
+    let result = refresh_mcp(home, &app.store().real_home, account);
+    {
+        let mut told = app.store().unexplained.lock().unwrap();
+        let before = told.as_ref().is_some_and(|problem| problem.code == KEPT);
+        match result {
+            Err(problem) => {
+                *told = Some(Problem {
+                    code: KEPT.into(),
+                    ..problem
+                });
+            }
+            // It was corrected in the meantime.
+            Ok(()) if before => *told = None,
+            Ok(()) => return,
+        }
+    }
+    app.publish();
+}
+
 /// Picks up changes the user made to a shared server, such as a new key. A
 /// server removed inside the account stays removed.
-pub fn refresh_mcp(home: &Path, real_home: &Path, account: &Account) -> Result<()> {
-    if account.shared_mcp.is_empty() {
-        return Ok(());
-    }
+fn refresh_mcp(home: &Path, real_home: &Path, account: &Account) -> Result<()> {
     let own = read(&home.join(MCP)).map_err(|e| Problem::with("mcp_failed", e))?;
     let own = servers(&own);
     let kept: Vec<String> = account

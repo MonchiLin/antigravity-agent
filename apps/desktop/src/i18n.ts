@@ -973,6 +973,7 @@ const en = {
   "error.app_still_open": "Antigravity is still open. Finish what it is asking, or quit it there.",
   "error.share_failed": "Couldn't change this account's Skills or plugins",
   "error.mcp_failed": "Couldn't read or change the MCP servers",
+  "error.mcp_kept": "The MCP servers you share with this account couldn't be brought up to date. It keeps those it had. Correct this file: {detail}",
   "error.extra_missing": "That isn't there any more. Close this window and open it again.",
   "error.terminal_missing": "No supported terminal was found",
   "error.terminal_failed": "Couldn't open the terminal",
@@ -1954,6 +1955,7 @@ const zhCN: Record<Key, string> = {
   "error.app_still_open": "Antigravity 还没有关闭。请到它的窗口里处理提示，或直接退出。",
   "error.share_failed": "无法更改这个账号的 Skills 或插件",
   "error.mcp_failed": "无法读取或更改 MCP 服务",
+  "error.mcp_kept": "没能更新这个账号共享的 MCP 服务，仍使用原来的。请改正这个文件：{detail}",
   "error.extra_missing": "已经不存在了，请关闭窗口后重新打开。",
   "error.terminal_missing": "没有找到支持的终端",
   "error.terminal_failed": "无法打开终端",
@@ -2933,6 +2935,7 @@ const zhTW: Record<Key, string> = {
   "error.app_still_open": "Antigravity 還沒有關閉。請到它的視窗裡處理提示，或直接結束。",
   "error.share_failed": "無法更改這個帳號的 Skills 或外掛",
   "error.mcp_failed": "無法讀取或更改 MCP 服務",
+  "error.mcp_kept": "沒能更新這個帳號共用的 MCP 服務，仍使用原來的。請改正這個檔案：{detail}",
   "error.extra_missing": "已經不存在了，請關閉視窗後重新開啟。",
   "error.terminal_missing": "找不到支援的終端機",
   "error.terminal_failed": "無法開啟終端機",
@@ -2970,7 +2973,7 @@ export function describe(t: Translate, problem: Problem): string {
 }
 
 /** Problems whose message already says everything the raw detail would. */
-const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "switch_both", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
+const selfExplanatory = new Set(["awake_refused", "already_added", "rules_changed", "rules_long", "rules_text", "message_empty", "message_long", "message_name", "message_taken", "message_many", "plugin_source", "folder_missing", "file_missing", "folder_taken", "folder_rule_taken", "server_name", "server_target", "server_kind", "server_values", "server_taken", "args_command", "args_dangerous", "args_managed", "signed_out", "account_paused", "switch_open", "switch_both", "mcp_kept", "ssh_key_missing", "ssh_key_invalid", "agy_outdated", "agy_shared"]);
 
 export function detailOf(problem: Problem): string | null {
   return selfExplanatory.has(problem.code) ? null : problem.detail;
