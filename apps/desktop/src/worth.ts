@@ -26,8 +26,9 @@ export const isGemini = (name: string) => /^gemini/i.test(name);
 const WEEK = 7 * 86_400_000;
 
 /** When the current week of a weekly quota began, and what was left of it at the last check.
- * Google begins it with the first use and resets it seven days later. Nothing when the
- * account has none, or when its last check says nothing about this week. */
+ * Google begins it with the first use and resets it seven days later, and sometimes gives
+ * all of it back in between. Nothing when the account has none, or when its last check
+ * says nothing about this week. */
 export function currentWeek({ quota }: Account, gemini: boolean, now: number) {
   const group = quota?.groups.find(({ name }) => isGemini(name) === gemini);
   const week = group?.buckets.find(({ window }) => window === "weekly");
@@ -35,7 +36,8 @@ export function currentWeek({ quota }: Account, gemini: boolean, now: number) {
   const reset = week.resetsAt === null ? null : Date.parse(week.resetsAt);
   const over = reset !== null && reset <= now;
   // Without a reset nothing had been used of it, so it can only have begun since then.
-  const start = reset === null ? quota.updatedAt * 1000 : over ? reset : reset - WEEK;
+  const start =
+    reset === null ? quota.updatedAt * 1000 : over ? reset : Math.max(reset - WEEK, (week.refilled ?? 0) * 1000);
   return start > now - WEEK ? { start, left: over ? null : week.remaining } : null;
 }
 

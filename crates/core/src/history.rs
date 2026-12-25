@@ -51,6 +51,7 @@ pub fn record(home: &Path, quota: &mut Quota) {
     let _ = save(home, &points, &point);
     points.push(point);
     for bucket in quota.groups.iter_mut().flat_map(|group| &mut group.buckets) {
+        bucket.refilled = refilled(&points, bucket);
         (bucket.pace, bucket.runs_out) = forecast(&points, bucket).unzip();
         bucket.runs_out = bucket.runs_out.filter(|at| *at > 0);
     }
@@ -99,6 +100,34 @@ fn save(home: &Path, before: &[Point], point: &Point) -> io::Result<()> {
         .append(true)
         .open(file)?
         .write_all(line(point)?.as_bytes())
+}
+
+/// The last check before Google gave back a weekly quota early. The time of its reset stays
+/// the same then.
+fn refilled(points: &[Point], bucket: &QuotaBucket) -> Option<u64> {
+    /// Google's numbers go up a little now and then.
+    const LEAST_BACK: f64 = 0.05;
+    if bucket.window != "weekly" {
+        return None;
+    }
+    let mut after = limit(bucket);
+    let resets = after.resets?;
+    for point in points.iter().rev() {
+        let Some(then) = point.limits.get(&bucket.id) else {
+            continue;
+        };
+        if then
+            .resets
+            .is_none_or(|at| at.abs_diff(resets) >= SAME_PERIOD)
+        {
+            break;
+        }
+        if after.left - then.left >= LEAST_BACK {
+            return Some(point.at);
+        }
+        after = *then;
+    }
+    None
 }
 
 /// The recent pace, and when the limit is used up with it, or 0 if that isn't before its

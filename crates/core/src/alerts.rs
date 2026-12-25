@@ -33,6 +33,8 @@ pub struct News {
     pub left: f64,
     pub resets_at: Option<String>,
     pub recovered: bool,
+    /// Google gave back what was used, before the reset.
+    pub refilled: bool,
     /// It isn't low yet, but at the recent pace it is used up at this time.
     pub runs_out: Option<u64>,
 }
@@ -52,8 +54,13 @@ fn runs_out_early(bucket: &QuotaBucket) -> Option<u64> {
 
 /// Compares the new quota with what the user already knows.
 /// Finds what is new since the last notifications. The levels are remaining shares, from
-/// the first to the last.
-pub fn update(alerts: &mut Vec<Alert>, quota: &Quota, levels: [f64; 2]) -> Vec<News> {
+/// the first to the last. `before` is the time of the check before this one.
+pub fn update(
+    alerts: &mut Vec<Alert>,
+    quota: &Quota,
+    levels: [f64; 2],
+    before: Option<u64>,
+) -> Vec<News> {
     let mut news = Vec::new();
     // Limits that are gone or no longer shown shouldn't come back as news.
     alerts.retain(|alert| {
@@ -68,15 +75,20 @@ pub fn update(alerts: &mut Vec<Alert>, quota: &Quota, levels: [f64; 2]) -> Vec<N
             let level = levels.iter().filter(|l| bucket.remaining < **l).count();
             let known = alerts.iter().position(|a| a.bucket == bucket.id);
             let told = known.map(|i| alerts.remove(i));
+            // One that was found earlier is no news any more.
+            let refilled = before.is_some() && bucket.refilled == before;
             let current = told.as_ref().filter(|alert| {
-                same_period(alert.resets_at.as_deref(), bucket.resets_at.as_deref())
+                !refilled && same_period(alert.resets_at.as_deref(), bucket.resets_at.as_deref())
             });
             let told_level = current.map_or(0, |alert| alert.level);
             let told_early = current.is_some_and(|alert| alert.early);
-            let recovered = told.is_some_and(|alert| alert.level > 0) && level == 0;
+            let recovered = level == 0 && (refilled || told.is_some_and(|alert| alert.level > 0));
             // It doesn't help before the weekly limit is back, which is news of its own.
             if level > told_level || (recovered && !group.is_blocked(bucket)) {
-                news.push(News::new(&group.name, bucket, recovered));
+                news.push(News {
+                    refilled,
+                    ..News::new(&group.name, bucket, recovered)
+                });
             }
             // Once it is low, the user knows already.
             let early = runs_out_early(bucket)
@@ -185,6 +197,7 @@ impl News {
             left: bucket.remaining,
             resets_at: bucket.resets_at.clone(),
             recovered,
+            refilled: false,
             runs_out: None,
         }
     }
@@ -283,6 +296,15 @@ pub fn show(app: &Core, account: &Account, news: &[News]) {
                 format!("{name} may run out before the reset"),
                 format!("{name} 的额度可能撑不到重置"),
                 format!("{name} 的額度可能撐不到重設"),
+            ],
+        )
+    } else if news.iter().all(|n| n.refilled) {
+        pick(
+            app,
+            [
+                format!("{name}: quota given back early"),
+                format!("{name} 的额度提前恢复了"),
+                format!("{name} 的額度提前恢復了"),
             ],
         )
     } else if recovered && account.alerts.iter().any(|alert| alert.level > 0) {
