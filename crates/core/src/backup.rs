@@ -22,8 +22,9 @@ const VERSION: u32 = 1;
 /// Far more than names and projects need.
 const LARGEST: u64 = 5 * 1024 * 1024;
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// A file can be from before a part was added, which is empty then.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 struct Backup {
     kind: String,
     version: u32,
