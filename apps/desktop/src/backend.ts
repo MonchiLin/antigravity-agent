@@ -18,6 +18,8 @@ export type Bucket = {
   runsOut: number | null;
   /** Which part of the whole is used in a day at the recent pace, if that is known. */
   pace: number | null;
+  /** The last check before Google gave back a weekly quota early. In seconds. */
+  refilled: number | null;
 };
 
 export type Quota = {

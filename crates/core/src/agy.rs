@@ -284,6 +284,7 @@ pub fn parse_quota(json: &[u8]) -> Option<Quota> {
                             resets_at: b.reset_time,
                             runs_out: None,
                             pace: None,
+                            refilled: None,
                         })
                     })
                     .collect(),
