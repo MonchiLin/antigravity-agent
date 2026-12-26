@@ -48,7 +48,9 @@ cargo fmt --all --check && cargo clippy --workspace --locked -- -D warnings
 
 | 位置 | 写什么 |
 |---|---|
-| `README.md`、`docs/README.en.md` | 给用户看的说明，两种语言一起改 |
+| `README.md`、`docs/README.zh-CN.md` | 给用户看的说明，默认英文，两种语言一起改。保持简短，不写口号 |
+| `docs/images/` | README 的截图，有中英文、深色和浅色四张，一起更新，只用演示数据 |
+| `docs/upgrading.md` | 从 1.x 升级的步骤，两种语言写在一起 |
 | `CONTRIBUTING.md` | 外部贡献的规则，两种语言写在一起 |
 | `docs/architecture.md` | 现在的实现，改了结构就同步更新 |
 | `docs/design.md` | 界面的规则：布局、颜色、文字、组件和动效。改界面前先读 |
