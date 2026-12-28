@@ -629,7 +629,7 @@ function Table({ head, rows, open }: {
   return (
     <Lines
       label={head}
-      head={[head, ...(talks ? [t("conversations")] : []), "token", t("cacheHits"), t("cost")]}
+      head={[head, ...(talks ? [t("conversations")] : []), t("tokens"), t("cacheHits"), t("cost")]}
       rows={rows.map(({ id, name, talks: count, active, onChoose, sum, price }) => {
         const rate = hits(sum);
         return {

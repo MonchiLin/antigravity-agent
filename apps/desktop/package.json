@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "node scripts/locales.mjs && tsc && vite build",
     "tauri": "tauri"
   },
   "dependencies": {

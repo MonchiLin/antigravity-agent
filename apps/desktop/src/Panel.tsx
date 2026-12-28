@@ -3,7 +3,7 @@ import { Button, Cell, Group, IconButton, Letter, levelOf, Line, List, Meter, No
 import { AppWindow, Folder, ListChecks, Play, RefreshCw, SquareTerminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type Problem, type Project, type State, type Task, toProblem } from "./backend";
-import { describe, I18n, moment, oldBecause, resolveLanguage, translator } from "./i18n";
+import { describe, I18n, moment, oldBecause, resolveLanguage, translator, usePageLanguage } from "./i18n";
 import { mainLimits, resetTime } from "./limits";
 import { Old } from "./components/ui";
 import { hide } from "./privacy";
@@ -52,6 +52,7 @@ export function Panel() {
     return () => observer.disconnect();
   }, [ready, zoom]);
 
+  usePageLanguage(state ? resolveLanguage(state.settings.language) : undefined);
   if (!state) return null;
   const language = resolveLanguage(state.settings.language);
   const t = translator(language);

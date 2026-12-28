@@ -703,9 +703,9 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             <ContextRing context={talk.context} long />
             {all(sum) > 0 && (
               <span
-                title={[`${exact(all(sum))} token`, content?.forked && t("usedNoCopied")].filter(Boolean).join("\n")}
+                title={[t("tokenCount", { tokens: exact(all(sum)) }), content?.forked && t("usedNoCopied")].filter(Boolean).join("\n")}
               >
-                {short(all(sum))} token
+                {t("tokenCount", { tokens: short(all(sum)) })}
                 {known && ` · ${money(spent)}`}
               </span>
             )}
@@ -977,7 +977,8 @@ function UsedFor({ used, helpers }: { used: TalkTokens[]; helpers: boolean }) {
   ];
   return (
     <small className="used-for" title={details.join("\n")}>
-      {short(all(sum))} token{known && ` · ${money(spent)}`}
+      {t("tokenCount", { tokens: short(all(sum)) })}
+      {known && ` · ${money(spent)}`}
     </small>
   );
 }

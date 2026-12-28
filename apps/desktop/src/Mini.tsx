@@ -5,7 +5,7 @@ import { AppWindow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, type State } from "./backend";
 import { Old } from "./components/ui";
-import { oldBecause, resolveLanguage, translator } from "./i18n";
+import { oldBecause, resolveLanguage, translator, usePageLanguage } from "./i18n";
 import { needsUser, percent, tightest, visibleQuota } from "./quota";
 
 /** The small window that stays in front of the others. */
@@ -40,6 +40,7 @@ export function Mini() {
     return () => observer.disconnect();
   }, [ready, zoom]);
 
+  usePageLanguage(state ? resolveLanguage(state.settings.language) : undefined);
   if (!state) return null;
   const language = resolveLanguage(state.settings.language);
   const t = translator(language);

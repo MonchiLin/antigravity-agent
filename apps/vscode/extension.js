@@ -87,11 +87,11 @@ const windowName = (name) => ({ weekly: t("Weekly"), "5h": t("5-hour") })[name] 
 function limitText(limit) {
   const name = [limit.models, windowName(limit.window)].filter(Boolean).join(" · ");
   // Older versions of the app don't say this.
-  if (limit.weekUsedUp) return `${name}: ${t("Weekly limit used up")}`;
+  if (limit.weekUsedUp) return `${name}: ${t("Weekly quota used up")}`;
   if (limit.remaining === null) return `${name}: ${t("Reset since the last check")}`;
   const parts = [t("{0}: {1}% left", name, percent(limit.remaining))];
   if (limit.resetsAt) parts.push(t("resets {0}", when(Date.parse(limit.resetsAt) / 1000)));
-  if (limit.runsOutAt) parts.push(t("At this pace used up {0}", when(limit.runsOutAt)));
+  if (limit.runsOutAt) parts.push(t("At this pace, runs out {0}", when(limit.runsOutAt)));
   return parts.join(", ");
 }
 
@@ -174,7 +174,7 @@ function activate(context) {
       }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    vscode.window.showWarningMessage(t("The account wasn't changed. Antigravity Agent may say why."));
+    vscode.window.showWarningMessage(t("The account wasn't changed. Check Antigravity Agent for the reason."));
   };
 
   const show = async (folder = currentFolder()) => {
@@ -199,7 +199,7 @@ function activate(context) {
         );
       const choice = await vscode.window.showQuickPick(items, {
         title: "Antigravity Agent",
-        placeHolder: folder ? t("Choose an account to use it for {0}", folder.name) : t("Accounts"),
+        placeHolder: folder ? t("Choose an account for {0}", folder.name) : t("Accounts"),
         matchOnDescription: true,
       });
       if (choice?.open) await open(folder);

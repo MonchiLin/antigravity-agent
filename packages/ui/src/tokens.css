@@ -77,6 +77,12 @@
   --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* The same characters have other shapes in Traditional Chinese. */
+:root:lang(zh-TW) {
+  --ui-font: "Geist Variable", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans CJK TC",
+    "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ui-fast: 0ms;

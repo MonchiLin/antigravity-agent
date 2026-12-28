@@ -30,7 +30,10 @@ export function HeatMap({ used, weeks }: { used: Used[]; weeks: number }) {
       days={days}
       month={(at) => new Date(at).toLocaleDateString(language, { month: "short" })}
       describe={({ at, value }) =>
-        `${new Date(at).toLocaleDateString(language, { month: "short", day: "numeric", weekday: "short" })}: ${exact(value)} token`
+        t("dayTokens", {
+          date: new Date(at).toLocaleDateString(language, { month: "short", day: "numeric", weekday: "short" }),
+          tokens: exact(value),
+        })
       }
     />
   );

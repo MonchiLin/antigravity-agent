@@ -19,7 +19,7 @@ Each account gets its own home folder for sign-in, settings, and conversations, 
 - Git worktrees for parallel tasks, plus WSL and SSH projects
 - Token usage and estimated API cost by project and model
 - Reuse existing Skills, plugins, and MCP servers; set a Git identity, SSH key, and proxy per account
-- [VS Code extension](apps/vscode/README.md) and [CLI](docs/command-line.md) (docs in Chinese, `--help` in English)
+- [VS Code extension](apps/vscode/README.md) and [command-line tool](docs/command-line.md)
 
 ## Get started
 
@@ -55,7 +55,9 @@ npm install
 npm run tauri dev
 ```
 
-Open an issue first, and send a PR once it's agreed to. See [CONTRIBUTING.md](CONTRIBUTING.md). [Architecture notes](docs/architecture.md) and [AGENTS.md](AGENTS.md) are in Chinese.
+Open an issue first, and send a PR once it's agreed to. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules, [AGENTS.md](AGENTS.md) for the code and commit guidelines, and [docs/architecture.md](docs/architecture.md) for how it works.
+
+Want to help translate? See [docs/glossary.md](docs/glossary.md#adding-a-language).
 
 ---
 

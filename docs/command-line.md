@@ -1,27 +1,29 @@
-# 命令行
+# Command line
 
-安装后会带上 `antigravity-agent-cli`，可以在脚本或状态栏里使用。它只读取本软件保存的数据和对话记录，不联网，也不输出登录信息。
+English | [简体中文](command-line.zh-CN.md)
 
-## 位置
+The app comes with `antigravity-agent-cli`, for scripts and status bars. It only reads the data this app has saved and the conversations on this computer. It doesn't go online, and it never prints sign-ins.
 
-| 系统 | 路径 |
+## Location
+
+| OS | Path |
 |---|---|
 | Windows | `%LOCALAPPDATA%\Antigravity Agent\antigravity-agent-cli.exe` |
 | macOS | `/Applications/Antigravity Agent.app/Contents/MacOS/antigravity-agent-cli` |
-| Linux（deb） | `/usr/bin/antigravity-agent-cli` |
+| Linux (deb) | `/usr/bin/antigravity-agent-cli` |
 
-不会自动加入 `PATH`。常用的话，自己加入 `PATH` 或建一个别名。AppImage 里的命令不能直接使用。
+On Windows and macOS, it isn't added to `PATH`. If you use it often, add it yourself or create an alias. The one inside the AppImage can't be used directly.
 
-## 查看额度
+## Quota
 
 ```sh
 antigravity-agent-cli quota
 antigravity-agent-cli quota --json
 ```
 
-显示的是本软件上次查询的结果，不会重新查询，所以软件没有运行时数据可能较旧。设置里隐藏的模型不会列出。默认不输出邮箱，需要时加 `--emails`。
+Shows the result of the app's last check and doesn't check again, so the numbers can be old if the app isn't running. Models hidden in the settings aren't listed. Email addresses are left out unless you add `--emails`.
 
-JSON 的格式：
+The JSON output:
 
 ```json
 {
@@ -29,7 +31,7 @@ JSON 的格式：
   "accounts": [
     {
       "id": "b01f4f0e-0000-4000-8000-000000000000",
-      "name": "工作",
+      "name": "Work",
       "plan": "Google AI Pro",
       "paused": false,
       "problem": null,
@@ -49,15 +51,14 @@ JSON 的格式：
 }
 ```
 
-- `remaining` 从 0 到 1；上次查询后已经重置的是 `null`。
-- `checkedAt` 和 `runsOutAt` 是 1970 年以来的秒数。`runsOutAt` 是按最近速度估计的用完时间，能撑到重置时是 `null`。
-- 同一组模型的每周额度用完时，5 小时额度的 `weekUsedUp` 是 `true`，这时不管 `remaining` 是多少都用不了。
-- `problem` 是上次查询失败的原因，例如 `signed_out`。`wrong_account` 表示 `agy` 登录的是另一个 Google 账号，这时的额度是换登录之前查到的。
-- 以后可能增加字段。已有字段的含义改变时，`version` 会加一。
+- `id` stays the same when an account is renamed, so you can use it to tell accounts with the same name apart.
+- `remaining` goes from 0 to 1. It is `null` if the limit was reset after the last check.
+- `checkedAt` and `runsOutAt` are seconds since 1970. `runsOutAt` estimates when the quota runs out at the recent pace, and is `null` if it should last until the reset.
+- `weekUsedUp` is `true` on a 5-hour limit when the weekly quota of the same models is used up. The limit can't be used then, whatever `remaining` says.
+- `problem` is why the last check failed, such as `signed_out`. `wrong_account` means that `agy` is signed in to another Google account. The numbers are then from before that change.
+- New fields may be added. `version` goes up when an existing field changes its meaning.
 
-账号还有 `id`，改名后也不变，可以用来区分重名的账号。
-
-## 查看用量
+## Usage
 
 ```sh
 antigravity-agent-cli usage
@@ -65,42 +66,42 @@ antigravity-agent-cli usage 7
 antigravity-agent-cli usage 30 --json
 ```
 
-不写天数时是今天，`7` 是包含今天在内的最近 7 天。数字来自这台电脑上的对话记录，和软件里的用量页相同，费用按 API 价格折算，单位是美元。遇到夏令时换钟的日期，一天的起点可能相差一小时。
+Without a number it shows today. `7` means the last 7 days, including today. The numbers come from the conversations on this computer and match the Usage page in the app. Costs are what the tokens would cost at API prices, in US dollars. Around a clock change, the start of a day can be off by an hour.
 
-JSON 里的 `total` 是合计，`lines` 按账号和模型分开，每项都有：
+In the JSON output, `total` is the sum and `lines` lists each account and model. Each of them has:
 
-- `input`、`cached`、`output`：token 数，`input` 不含缓存部分。
-- `cost`：折算的费用，没有已知价格时是 `null`。`partly` 为 `true` 表示其中有的模型不知道价格，费用偏低。
-- `lines` 里还有 `account`、`accountId` 和 `model`。账号已移除时 `account` 是 `null`。
+- `input`, `cached`, `output`: token counts. `input` doesn't include cached tokens.
+- `cost`: the API cost, or `null` if no price is known. If `partly` is `true`, the price of some models isn't known and the cost is too low.
+- `account`, `accountId` and `model`, only in `lines`. `account` is `null` for removed accounts.
 
-## 查看任务
+## Tasks
 
 ```sh
 antigravity-agent-cli tasks
 antigravity-agent-cli tasks --json
 ```
 
-列出 `agy` 正在做的事，等你确认的排在前面，软件没有运行时也能用。已结束的不列出。JSON 里 `waiting` 表示在等你，`place` 是 `terminal` 或 `app`，`since` 是你提出要求的时间（1970 年以来的秒数）。
+Lists what `agy` is working on, with tasks waiting for you first. Finished tasks aren't listed. This also works while the app isn't running. In the JSON output, `waiting` means that the task is waiting for you, `place` is `terminal` or `app`, and `since` is when you sent the request, in seconds since 1970.
 
-## 文件夹使用的账号
+## The account of a folder
 
 ```sh
 antigravity-agent-cli project .
 antigravity-agent-cli project . --json
-antigravity-agent-cli use 工作 .
+antigravity-agent-cli use Work .
 ```
 
-`project` 显示这个文件夹使用的账号。`--json` 输出 `name`（项目名）和 `accountId`，不是项目时都是 `null`。
+`project` shows which account a folder uses. With `--json` it prints `name` (of the project) and `accountId`. Both are `null` if the folder isn't a project.
 
-`use` 让软件给这个文件夹换账号，可以写账号的名称或 `id`；文件夹还不是项目时会先添加。
+`use` has the app change the account of a folder. Give the account's name or `id`. If the folder isn't a project yet, it is added first.
 
-## 打开项目
+## Open a project
 
 ```sh
 antigravity-agent-cli open .
-antigravity-agent-cli open 项目名称
+antigravity-agent-cli open "Project name"
 ```
 
-用项目的账号在终端里打开它，和在软件里点“打开”一样。项目要先在软件里添加并选好账号。软件没有运行时会启动，只留在托盘。
+Opens the project in a terminal with its account, like **Open** in the app. Add the project and choose its account in the app first. If the app isn't running, it starts in the tray.
 
-命令只负责交给软件，成功交出就返回 0；之后打不开时，由软件的窗口说明原因。不能在账号的终端里使用，因为那里的用户文件夹是账号自己的。
+The command only hands the project over to the app and returns 0 once that worked. If the project can't be opened after that, the app's window says why. `use` and `open` don't work in a terminal that belongs to an account, because the user folder there is the account's own.

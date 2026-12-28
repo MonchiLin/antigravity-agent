@@ -1,6 +1,6 @@
 <!--
-From outside the project? Please describe your change in an issue first, and wait until
-MonchiLin has agreed. Pull requests without that are closed. See CONTRIBUTING.md.
+Contributing from outside the project? Open an issue first and wait for MonchiLin's
+approval. Pull requests without it are closed. See CONTRIBUTING.md.
 
 Related issue: Fixes #number
 -->
@@ -11,4 +11,4 @@ Related issue: Fixes #number
 
 ## How it was tested
 
-<!-- What was really checked, and what wasn't. -->
+<!-- What you actually checked, and what you didn't. -->

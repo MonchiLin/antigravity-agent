@@ -1,0 +1,73 @@
+// Checks the texts of all languages: those of the window, of the core, and of the VS Code
+// extension. Fails on mistakes. A text that isn't translated yet is only counted, because
+// English stands in for it.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+const problems = [];
+
+const forms = (text) => (typeof text === "string" ? { other: text } : text);
+const names = (text) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(" ");
+
+function compare(place, english, texts) {
+  for (const [key, text] of Object.entries(texts)) {
+    const at = `${place}: ${key}`;
+    if (!(key in english)) {
+      problems.push(`${at} isn't in English`);
+      continue;
+    }
+    const all = forms(text);
+    if (!all.other) problems.push(`${at} has no text for "other"`);
+    const wanted = names(forms(english[key]).other);
+    for (const [form, value] of Object.entries(all)) {
+      if (names(value) !== wanted) problems.push(`${at} (${form}) has "${names(value)}" instead of "${wanted}"`);
+      if (value.includes("...")) problems.push(`${at} has three dots instead of …`);
+    }
+  }
+  const missing = Object.keys(english).filter((key) => !(key in texts));
+  if (missing.length > 0) console.log(`${place}: ${missing.length} not translated yet, such as ${missing[0]}`);
+}
+
+const count = {};
+for (const folder of ["apps/desktop/src/locales", "crates/core/locales"]) {
+  const english = read(`${folder}/en.json`);
+  for (const file of fs.readdirSync(path.join(root, folder))) compare(`${folder}/${file}`, english, read(`${folder}/${file}`));
+  count[folder] = english;
+}
+
+// Rust doesn't check the names of its texts.
+const walk = (folder) =>
+  fs.readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? walk(`${folder}/${entry.name}`) : entry.name.endsWith(".rs") ? [`${folder}/${entry.name}`] : [],
+  );
+const rust = count["crates/core/locales"];
+const used = new Set();
+for (const file of ["crates/core/src", "apps/desktop/src-tauri/src"].flatMap(walk)) {
+  for (const [, key] of fs.readFileSync(path.join(root, file), "utf8").matchAll(/"((?:alert|problem|switch|task|awake|remote|tray|export)\.\w+)"/g)) {
+    used.add(key);
+    if (!(key in rust)) problems.push(`${file} uses ${key}, which isn't in crates/core/locales/en.json`);
+  }
+}
+for (const key of Object.keys(rust)) if (!used.has(key)) problems.push(`crates/core/locales/en.json: ${key} isn't used`);
+
+// The extension's texts have their English words as keys.
+const vscode = "apps/vscode";
+const spoken = fs.readFileSync(path.join(root, vscode, "extension.js"), "utf8");
+for (const file of fs.readdirSync(path.join(root, vscode, "l10n"))) {
+  for (const [key, text] of Object.entries(read(`${vscode}/l10n/${file}`))) {
+    if (!spoken.includes(JSON.stringify(key))) problems.push(`${vscode}/l10n/${file}: "${key}" isn't used`);
+    if (names(key) !== names(text)) problems.push(`${vscode}/l10n/${file}: "${key}" has other placeholders`);
+  }
+}
+const manifest = read(`${vscode}/package.nls.json`);
+for (const file of fs.readdirSync(path.join(root, vscode)).filter((name) => /^package\.nls\..+\.json$/.test(name)))
+  compare(`${vscode}/${file}`, manifest, read(`${vscode}/${file}`));
+
+if (problems.length > 0) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}
+console.log(`Texts: ${Object.values(count).reduce((sum, texts) => sum + Object.keys(texts).length, 0)} in the app, all languages match`);

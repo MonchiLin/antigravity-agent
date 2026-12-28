@@ -15,7 +15,7 @@
 
 准备开始做时再建 issue，建好后从这里删掉。
 
-- 在 Linux 上用真实账号实测。用假数据测过各个页面、用量、复制图片、打开终端、工作副本和移除账号（Ubuntu 22.04，X11），没测过登录、运行 `agy` 和 Wayland
+- 在 Linux 上用真实账号实测。用假数据测过各个页面、用量、复制图片、打开终端、worktree 和移除账号（Ubuntu 22.04，X11），没测过登录、运行 `agy` 和 Wayland
 - 企业和按量付费账号，需要有这类账号才能测。已知情况记在 #226，有人能试时再重新打开
 - 2027 年 1 月 12 日前决定怎么计算缓存写入：从那天起，Gemini 4 系列[写入缓存按输入价的 1.25 倍收费](https://ai.google.dev/gemini-api/docs/caching#gemini-4-caching-pricing-changes)，而 `agy` 的对话记录里没有写入了多少
 - 把 VS Code 扩展发布到扩展市场，需要发布者账号

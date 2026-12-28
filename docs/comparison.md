@@ -46,20 +46,20 @@
 | 按小时和自选日期看用量、按对话统计 | cockpit-tools、AntigravityManager | #304、#324 |
 | 添加、修改和移除 MCP 服务与插件，编辑规则 | CC Switch、T3 Code | #306、#307、#332、#360 |
 | 查看每一步改了什么、提交和未提交的改动 | CC Switch、Claude Squad | #310、#314 |
-| 工作副本，以及带上 `.env` 等被忽略的文件 | Claude Squad、CCManager | #341、#352、#358 |
+| worktree，以及带上 `.env` 等被忽略的文件 | Claude Squad、CCManager | #341、#352、#358 |
 | 打开项目时写第一句话 | Claude Squad | #322 |
 | 命令行查看用量和任务 | ccusage | #330 |
 | 复制对话里的代码 | claude-code-viewer | #350 |
 | 重启后重新打开对话 | CCManager | #367 |
 | 自己定什么时候压缩上下文 | Orca 用户的提议 | #387 |
-| 置顶、收起对话和给对话加标签，保存第一句话 | ZeroG | #369、#381、#385、#375 |
+| 置顶、隐藏对话和给对话加标签，保存第一句话 | ZeroG | #369、#381、#385、#375 |
 | 每 1% 额度能做多少事 | quotanerf、GravityBox | #371 |
 | 子代理的用量算进启动它的对话、上下文里有什么 | antigravity-usage-monitor | #373、#379 |
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |
 | 每个问题用了多少 token | antigravity-usage-monitor、Token Monitor | #395 |
-| 一次移除多个工作副本 | Vibe Kanban 用户的提议 | #424 |
-| 从已有的分支建工作副本 | Supacode、CCManager、Orca 用户的提议 | #462 |
+| 一次移除多个 worktree | Vibe Kanban 用户的提议 | #424 |
+| 从已有的分支建 worktree | Supacode、CCManager、Orca 用户的提议 | #462 |
 | 继续对话时沿用原来的模型 | `agy` 用户的提议 | #428 |
 | 规则太长、`agy` 读不完时提醒 | `agy` 用户的提议 | #434 |
 | Orchestrator 的费用 | CC Switch、antigravity-usage-monitor | #435 |
@@ -67,7 +67,7 @@
 | 桌面 App 的对话在终端里继续 | `agy` 用户的提议 | #414 |
 | 每周额度和匀速使用比较 | ZeroG、agy-powertools | #412 |
 | 任务出错停止时说明原因 | Multica 用户的提议 | #406 |
-| 在项目和工作副本里打开终端 | CCManager 用户的提议 | #402 |
+| 在项目和 worktree 里打开终端 | CCManager 用户的提议 | #402 |
 | 订阅费用和用量比较 | Token Monitor、cockpit-tools 用户的提议 | #400 |
 | 移除账号后保留用量 | cockpit-tools 用户的提议、Token Monitor | #397 |
 | 本周额度用在了哪里 | agy-powertools、antigravity-usage-monitor | #472 |
@@ -76,7 +76,7 @@
 | 额度都用完时，按恢复时间排列账号 | 本软件用户的提议（#38） | #466 |
 | 用 PowerShell 7 打开终端 | CC Switch、Orca 用户的提议 | #471 |
 | 任务运行时不让电脑睡眠 | T3 Code 用户的提议、Orca | #470 |
-| 副本移除后还能继续里面的对话 | `agy` 用户的反馈 | #507 |
+| worktree 移除后还能继续里面的对话 | `agy` 用户的反馈 | #507 |
 | 说明哪些规则因为总量太大没有生效 | `agy` 用户的反馈 | #508 |
 | 没在用的账号少查额度 | AntiGravity Switch、`agy` 官方支持的答复 | #509 |
 
@@ -105,7 +105,7 @@
 | 额度和时间赛跑的动画 | Token Monitor 用户的提议 | 额度曲线里已经有匀速线，也写了比匀速多还是少 |
 | 登录前查看出口 IP 和地区 | cockpit-tools 用户的提议 | 要把请求发给第三方网站。健康检查会说明代理有没有响应 |
 | 把通知发到手机、飞书或 Telegram | ClaudeBar、Agent HUD | 要经过第三方服务或自己的服务器。官方的远程控制网页能在手机上收到通知，项目选项里可以打开 |
-| 默认不自动查额度 | AntiGravity Switch | 会看不到最新的额度，提醒和自动换账号也会失效。改为少查没在用的账号，设置里也可以关掉 |
+| 默认不自动查额度 | AntiGravity Switch | 会看不到最新的额度，通知和自动切换账号也会失效。改为少查没在用的账号，设置里也可以关掉 |
 | 在本软件里处理 `agy` 的确认 | Agent HUD、Coucou | 只能调用 `agy` 的内部接口，官方明确不允许 |
 | 家庭组成员之间汇总用量、超额时拦截请求 | agy-family | 要上传用量，还要改动 `agy` 的请求 |
 
