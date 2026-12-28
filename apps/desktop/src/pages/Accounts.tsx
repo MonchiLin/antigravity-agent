@@ -23,11 +23,11 @@ import { allTags } from "../components/Tags";
 import { Notify } from "../components/ui";
 import { ShowAll, useFilters } from "../filters";
 import { moment, useI18n } from "../i18n";
-import { byQuota, type Health, health, needsSignIn, percent } from "../quota";
+import { byQuota, comparedQuota, type Health, health, left, needsSignIn, percent, type QuotaWindow } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 
-const NONE = { search: "", group: "all" as Health | "all", tag: "" };
+const NONE = { search: "", group: "all" as Health | "all", tag: "", model: "", period: "both" as QuotaWindow };
 /** With fewer accounts than this, everything is visible anyway. */
 const MANY = 5;
 
@@ -45,15 +45,29 @@ export function matches(text: string, ...fields: (string | null | undefined)[]) 
 export function Accounts({ from }: { from?: string }) {
   const { t } = useI18n();
   const { accounts, state, ready, run, save, signIn } = useShell();
-  const [{ search, group, tag }, choose] = useFilters("accounts", NONE);
+  const [{ search, group, tag, model, period: requested }, choose] = useFilters("accounts", NONE);
   const [open, setOpen] = useState<string | null>(from ?? null);
   const field = useRef<HTMLInputElement>(null);
   const [chosenIds, setChosen] = useState<Set<string> | null>(null);
-  const order = state.settings.accountOrder;
+  const quotas = accounts.flatMap((a) => a.quota?.groups ?? []);
+  const models = [...new Set(quotas.map((g) => g.name))];
+  const pickedModel = models.length > 1 && models.includes(model) ? model : "";
+  const windows = new Set(quotas.flatMap((g) =>
+    !pickedModel || g.name === pickedModel ? g.buckets.map((b) => b.window) : [],
+  ));
+  const both = windows.has("5h") && windows.has("weekly");
+  // Some models have only a weekly limit. Don't offer an empty five-hour column.
+  const period = both ? requested : !pickedModel ? "both" : windows.has("weekly") ? "weekly" : "5h";
+  const canCompare = accounts.length > 1 && (models.length > 1 || both);
+  const comparing = canCompare && (!!pickedModel || period !== "both");
+  const order = comparing ? "quota" : state.settings.accountOrder;
+  const list = comparing
+    ? accounts.map((a) => ({ ...a, quota: comparedQuota(a.quota, pickedModel, period) }))
+    : accounts;
   const many = accounts.length >= MANY;
   // The field goes away with its text when enough accounts are removed.
   const wanted = many ? search.trim() : "";
-  const active = accounts.filter((a) => !a.paused);
+  const active = list.filter((a) => !a.paused);
   const count = (id: Health) => active.filter((a) => health(a) === id).length;
   const groups = (
     [
@@ -66,13 +80,15 @@ export function Accounts({ from }: { from?: string }) {
   const tags = allTags(accounts);
   // The last account with it may have lost it.
   const only = tags.includes(tag) ? tag : "";
-  const shown = accounts.filter(
+  const shown = list.filter(
     (a) =>
       matches(wanted, a.name, a.email, a.note, a.tags.join(" ")) &&
       (!only || a.tags.includes(only)) &&
       (chosen === "all" || (!a.paused && health(a) === chosen)),
   );
   if (order !== "manual") shown.sort(byOrder[order]);
+  // A window that hasn't been reported or was just reset has no number to compare.
+  if (comparing) shown.sort((a, b) => Number(left(a) === null) - Number(left(b) === null));
   // Stable, so each part keeps the order from above.
   shown.sort((a, b) => Number(a.paused) - Number(b.paused));
   // Positions in a filtered or sorted list say nothing about the real order.
@@ -107,7 +123,7 @@ export function Accounts({ from }: { from?: string }) {
               <ListChecks />
             </IconButton>
           )}
-          {accounts.length > 1 && (
+          {accounts.length > 1 && !comparing && (
             <IconSelect
               label={t("order")}
               icon={<ArrowDownWideNarrow />}
@@ -143,7 +159,7 @@ export function Accounts({ from }: { from?: string }) {
       }
       details={account && <AccountDetails key={account.id} account={account} onClose={() => setOpen(null)} />}
     >
-      {(many || tags.length > 0) && (
+      {(many || tags.length > 0 || canCompare) && (
         <div className="filters">
           {many && (
             <SearchField
@@ -176,7 +192,25 @@ export function Accounts({ from }: { from?: string }) {
               onChange={(group) => choose({ group })}
             />
           )}
-          {(wanted || only || chosen !== "all") && <ShowAll onClick={() => choose(NONE)} />}
+          {canCompare && models.length > 1 && (
+            <Select hideLabel label={t("model")} value={pickedModel} onChange={(event) => choose({ model: event.target.value })}>
+              <option value="">{t("allModels")}</option>
+              {models.map((name) => <option key={name}>{name}</option>)}
+            </Select>
+          )}
+          {canCompare && both && (
+            <Segments
+              label={t("period")}
+              value={period}
+              options={[
+                { id: "both", label: t("bothWindows") },
+                { id: "5h", label: t("fiveHour") },
+                { id: "weekly", label: t("weekly") },
+              ]}
+              onChange={(period) => choose({ period })}
+            />
+          )}
+          {(wanted || only || chosen !== "all" || comparing) && <ShowAll onClick={() => choose(NONE)} />}
         </div>
       )}
       {accounts.length === 0 ? (
@@ -195,6 +229,7 @@ export function Accounts({ from }: { from?: string }) {
       ) : (
         <AccountList
           full
+          comparison={comparing ? period : undefined}
           accounts={shown}
           chosen={open}
           onChoose={chooseOne}

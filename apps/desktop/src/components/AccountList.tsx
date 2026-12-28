@@ -4,7 +4,7 @@ import { type Account, type Bucket } from "../backend";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
-import { backAt, byQuota, isBlocked, isOld, isUsedUp, left, needsSignIn, needsUser, percent, wasReset } from "../quota";
+import { backAt, byQuota, isBlocked, isOld, isUsedUp, left, needsSignIn, needsUser, percent, type QuotaWindow, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { OpenApp, useAccountMenu } from "./account";
 import { Grip, Old } from "./ui";
@@ -17,8 +17,9 @@ const roughly = (time: number) =>
   time < HOUR ? time : time < 2 * DAY ? Math.round(time / HOUR) * HOUR : Math.round(time / DAY) * DAY;
 
 /** Accounts with their limits, one line each. */
-export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, reorder }: {
+export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, reorder, comparison }: {
   accounts: Account[];
+  comparison?: QuotaWindow;
   chosen: string | null;
   onChoose: (id: string) => void;
   /** Two rows of text and a menu, for the page about accounts. */
@@ -31,9 +32,11 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
 }) {
   const { t } = useI18n();
   const { state, now, accounts: all } = useShell();
+  const period = comparison ?? "both";
+  const showModel = period !== "both" && new Set(accounts.map((a) => a.quota?.groups[0]?.name).filter(Boolean)).size > 1;
   const other = accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
   // Numbers from hours ago don't make an account the best one while others have new ones.
-  const known = all.filter((a) => left(a) !== null);
+  const known = (comparison ? accounts : all).filter((a) => left(a) !== null);
   const current = known.filter((a) => !isOld(a, state.settings.refreshMinutes, now));
   const compared = current.length > 0 ? current : known;
   const first = compared.length > 1 ? compared.sort(byQuota)[0] : undefined;
@@ -42,8 +45,10 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   const columns: Column[] = [
     ...(picked ? [{ id: "pick", width: "16px" }] : reorder ? [{ id: "grip", width: "16px" }] : []),
     { id: "name", width: full ? "minmax(72px, 1.5fr)" : "minmax(80px, 1.5fr)" },
-    { id: "short", width: "minmax(64px, 1.25fr)", title: t("shortLeft"), from: full ? 600 : 440 },
-    { id: "week", width: "minmax(84px, 1.4fr)", title: t("weekLeft") },
+    ...(period === "both" ? [
+      { id: "short", width: "minmax(64px, 1.25fr)", title: t("shortLeft"), from: full ? 600 : 440 } as const,
+    ] : []),
+    { id: "main", width: "minmax(84px, 1.4fr)", title: t(comparison === "5h" ? "shortLeft" : "weekLeft") },
     ...(other ? [{ id: "other", width: "48px", title: other, end: true, from: full ? 760 : 600 } as const] : []),
     ...(paced ? [{ id: "lasts", width: "72px", title: t("lasts"), from: full ? 760 : 600 } as const] : []),
     ...(state.app ? [{ id: "app", width: "88px", from: full ? 440 : 600 } as const] : []),
@@ -55,6 +60,8 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
         <AccountLine
           key={account.id}
           account={account}
+          period={period}
+          showModel={showModel}
           first={account.id === first?.id}
           other={!!other}
           paced={paced}
@@ -69,8 +76,10 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   );
 }
 
-function AccountLine({ account, first, other, paced, chosen, full, picked, onOpen, reorder }: {
+function AccountLine({ account, period, showModel, first, other, paced, chosen, full, picked, onOpen, reorder }: {
   account: Account;
+  period: QuotaWindow;
+  showModel: boolean;
   /** The one to use next. */
   first: boolean;
   other: boolean;
@@ -86,6 +95,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
   const { now, state, signIn } = useShell();
   const line = useRef<HTMLLIElement>(null);
   const { week, short } = mainLimits(account);
+  const fiveHour = <Left name={t("fiveHour")} bucket={short} blocked={!!short && isBlocked(account.quota, short)} faded={period === "both"} />;
   const rest = otherWeek(account);
   const end = endOf(account, now);
   const stopped = needsUser(account) || account.paused;
@@ -123,6 +133,7 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
               <strong title={account.name}>{account.name}</strong>
               {old && <Old why={old} />}
               {first && <First account={account} />}
+              {showModel && <small>{account.quota?.groups[0]?.name}</small>}
               {plan && <small>{plan}</small>}
             </span>
             <span>
@@ -147,13 +158,13 @@ function AccountLine({ account, first, other, paced, chosen, full, picked, onOpe
           </>
         )}
       </Cell>
-      <Cell from={full ? 600 : 440}>{!stopped && <Left name={t("fiveHour")} bucket={short} blocked={!!short && isBlocked(account.quota, short)} faded />}</Cell>
+      {period === "both" && <Cell from={full ? 600 : 440}>{!stopped && fiveHour}</Cell>}
       <Cell>
         {stopped ? (
           <span className={account.paused ? "stopped" : "bad"} title={account.paused ? t("pausedHint") : why}>
             {why}
           </span>
-        ) : (
+        ) : period === "5h" ? fiveHour : (
           <Left name={t("weekly")} bucket={week} />
         )}
       </Cell>
@@ -239,13 +250,13 @@ function Left({ name, bucket, blocked, faded }: {
         –
       </span>
     );
-  if (wasReset(bucket)) return <small>{t("resetNow")}</small>;
   if (blocked)
     return (
       <span className="value" title={t("weekUsedUp")}>
         –
       </span>
     );
+  if (wasReset(bucket)) return <small>{t("resetNow")}</small>;
   const reset = resetTime(bucket);
   return (
     <span className="left" title={reset ? t("resetsAt", { at: moment(language, reset, now) }) : undefined}>

@@ -101,6 +101,7 @@
   "unpause": "恢復使用",
   "pausedHint": "不查詢額度，登入和對話都保留。",
   "fiveHour": "5 小時",
+  "bothWindows": "全部週期",
   "weekly": "每週",
   "runsOut": "按最近的速度，約{time}後用完（{at}）",
   "freePlan": "免費版",

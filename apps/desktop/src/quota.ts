@@ -22,6 +22,24 @@ export function visibleQuota({ quota }: Account, hiddenModels: string[]): Quota 
   return quota && groups?.length ? { ...quota, groups } : quota;
 }
 
+export type QuotaWindow = "both" | "5h" | "weekly";
+
+/** A view for the Accounts list only. Keep the weekly limit if it blocks a five-hour
+ * allowance. The list, the sort order and the recommendation must agree. */
+export function comparedQuota(quota: Quota | null, model: string, period: QuotaWindow): Quota | null {
+  if (!quota) return null;
+  const groups = quota.groups.filter((g) => !model || g.name === model);
+  if (period === "both") return { ...quota, groups };
+  const matching = groups.flatMap((group) => {
+    const bucket = group.buckets.find((b) => b.window === period);
+    if (!bucket) return [];
+    return [isBlocked(quota, bucket) ? group : { ...group, buckets: [bucket] }];
+  });
+  // For all models, show which model sets the limit in the selected window.
+  const lowest = tightest({ ...quota, groups: matching });
+  return { ...quota, groups: lowest ? matching.filter((g) => g.name === lowest.group) : matching };
+}
+
 /** The tightest limit decides whether the account can still be used. */
 export function tightest(quota: Quota | null) {
   return quota?.groups

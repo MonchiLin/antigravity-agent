@@ -107,6 +107,7 @@
   "unpause": "Reanudar",
   "pausedHint": "No se comprueba su cuota. Se conservan el inicio de sesión y las conversaciones.",
   "fiveHour": "5 horas",
+  "bothWindows": "Ambos",
   "weekly": "Semanal",
   "runsOut": "A este ritmo, se agota en {time} ({at})",
   "freePlan": "Gratis",
