@@ -25,7 +25,7 @@ During development, add `-- --config '{"identifier":"com.antigravity-agent.dev"}
 ## Commits, issues and pull requests
 
 - Commit messages follow `type(scope): description`, such as `fix(desktop): clear the old sign-in after signing in again`.
-- Write issues, pull requests and commit messages in English. When you mention a text of the interface, use its English wording from `apps/desktop/src/locales/en.json`.
+- Write issues, pull requests and commit messages in English. When you mention a text of the interface, use its English wording from `apps/desktop/src/locales/en`.
 - Don't mention or credit AI tools in commit messages, branch names, issues or pull requests. That includes `Co-Authored-By` and "Generated with".
 - One problem gets one issue, one `fix/number-short-description` branch and one pull request, which says `Fixes #number`.
 - Several symptoms with the same cause belong in one issue. Search for duplicates first.

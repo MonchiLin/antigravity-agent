@@ -48,9 +48,11 @@ Keep these as they are in every language: Antigravity, agy, Skills, MCP, token, 
 
 | Files | For |
 |---|---|
-| `apps/desktop/src/locales/*.json` | The window |
+| `apps/desktop/src/locales/*/*.json` | The window. Each language has a folder with a file for each part of the app |
 | `crates/core/locales/*.json` | Notifications, the tray, and messages in terminals |
 | `apps/vscode/package.nls*.json`, `apps/vscode/l10n/` | The VS Code extension |
+
+In the window's folders, `common.json` has the texts used in several parts of the app, and `app.json` those of the overview, the sidebar, the command palette and the small windows. A text is in the same file in every language.
 
 The command line is only in English.
 
@@ -62,8 +64,8 @@ A text that depends on a number `n` can have several forms, named as in [`Intl.P
 
 ## Adding a language
 
-1. Copy `en.json` in both `locales` folders and translate it. You can leave texts out. English is shown instead.
-2. List the language in `apps/desktop/src/i18n.ts` and `crates/core/src/lang.rs`.
+1. Copy the folder `apps/desktop/src/locales/en` and the file `crates/core/locales/en.json`, and translate them. You can leave texts out. English is shown instead.
+2. List the language in `apps/desktop/src/locales.ts` and `crates/core/src/lang.rs`.
 3. Add its words to the table above.
 4. Run `npm run build`. It reports wrong placeholders and counts what isn't translated yet.
 5. Look at every page in a 720×480 window. Long words can be cut off. Languages written from right to left aren't supported yet.

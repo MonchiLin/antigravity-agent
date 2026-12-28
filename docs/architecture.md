@@ -102,7 +102,7 @@ The folder is renamed first. That fails while a program is using it, and then no
 
 ## Texts and languages
 
-All texts are in JSON files, one for each language. [glossary.md](glossary.md) says where they are, which words to use and how to add a language. `apps/desktop/src/i18n.ts` and `crates/core/src/lang.rs` choose the language in the same way: the one in the settings, otherwise the system's. For Chinese, the script counts more than the region. Missing texts are shown in English. `apps/desktop/scripts/locales.mjs` checks all files during `npm run build`.
+All texts are in JSON files. For the window, each language has a folder with a file for each part of the app, and `apps/desktop/src/locales.ts` puts them together. For everything outside the window, each language has one file. [glossary.md](glossary.md) says where they are, which words to use and how to add a language. `apps/desktop/src/i18n.ts` and `crates/core/src/lang.rs` choose the language in the same way: the one in the settings, otherwise the system's. For Chinese, the script counts more than the region. Missing texts are shown in English. `apps/desktop/scripts/locales.mjs` checks all files during `npm run build`.
 
 `lang::text` reads the settings, so the store must not be locked when it is called.
 

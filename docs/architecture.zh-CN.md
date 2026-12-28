@@ -73,7 +73,7 @@ MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 
 
 ## 文案和语言
 
-所有文案都在 JSON 文件里，每种语言一个。位置、用词和怎么添加语言见[术语表](glossary.md)。`apps/desktop/src/i18n.ts` 和 `crates/core/src/lang.rs` 用同样的方式选择语言：先看设置，没有设置时跟随系统。中文先看字形，再看地区。缺少的文案显示英文。`npm run build` 时由 `apps/desktop/scripts/locales.mjs` 检查所有文件。
+所有文案都在 JSON 文件里。窗口的文案每种语言一个文件夹，按软件的各部分分成多个文件，由 `apps/desktop/src/locales.ts` 合在一起。窗口以外的文案每种语言一个文件。位置、用词和怎么添加语言见[术语表](glossary.md)。`apps/desktop/src/i18n.ts` 和 `crates/core/src/lang.rs` 用同样的方式选择语言：先看设置，没有设置时跟随系统。中文先看字形，再看地区。缺少的文案显示英文。`npm run build` 时由 `apps/desktop/scripts/locales.mjs` 检查所有文件。
 
 `lang::text` 会读取设置，所以调用时不能锁着数据。
 
