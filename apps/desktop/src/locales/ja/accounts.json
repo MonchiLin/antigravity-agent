@@ -104,6 +104,7 @@
   "unpause": "再開",
   "pausedHint": "利用枠は確認されません。ログイン情報と会話は残ります。",
   "fiveHour": "5 時間",
+  "bothWindows": "両方",
   "weekly": "週間",
   "runsOut": "このペースだと約 {time}後になくなります（{at}）",
   "freePlan": "無料",

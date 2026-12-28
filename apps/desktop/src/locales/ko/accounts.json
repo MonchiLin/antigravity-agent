@@ -104,6 +104,7 @@
   "unpause": "다시 사용",
   "pausedHint": "할당량을 확인하지 않습니다. 로그인 정보와 대화는 유지됩니다.",
   "fiveHour": "5시간",
+  "bothWindows": "모두",
   "weekly": "주간",
   "runsOut": "이 속도라면 {time} 후 소진 ({at})",
   "freePlan": "무료",

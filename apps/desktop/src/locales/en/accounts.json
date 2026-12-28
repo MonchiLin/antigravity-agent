@@ -110,6 +110,7 @@
   "unpause": "Resume",
   "pausedHint": "Its quota isn't checked. Sign-in and conversations are kept.",
   "fiveHour": "5-hour",
+  "bothWindows": "Both",
   "weekly": "Weekly",
   "runsOut": "At this pace, runs out in {time} ({at})",
   "freePlan": "Free",

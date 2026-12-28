@@ -10,7 +10,7 @@
 |---|---|---|
 | [cockpit-tools](https://github.com/jlcodes99/cockpit-tools) | 2026-12-25 | 管理多种 AI 编程工具的账号，切号规则细 |
 | [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) | 2026-12-24 | Antigravity 账号切换和反代 |
-| [AntigravityManager](https://github.com/Draculabo/AntigravityManager) | 2026-12-24 | Antigravity 账号和额度，按重置周期统计用量 |
+| [AntigravityManager](https://github.com/Draculabo/AntigravityManager) | 2026-12-29 | Antigravity 账号和额度，按重置周期查看额度和统计用量 |
 | [antigravity-usage-monitor](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 2026-12-25 | 生成速度、首字延迟、上下文构成和子代理的细分 |
 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 2026-12-24 | 在 Antigravity 窗口里显示用量，用量回顾 |
 | [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 2026-12-24 | 用量、任务、提示词模板和界面增强 |
@@ -83,6 +83,7 @@
 | 说明哪些规则因为总量太大没有生效 | `agy` 用户的反馈 | #508 |
 | 没在用的账号少查额度 | AntiGravity Switch、`agy` 官方支持的答复 | #509 |
 | 和前一段相同天数的用量比较，展开查看输入、缓存输入和输出各差多少 | Splitrail | #557 |
+| 临时按某组模型、5 小时或每周额度排列账号 | AntigravityManager | #559 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
