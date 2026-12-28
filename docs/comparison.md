@@ -68,6 +68,7 @@
 | 每个问题改了哪些文件 | Emdash 用户的提议 | #418 |
 | 桌面 App 的对话在终端里继续 | `agy` 用户的提议 | #414 |
 | 每周额度和匀速使用比较 | ZeroG、agy-powertools | #412 |
+| 自行选择概览显示哪些内容、按什么顺序显示 | AntiGravity Switch | #563 |
 | 任务出错停止时说明原因 | Multica 用户的提议 | #406 |
 | 在项目和 worktree 里打开终端 | CCManager 用户的提议 | #402 |
 | 订阅费用和用量比较 | Token Monitor、cockpit-tools 用户的提议 | #400 |

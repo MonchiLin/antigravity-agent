@@ -9,6 +9,7 @@ import {
   LogIn,
   type LucideIcon,
   RefreshCw,
+  SlidersHorizontal,
   SquareTerminal,
   TriangleAlert,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { type ReactNode, useContext, useState } from "react";
 import { backend } from "../backend";
 import { AccountDetails } from "../components/AccountDetails";
 import { AccountList } from "../components/AccountList";
+import { HomeLayout, homeLayout } from "../components/HomeLayout";
 import { Guide, type Step } from "../components/Guide";
 import { ProjectList } from "../components/ProjectList";
 import { HelpLink, Named, Notify } from "../components/ui";
@@ -210,6 +212,7 @@ export function Home({ steps }: { steps: Step[] | null }) {
   const todo = useTodo();
   const used = useUsed();
   const [whole, setWhole] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const cut = !whole && todo.length > FIRST + 1;
   const active = accounts.filter((a) => !a.paused);
@@ -218,6 +221,79 @@ export function Home({ steps }: { steps: Step[] | null }) {
   const account = active.find((a) => a.id === chosen);
   const today = none();
   for (const item of used) if (item.at * 1000 >= dayOf(Date.now())) add(today, item);
+  const layout = homeLayout(state.settings.homeLayout);
+  const customize = () => {
+    setChosen(null);
+    setEditing(true);
+  };
+  const sections = {
+    todo: todo.length > 0 && (
+      <Group
+        key="todo"
+        need
+        title={t("todo")}
+        count={todo.length}
+        action={
+          cut && (
+            <Button small kind="quiet" onClick={() => setWhole(true)}>
+              {t("todoMore", { n: todo.length - FIRST })}
+            </Button>
+          )
+        }
+      >
+        <List
+          label={t("todo")}
+          columns={[
+            { id: "title", width: "fit-content(60%)" },
+            { id: "text", width: "minmax(0, 1fr)", from: 440 },
+            { id: "action", width: "auto" },
+          ]}
+        >
+          {(cut ? todo.slice(0, FIRST) : todo).map(({ id, icon: Icon, bad, title, text, action }) => (
+            <Line key={id} name={title}>
+              <Cell>
+                <Icon className="need-icon" data-bad={bad || undefined} />
+                <strong title={title}>{title}</strong>
+              </Cell>
+              <Cell soft from={440}>
+                <span title={typeof text === "string" ? text : undefined}>{text}</span>
+              </Cell>
+              <Cell end>{action}</Cell>
+            </Line>
+          ))}
+        </List>
+      </Group>
+    ),
+    accounts: active.length > 0 && (
+      <Group
+        key="accounts"
+        title={t("accounts")}
+        count={t("canBeUsed", { n: usable.length, all: active.length })}
+        action={
+          <Button small kind="quiet" onClick={() => go({ name: "accounts" })}>
+            {t("allAccounts")}
+          </Button>
+        }
+      >
+        <AccountList accounts={active} chosen={chosen} onChoose={(id) => setChosen(id === chosen ? null : id)} />
+      </Group>
+    ),
+    recentProjects: recent.length > 0 && (
+      <Group
+        key="recentProjects"
+        title={t("recentProjects")}
+        count={state.projects.length}
+        action={
+          <Button small kind="quiet" onClick={() => go({ name: "projects" })}>
+            {t("allProjects")}
+          </Button>
+        }
+      >
+        <ProjectList projects={recent} used={used} onChoose={(id) => go({ name: "projects", id })} />
+      </Group>
+    ),
+  };
+  const visible = layout.filter(([id, show]) => show && sections[id]);
   return (
     <Page
       title={t("home")}
@@ -228,6 +304,9 @@ export function Home({ steps }: { steps: Step[] | null }) {
               {t("todayTokens", { tokens: formats(language).short(all(today)) })}
             </Button>
           )}
+          <IconButton name={t("editOverview")} onClick={customize}>
+            <SlidersHorizontal />
+          </IconButton>
           {accounts.length > 0 && (
             <IconButton
               name={`${t("refreshAll")} (${shortcut("Mod+R")})`}
@@ -246,68 +325,11 @@ export function Home({ steps }: { steps: Step[] | null }) {
       details={account && <AccountDetails key={account.id} account={account} onClose={() => setChosen(null)} />}
     >
       {steps && <Guide steps={steps} onHide={() => save({ guideDone: true })} />}
-      {todo.length > 0 && (
-        <Group
-          need
-          title={t("todo")}
-          count={todo.length}
-          action={
-            cut && (
-              <Button small kind="quiet" onClick={() => setWhole(true)}>
-                {t("todoMore", { n: todo.length - FIRST })}
-              </Button>
-            )
-          }
-        >
-          <List
-            label={t("todo")}
-            columns={[
-              { id: "title", width: "fit-content(60%)" },
-              { id: "text", width: "minmax(0, 1fr)", from: 440 },
-              { id: "action", width: "auto" },
-            ]}
-          >
-            {(cut ? todo.slice(0, FIRST) : todo).map(({ id, icon: Icon, bad, title, text, action }) => (
-              <Line key={id} name={title}>
-                <Cell>
-                  <Icon className="need-icon" data-bad={bad || undefined} />
-                  <strong title={title}>{title}</strong>
-                </Cell>
-                <Cell soft from={440}>
-                  <span title={typeof text === "string" ? text : undefined}>{text}</span>
-                </Cell>
-                <Cell end>{action}</Cell>
-              </Line>
-            ))}
-          </List>
-        </Group>
+      {visible.map(([id]) => sections[id])}
+      {!steps && accounts.length > 0 && visible.length === 0 && (
+        <Empty title={t("emptyOverview")} action={<Button onClick={customize}>{t("editOverview")}</Button>} />
       )}
-      {active.length > 0 && (
-        <Group
-          title={t("accounts")}
-          count={t("canBeUsed", { n: usable.length, all: active.length })}
-          action={
-            <Button small kind="quiet" onClick={() => go({ name: "accounts" })}>
-              {t("allAccounts")}
-            </Button>
-          }
-        >
-          <AccountList accounts={active} chosen={chosen} onChoose={(id) => setChosen(id === chosen ? null : id)} />
-        </Group>
-      )}
-      {recent.length > 0 && (
-        <Group
-          title={t("recentProjects")}
-          count={state.projects.length}
-          action={
-            <Button small kind="quiet" onClick={() => go({ name: "projects" })}>
-              {t("allProjects")}
-            </Button>
-          }
-        >
-          <ProjectList projects={recent} used={used} onChoose={(id) => go({ name: "projects", id })} />
-        </Group>
-      )}
+      {editing && <HomeLayout initial={layout} onClose={() => setEditing(false)} />}
       {!steps && accounts.length === 0 && (
         <Empty title={t("noAccounts")} action={<Button kind="main" disabled={!ready} onClick={() => signIn(null)}>{t("addAccount")}</Button>} />
       )}

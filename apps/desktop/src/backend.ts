@@ -184,6 +184,7 @@ export type Settings = {
   /** Names of the groups of models whose quota isn't shown. */
   hiddenModels: string[];
   accountOrder: "manual" | "quota" | "recent";
+  homeLayout: [string, boolean][];
   projectOrder: "manual" | "recent" | "name";
   /** What to do when a project's account is used up. */
   switchMode: "off" | "ask" | "auto";

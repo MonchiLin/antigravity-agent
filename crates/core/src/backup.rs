@@ -97,6 +97,7 @@ struct SettingsCopy {
     language: Option<String>,
     close_to_tray: Option<bool>,
     mini_window: Option<bool>,
+    home_layout: Option<Vec<(String, bool)>>,
     account_order: Option<AccountOrder>,
     project_order: Option<ProjectOrder>,
     theme: Option<Theme>,
@@ -175,6 +176,7 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
             language: settings.language,
             close_to_tray: Some(settings.close_to_tray),
             mini_window: Some(settings.mini_window),
+            home_layout: Some(settings.home_layout),
             account_order: Some(settings.account_order),
             project_order: Some(settings.project_order),
             theme: Some(settings.theme),
@@ -317,6 +319,9 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
         old.close_to_tray = new.close_to_tray.unwrap_or(old.close_to_tray);
         old.mini_window = new.mini_window.unwrap_or(old.mini_window);
         old.account_order = new.account_order.unwrap_or(old.account_order);
+        if let Some(layout) = &new.home_layout {
+            old.home_layout.clone_from(layout);
+        }
         old.project_order = new.project_order.unwrap_or(old.project_order);
         old.theme = new.theme.unwrap_or(old.theme);
         old.zoom = new.zoom.unwrap_or(old.zoom);
