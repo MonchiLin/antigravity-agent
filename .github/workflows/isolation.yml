@@ -39,5 +39,5 @@ jobs:
         run: |
           open=$(gh issue list --state open --limit 500 --json title --jq '[.[] | select(.title == env.TITLE)] | length')
           if [ "$open" -eq 0 ]; then
-            gh issue create --title "$TITLE" --label bug --body "$(printf 'The daily check found that the latest `agy` may no longer keep accounts apart:\n\n%s\n\n[See the log](%s). Please don't update `agy` until this is confirmed.' "$SUMMARY" "$RUN")"
+            gh issue create --title "$TITLE" --label bug --body "$(printf 'The daily check found that the latest `agy` may no longer keep accounts apart:\n\n%s\n\n[See the log](%s). Please do not update `agy` until this is confirmed.' "$SUMMARY" "$RUN")"
           fi
