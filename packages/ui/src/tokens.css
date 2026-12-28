@@ -77,7 +77,19 @@
   --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The same characters have other shapes in Traditional Chinese. */
+/* The same characters have other shapes in each of these languages. */
+:root:lang(ja) {
+  --ui-font: "Geist Variable", "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP",
+    "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+}
+
+:root:lang(ko) {
+  --ui-font: "Geist Variable", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR",
+    "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  /* Korean lines break between words. */
+  word-break: keep-all;
+}
+
 :root:lang(zh-TW) {
   --ui-font: "Geist Variable", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans CJK TC",
     "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;

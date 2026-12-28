@@ -34,6 +34,11 @@ export type Text = string | ({ other: string } & Partial<Record<Intl.LDMLPluralR
  * core into `lang.rs`. Texts it doesn't have yet are shown in English. */
 export const names = {
   en: "English",
+  es: "Español",
+  id: "Bahasa Indonesia",
+  "pt-BR": "Português (Brasil)",
+  ja: "日本語",
+  ko: "한국어",
   "zh-CN": "简体中文",
   "zh-TW": "繁體中文",
 };

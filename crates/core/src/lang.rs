@@ -14,6 +14,11 @@ type Texts = HashMap<String, String>;
 static LOCALES: LazyLock<Vec<(&str, Texts)>> = LazyLock::new(|| {
     [
         ("en", include_str!("../locales/en.json")),
+        ("es", include_str!("../locales/es.json")),
+        ("id", include_str!("../locales/id.json")),
+        ("pt-BR", include_str!("../locales/pt-BR.json")),
+        ("ja", include_str!("../locales/ja.json")),
+        ("ko", include_str!("../locales/ko.json")),
         ("zh-CN", include_str!("../locales/zh-CN.json")),
         ("zh-TW", include_str!("../locales/zh-TW.json")),
     ]

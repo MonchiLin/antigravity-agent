@@ -1,0 +1,7 @@
+{
+  "description": "Veja a cota das suas contas do Antigravity e abra pastas com a conta certa",
+  "accounts": "Mostrar contas e cota",
+  "open": "Abrir pasta no agy",
+  "command": "Caminho do `antigravity-agent-cli`. Deixe em branco para encontrá-lo automaticamente.",
+  "untrusted": "Pastas em que você não confia não podem ser abertas no agy por aqui."
+}

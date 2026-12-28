@@ -1,0 +1,7 @@
+{
+  "description": "Lihat kuota akun Antigravity Anda dan buka folder dengan akun yang tepat",
+  "accounts": "Tampilkan Akun dan Kuota",
+  "open": "Buka Folder di agy",
+  "command": "Lokasi `antigravity-agent-cli`. Kosongkan agar dicari otomatis.",
+  "untrusted": "Folder yang tidak Anda percayai tidak bisa dibuka di agy dari sini."
+}

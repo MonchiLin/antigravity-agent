@@ -262,6 +262,11 @@
   --clock: 54px;
 }
 
+:lang(ko) .left small {
+  --day: 76px;
+  --clock: 60px;
+}
+
 :lang(zh-TW) .left small {
   --day: 84px;
   --clock: 58px;
@@ -270,7 +275,7 @@
 /* 640px of the list, see layout.css in packages/ui. Times with AM and PM need 710px, or
    the bar would have no room. */
 @container ui-list (min-width: 49.2308em) {
-  .left small:lang(zh-CN) {
+  .left small:not(:lang(en), :lang(ko), :lang(zh-TW)) {
     display: block;
   }
 }

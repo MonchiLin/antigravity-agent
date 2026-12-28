@@ -1,0 +1,7 @@
+{
+  "description": "Antigravity アカウントの利用枠を確認し、正しいアカウントでフォルダを開きます",
+  "accounts": "アカウントと利用枠を表示",
+  "open": "フォルダを agy で開く",
+  "command": "`antigravity-agent-cli` のパス。空欄にすると自動で探します。",
+  "untrusted": "信頼していないフォルダは、ここから agy で開けません。"
+}

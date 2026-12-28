@@ -31,7 +31,35 @@ The words this project uses for its concepts, and how to write and translate tex
 | list | 列表 | 清單 | |
 | recycle bin | 回收站 | 資源回收筒 | |
 
-Keep these as they are in every language: Antigravity, agy, Skills, MCP, token, agent (for custom agents), Markdown, Git.
+The same words in the other languages:
+
+| English | 日本語 | 한국어 | Español | Português (Brasil) | Bahasa Indonesia |
+|---|---|---|---|---|---|
+| account | アカウント | 계정 | cuenta | conta | akun |
+| project | プロジェクト | 프로젝트 | proyecto | projeto | proyek |
+| conversation | 会話 | 대화 | conversación | conversa | percakapan |
+| task | タスク | 작업 | tarea | tarefa | tugas |
+| message, first message | メッセージ、最初のメッセージ | 메시지, 첫 메시지 | mensaje, primer mensaje | mensagem, primeira mensagem | pesan, pesan pertama |
+| quota | 利用枠 | 할당량 | cuota | cota | kuota |
+| usage | 使用量 | 사용량 | uso | uso | pemakaian |
+| API cost | API 料金 | API 비용 | coste de API | custo de API | biaya API |
+| reset | リセット | 초기화 | restablecerse | renovar | direset |
+| check (quota) | 確認 | 확인 | comprobar | verificar | memeriksa |
+| worktree | worktree | worktree | worktree | worktree | worktree |
+| branch, commit | ブランチ、コミット | 브랜치, 커밋 | rama, commit | branch, commit | branch, commit |
+| hide / unhide | 非表示にする / 再表示 | 숨기기 / 숨김 해제 | ocultar / volver a mostrar | ocultar / reexibir | sembunyikan / tampilkan lagi |
+| pause / resume | 一時停止 / 再開 | 일시중지 / 다시 사용 | pausar / reanudar | pausar / retomar | jeda / aktifkan lagi |
+| suspended | 停止 | 정지 | suspendido | suspenso | ditangguhkan |
+| save space | 容量を節約 | 공간 절약 | ahorrar espacio | economizar espaço | hemat ruang |
+| compact context | コンテキストの圧縮 | 컨텍스트 압축 | compactar el contexto | compactar o contexto | ringkas konteks |
+| switch accounts | 切り替える | 전환 | cambiar | trocar | beralih |
+| sign in, sign-in | ログイン、ログイン情報 | 로그인, 로그인 정보 | iniciar sesión, inicio de sesión | entrar, login | masuk, login |
+| notification | 通知 | 알림 | notificación | notificação | notifikasi |
+| tray, mini window | トレイ、ミニウィンドウ | 트레이, 미니 창 | bandeja, miniventana | bandeja, minijanela | baki, jendela mini |
+| command | コマンド | 명령 | comando | comando | perintah |
+| list | 一覧 | 목록 | lista | lista | daftar |
+
+Keep these as they are in every language: Antigravity, agy, Skills, MCP, token, agent (for custom agents), Markdown, Git. Only Japanese and Korean write token in their own letters: トークン, 토큰.
 
 ## Writing
 
@@ -66,6 +94,6 @@ A text that depends on a number `n` can have several forms, named as in [`Intl.P
 
 1. Copy the folder `apps/desktop/src/locales/en` and the file `crates/core/locales/en.json`, and translate them. You can leave texts out. English is shown instead.
 2. List the language in `apps/desktop/src/locales.ts` and `crates/core/src/lang.rs`.
-3. Add its words to the table above.
+3. Add its words to the tables above.
 4. Run `npm run build`. It reports wrong placeholders and counts what isn't translated yet.
 5. Look at every page in a 720×480 window. Long words can be cut off. Languages written from right to left aren't supported yet.
