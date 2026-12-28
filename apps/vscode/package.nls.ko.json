@@ -1,0 +1,7 @@
+{
+  "description": "Antigravity 계정의 할당량을 확인하고 올바른 계정으로 폴더를 엽니다",
+  "accounts": "계정 및 할당량 표시",
+  "open": "agy에서 폴더 열기",
+  "command": "`antigravity-agent-cli`의 경로입니다. 비워 두면 자동으로 찾습니다.",
+  "untrusted": "신뢰하지 않는 폴더는 여기에서 agy로 열 수 없습니다."
+}

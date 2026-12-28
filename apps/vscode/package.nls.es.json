@@ -1,0 +1,7 @@
+{
+  "description": "Consulta la cuota de tus cuentas de Antigravity y abre carpetas con la correcta",
+  "accounts": "Mostrar cuentas y cuota",
+  "open": "Abrir carpeta en agy",
+  "command": "Ruta de `antigravity-agent-cli`. Déjala vacía para buscarla automáticamente.",
+  "untrusted": "Las carpetas en las que no confías no se pueden abrir en agy desde aquí."
+}
