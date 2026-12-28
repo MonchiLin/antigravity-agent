@@ -591,7 +591,7 @@ export const backend = {
   startAtLogin: (on: boolean) => invoke<void>("start_at_login", { on }),
   explained: () => invoke<void>("explained"),
   takeGoal: () => invoke<Goal | null>("take_goal"),
-  dialogOpen: (open: boolean) => invoke<void>("dialog_open", { open }),
+  keepWindow: (keep: boolean) => invoke<void>("keep_window", { keep }),
   listExtras: (id: string) => invoke<Extras>("list_extras", { id }),
   turnExtra: (id: string, kind: "plugin" | "mcp", name: string, on: boolean) =>
     invoke<void>("turn_extra", { id, kind, name, on }),

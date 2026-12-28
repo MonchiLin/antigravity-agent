@@ -88,9 +88,10 @@
   "agyNewerSkip": "Não me lembrar da {version}",
   "updateReady": "A versão {version} está disponível",
   "updateReadyHint": "A instalação reinicia este app. Os terminais e as janelas do Antigravity continuam abertos.",
-  "updateBroken": "A instalação falhou e nada foi alterado. Tente de novo ou baixe em “Novidades”.",
+  "updateBroken": "A atualização falhou. Tente de novo ou baixe a atualização manualmente.",
   "updateNotes": "Novidades",
   "updateSkip": "Pular esta versão",
   "updateInstall": "Instalar",
+  "downloading": "Baixando…",
   "updateProgress": "Baixando… {percent}%"
 }

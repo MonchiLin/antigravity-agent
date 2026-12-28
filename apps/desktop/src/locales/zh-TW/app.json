@@ -85,9 +85,10 @@
   "agyNewerSkip": "不再提示 {version}",
   "updateReady": "有新版本 {version}",
   "updateReadyHint": "安裝後會重新啟動本軟體，已開啟的終端機和 Antigravity 不受影響。",
-  "updateBroken": "安裝失敗，沒有做任何變更。可以重試，或從「更新內容」裡手動下載。",
+  "updateBroken": "更新失敗。可以重試，或手動下載新版本。",
   "updateNotes": "更新內容",
   "updateSkip": "跳過這個版本",
   "updateInstall": "安裝",
+  "downloading": "正在下載…",
   "updateProgress": "正在下載… {percent}%"
 }

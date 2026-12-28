@@ -8,7 +8,7 @@ import { type Key, languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { SECTIONS, type Section, useShell } from "../shell";
 import { MAC, pressed, readable, shortcut } from "../shortcuts";
-import type { Updates } from "../updates";
+import { updateLabel, type Updates } from "../updates";
 
 const names: Record<Section, Key> = {
   general: "setGeneral",
@@ -528,26 +528,31 @@ function Diagnostics({ onProblem }: { onProblem: (problem: Problem) => void }) {
 
 function UpdateRow({ state, look, install }: Updates) {
   const { t } = useI18n();
+  const { run } = useShell();
   const [version, setVersion] = useState("");
   useEffect(() => {
     getVersion().then(setVersion);
   }, []);
 
-  const note =
-    state.kind === "available" && state.failed
-      ? t("updateBroken")
-      : { current: t("upToDate"), failed: t("updateFailed") }[state.kind as string];
+  const progress = updateLabel(t, state);
+  const updateFailed = state.kind === "available" && state.failed;
+  const note = updateFailed
+    ? t("updateBroken")
+    : { current: t("upToDate"), failed: t("updateFailed") }[state.kind as string];
   return (
     <Option label={t("version")} hint={<span aria-live="polite">{note ? `${version} · ${note}` : version}</span>}>
+      {updateFailed && (
+        <Button onClick={() => run(() => backend.openReleaseNotes(state.update.version))}>
+          {t("download")}
+        </Button>
+      )}
       {state.kind === "available" ? (
         <Button kind="main" onClick={() => install(state.update)}>
-          {t("installUpdate", { version: state.update.version })}
+          {updateFailed ? t("tryAgain") : t("installUpdate", { version: state.update.version })}
         </Button>
       ) : (
-        <Button busy={state.kind === "checking" || state.kind === "installing"} onClick={look}>
-          {t(
-            state.kind === "checking" ? "checkingUpdates" : state.kind === "installing" ? "installing" : "checkUpdates",
-          )}
+        <Button busy={state.kind === "checking" || progress !== null} onClick={look}>
+          {progress ?? t(state.kind === "checking" ? "checkingUpdates" : "checkUpdates")}
         </Button>
       )}
     </Option>

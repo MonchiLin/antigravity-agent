@@ -1197,8 +1197,8 @@ async fn take_goal(app: AppHandle) -> Option<Goal> {
 
 /// The window isn't taken down while something in it is half done.
 #[tauri::command]
-async fn dialog_open(app: AppHandle, open: bool) {
-    shell(&app).dialog_open.store(open, Ordering::SeqCst);
+fn keep_window(app: AppHandle, keep: bool) {
+    shell(&app).keep_window.store(keep, Ordering::SeqCst);
 }
 
 #[derive(serde::Serialize)]
@@ -1424,6 +1424,33 @@ async fn restore_backup(app: AppHandle, path: String) -> Result<backup::Restored
     window::apply_appearance(&app);
     window::follow_mini(&app);
     Ok(restored)
+}
+
+#[tauri::command]
+async fn check_update(
+    webview: tauri::Webview,
+) -> tauri_plugin_updater::Result<Option<serde_json::Value>> {
+    use tauri_plugin_updater::UpdaterExt;
+
+    // Bound the whole check, but only the wait for the next data during a download.
+    const WAIT: Duration = Duration::from_secs(30);
+    let updater = webview
+        .updater_builder()
+        .configure_client(|client| client.read_timeout(WAIT))
+        .build()?;
+    let found = tokio::time::timeout(WAIT, updater.check())
+        .await
+        .map_err(std::io::Error::from)??;
+    Ok(found.map(|update| {
+        // Give the plugin's JS Update the same resource its own check would register.
+        let mut metadata = serde_json::json!({
+            "currentVersion": update.current_version,
+            "version": update.version,
+            "rawJson": update.raw_json,
+        });
+        metadata["rid"] = webview.resources_table().add(update).into();
+        metadata
+    }))
 }
 
 #[tauri::command]
@@ -1706,7 +1733,7 @@ pub fn run() {
             delete_leftovers,
             explained,
             take_goal,
-            dialog_open,
+            keep_window,
             starts_at_login,
             start_at_login,
             install_agy,
@@ -1714,6 +1741,7 @@ pub fn run() {
             open_help_link,
             copy_help_link,
             open_data_folder,
+            check_update,
             open_release_notes,
             save_table,
             save_picture,

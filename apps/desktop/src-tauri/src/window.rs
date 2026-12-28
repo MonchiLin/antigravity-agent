@@ -435,7 +435,7 @@ pub fn hide(app: &AppHandle) {
             }
             // The user is in the browser and comes back to paste the code.
             if store(&app).sign_in.lock().await.is_none()
-                && !shell.dialog_open.load(Ordering::SeqCst)
+                && !shell.keep_window.load(Ordering::SeqCst)
             {
                 break;
             }

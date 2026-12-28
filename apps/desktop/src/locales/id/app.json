@@ -85,9 +85,10 @@
   "agyNewerSkip": "Jangan ingatkan lagi soal {version}",
   "updateReady": "Versi {version} tersedia",
   "updateReadyHint": "Pemasangan memulai ulang aplikasi ini. Terminal dan jendela Antigravity tetap terbuka.",
-  "updateBroken": "Pemasangan gagal dan tidak ada yang berubah. Coba lagi, atau unduh dari “Yang baru”.",
+  "updateBroken": "Pembaruan gagal. Coba lagi atau unduh pembaruan secara manual.",
   "updateNotes": "Yang baru",
   "updateSkip": "Lewati versi ini",
   "updateInstall": "Pasang",
+  "downloading": "Mengunduh…",
   "updateProgress": "Mengunduh… {percent}%"
 }

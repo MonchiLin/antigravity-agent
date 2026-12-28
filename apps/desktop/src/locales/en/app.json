@@ -88,9 +88,10 @@
   "agyNewerSkip": "Don't remind me about {version}",
   "updateReady": "Version {version} is available",
   "updateReadyHint": "Installing restarts this app. Terminals and Antigravity windows stay open.",
-  "updateBroken": "Installation failed, and nothing was changed. Try again, or download it from “What's new”.",
+  "updateBroken": "The update failed. Try again, or download it manually.",
   "updateNotes": "What's new",
   "updateSkip": "Skip this version",
   "updateInstall": "Install",
+  "downloading": "Downloading…",
   "updateProgress": "Downloading… {percent}%"
 }
