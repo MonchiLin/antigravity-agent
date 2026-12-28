@@ -27,7 +27,7 @@
 | [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-25 | 几十种工具的用量，多台设备同步，订阅是否回本 |
 | [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-29 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
-| [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 2026-12-25 | Antigravity 账号切换、额度折算成费用，带终端界面 |
+| [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 2026-12-29 | Antigravity 账号切换、额度折算成费用和 token，带终端界面 |
 | [Antigravity Context Viewer](https://github.com/elvisc06/antigravity-context-viewer) | 2026-12-25 | 在 Antigravity 窗口里显示上下文、额度和用量 |
 | [Antigravity Panel](https://github.com/n2ns/antigravity-panel) | 2026-12-25 | 编辑器扩展：额度、上下文、清理缓存 |
 | [usage](https://github.com/aqua5230/usage)、[Quosparr](https://github.com/Licoy/Quosparr)、[ClaudeBar](https://github.com/tddworks/ClaudeBar)、[Pulse](https://github.com/qunqin24/Pulse)、[cc-bar](https://github.com/nanvon/cc-bar)、[codenotch](https://github.com/vinzdg/codenotch)、[onWatch](https://github.com/onllm-dev/onWatch) | 2026-12-25 | 菜单栏或托盘里查看多种工具的额度，只看了说明和最近的更新 |
@@ -55,6 +55,7 @@
 | 自己定什么时候压缩上下文 | Orca 用户的提议 | #387 |
 | 置顶、隐藏对话和给对话加标签，保存第一句话 | ZeroG | #369、#381、#385、#375 |
 | 每 1% 额度能做多少事 | quotanerf、GravityBox | #371 |
+| 用本机记录估算每周剩余额度还能用多少 token | AntiGravity Switch | #561 |
 | 子代理的用量算进启动它的对话、上下文里有什么 | antigravity-usage-monitor | #373、#379 |
 | 各模型的首字等待和速度 | antigravity-usage-monitor | #391 |
 | 把一段时间的用量生成图片 | GravityBox | #393 |

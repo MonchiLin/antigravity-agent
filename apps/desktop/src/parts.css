@@ -616,6 +616,11 @@
   font: var(--ui-text-title);
 }
 
+.worth .token-estimates {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  padding-bottom: 0;
+}
+
 /* As wide as the other fields. */
 .plan-price {
   width: 260px;
