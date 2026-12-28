@@ -157,7 +157,7 @@ Paths below start at `apps/desktop`. `.rs` files without a folder are mostly in 
 | `usage.rs` | Counts tokens, see [below](#usage-usagers) |
 | `git.rs` | The account's own Git identity and SSH key |
 | `signin.rs`, `local.rs` | The two ways to sign in |
-| `window.rs` | The main window, the mini window (`Mini.tsx`) and the tray panel (`Panel.tsx`). Linux doesn't report clicks on tray icons, so it only has a menu. The main window is released 60 seconds after it was closed to the tray and created again when it is opened, but not during a sign-in or while a dialog is open |
+| `window.rs` | The main window, the mini window (`Mini.tsx`) and the tray panel (`Panel.tsx`). Linux doesn't report clicks on tray icons, so it only has a menu. The main window is released 60 seconds after it closes to the tray and recreated when opened. It stays alive while a dialog is open, during sign-in and while the app downloads or installs an update |
 | `src/App.tsx`, `src/shell.ts` | The frame of the main window: sidebar, current page, messages and shortcuts. The state comes from the backend's `state` event, and pages read it with `useShell` |
 | `src/app.css` | Loads `base.css` (basic styles of the window), the styles of `packages/ui`, and `parts.css` (styles pages need that the components don't have). Colors and fonts only use variables that start with `--ui-` |
 | `src/pages/` | One file for each page. The `Page` type lists them all |

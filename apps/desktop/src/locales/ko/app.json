@@ -85,9 +85,10 @@
   "agyNewerSkip": "{version} 다시 알리지 않기",
   "updateReady": "버전 {version} 사용 가능",
   "updateReadyHint": "설치하면 이 앱이 다시 시작됩니다. 터미널과 Antigravity 창은 열린 상태로 유지됩니다.",
-  "updateBroken": "설치하지 못했으며 변경된 내용은 없습니다. 다시 시도하거나 “새로운 기능”에서 다운로드하세요.",
+  "updateBroken": "업데이트하지 못했습니다. 다시 시도하거나 직접 다운로드하세요.",
   "updateNotes": "새로운 기능",
   "updateSkip": "이 버전 건너뛰기",
   "updateInstall": "설치",
+  "downloading": "다운로드 중…",
   "updateProgress": "다운로드 중… {percent}%"
 }

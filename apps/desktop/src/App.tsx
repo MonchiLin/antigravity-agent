@@ -35,7 +35,7 @@ import { Privacy } from "./privacy";
 import { visibleQuota } from "./quota";
 import { type Page, type Shell, ShellContext, useShell } from "./shell";
 import { useShortcuts } from "./shortcuts";
-import { useUpdates } from "./updates";
+import { updateLabel, useUpdates } from "./updates";
 
 type Open =
   | { kind: "signIn"; account: Account | null }
@@ -90,10 +90,6 @@ export function App() {
     };
   }, []);
 
-  useEffect(() => {
-    backend.dialogOpen(open !== null).catch(() => {});
-  }, [open]);
-
   // Dialogs cover the list, so nothing can be dropped behind them.
   const droppable = open === null;
   useEffect(() => {
@@ -129,6 +125,14 @@ export function App() {
   const closeNotice = useCallback(() => setNotice(null), []);
 
   const updates = useUpdates(state?.settings.checkUpdates ?? false);
+  const updateState = updates.state;
+  const updating = updateState.kind === "downloading" || updateState.kind === "installing";
+
+  // The window starts the installation after the download, even when hidden in the tray.
+  const keepWindow = open !== null || updating;
+  useEffect(() => {
+    backend.keepWindow(keepWindow).catch(() => {});
+  }, [keepWindow]);
 
   // The place in the last page says nothing about this one.
   const go = useCallback((next: Page) => {
@@ -233,11 +237,10 @@ export function App() {
       ? state.newerAgy
       : null;
   const offered =
-    updates.state.kind === "installing" ||
-    (updates.state.kind === "available" &&
-      updates.state.update.version !== state.settings.skippedVersion)
-      ? updates.state
+    updating || (updateState.kind === "available" && updateState.update.version !== state.settings.skippedVersion)
+      ? updateState
       : null;
+  const updateFailed = offered?.kind === "available" && offered.failed;
 
   const first = projects.find((p) => p.accountId) ?? projects[0];
   const steps: Step[] = [
@@ -383,11 +386,11 @@ export function App() {
                             small
                             onClick={() => run(() => backend.openReleaseNotes(offered.update.version))}
                           >
-                            {t("updateNotes")}
+                            {t(updateFailed ? "download" : "updateNotes")}
                           </Button>
                           <Button
                             small
-                            disabled={offered.kind === "installing"}
+                            disabled={offered.kind !== "available"}
                             onClick={() =>
                               run(() =>
                                 backend.saveSettings({
@@ -402,23 +405,17 @@ export function App() {
                           <Button
                             small
                             kind="main"
-                            busy={offered.kind === "installing"}
+                            busy={offered.kind !== "available"}
                             onClick={() => updates.install(offered.update)}
                           >
-                            {offered.kind !== "installing"
-                              ? t(offered.failed ? "tryAgain" : "updateInstall")
-                              : offered.progress === null
-                                ? t("installing")
-                                : t("updateProgress", { percent: offered.progress })}
+                            {offered.kind === "available"
+                              ? t(updateFailed ? "tryAgain" : "updateInstall")
+                              : updateLabel(t, offered)}
                           </Button>
                         </>
                       }
                     >
-                      {t(
-                        offered.kind === "available" && offered.failed
-                          ? "updateBroken"
-                          : "updateReadyHint",
-                      )}
+                      {t(updateFailed ? "updateBroken" : "updateReadyHint")}
                     </Note>
                   )}
                   {problem && <ProblemNote problem={problem} onDismiss={() => setProblem(null)} />}

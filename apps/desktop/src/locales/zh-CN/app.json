@@ -85,9 +85,10 @@
   "agyNewerSkip": "不再提示 {version}",
   "updateReady": "有新版本 {version}",
   "updateReadyHint": "安装后会重启本软件，已打开的终端和 Antigravity 不受影响。",
-  "updateBroken": "安装失败，没有做任何更改。可以重试，或从“更新内容”里手动下载。",
+  "updateBroken": "更新失败。可以重试，或手动下载新版本。",
   "updateNotes": "更新内容",
   "updateSkip": "跳过这个版本",
   "updateInstall": "安装",
+  "downloading": "正在下载…",
   "updateProgress": "正在下载… {percent}%"
 }

@@ -85,9 +85,10 @@
   "agyNewerSkip": "{version} を通知しない",
   "updateReady": "バージョン {version} を利用できます",
   "updateReadyHint": "インストールするとこのアプリが再起動します。ターミナルと Antigravity のウィンドウは開いたままです。",
-  "updateBroken": "インストールに失敗しました。何も変更されていません。もう一度試すか、「更新内容」からダウンロードしてください。",
+  "updateBroken": "更新に失敗しました。もう一度試すか、手動でダウンロードしてください。",
   "updateNotes": "更新内容",
   "updateSkip": "このバージョンをスキップ",
   "updateInstall": "インストール",
+  "downloading": "ダウンロード中…",
   "updateProgress": "ダウンロード中… {percent}%"
 }

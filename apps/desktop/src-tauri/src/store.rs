@@ -20,7 +20,7 @@ pub struct Shell {
     /// Counts how often the window was shown or hidden, to tell whether it still
     /// is as it was.
     pub hides: AtomicU64,
-    pub dialog_open: AtomicBool,
+    pub keep_window: AtomicBool,
     /// The user has just turned to the app, so numbers that are due are looked up now.
     pub looked: Notify,
     /// Where a click on a notification leads, until the window has read it.
