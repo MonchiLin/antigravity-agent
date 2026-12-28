@@ -9,8 +9,8 @@ use crate::core::Core;
 
 type Texts = HashMap<String, String>;
 
-/// To add a language, list its file here and in `i18n.ts`. English comes first, and stands
-/// in for texts another language doesn't have yet.
+/// To add a language, list its file here, and its name in `apps/desktop/src/locales.ts`.
+/// English comes first, and stands in for texts another language doesn't have yet.
 static LOCALES: LazyLock<Vec<(&str, Texts)>> = LazyLock::new(|| {
     [
         ("en", include_str!("../locales/en.json")),

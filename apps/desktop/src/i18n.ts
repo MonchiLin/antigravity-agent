@@ -2,27 +2,12 @@ import { createContext, useContext, useEffect } from "react";
 import type { Account, Problem } from "./backend";
 import { dayOf } from "./format";
 import { isOld } from "./quota";
-import en from "./locales/en.json";
-import zhCN from "./locales/zh-CN.json";
-import zhTW from "./locales/zh-TW.json";
+import { en, names, texts, type Key, type Language, type Text } from "./locales";
 
-export type Key = keyof typeof en;
+export type { Key, Language } from "./locales";
 
-/** A text, or its forms for different numbers. `n` decides which one is used. The names of
- * the forms are those of `Intl.PluralRules`. */
-type Text = string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>);
-
-/** To add a language, put its file into `locales` and list it here and in `lang.rs`.
- * Texts it doesn't have yet are shown in English. */
-const locales = {
-  en: { label: "English", texts: en },
-  "zh-CN": { label: "简体中文", texts: zhCN },
-  "zh-TW": { label: "繁體中文", texts: zhTW },
-} satisfies Record<string, { label: string; texts: Partial<Record<Key, Text>> }>;
-export type Language = keyof typeof locales;
-
-const ids = Object.keys(locales) as Language[];
-export const languages = ids.map((id) => ({ id, label: locales[id].label }));
+const ids = Object.keys(names) as Language[];
+export const languages = ids.map((id) => ({ id, label: names[id] }));
 
 /** With the script and region a language usually has. Linux can report names such as "C",
  * which aren't languages. */
@@ -35,7 +20,7 @@ function whole(id: string): Intl.Locale {
 }
 
 export function resolveLanguage(saved: string | null): Language {
-  if (saved && saved in locales) return saved as Language;
+  if (saved && saved in names) return saved as Language;
   // The script counts more than the region: zh-Hans-HK is Simplified, zh-HK is Traditional.
   const system = whole(navigator.language);
   const alike = ids.filter((id) => {
@@ -55,9 +40,8 @@ export function usePageLanguage(language: Language | undefined) {
 export type Translate = (key: Key, values?: Record<string, string | number>) => string;
 
 export function translator(language: Language): Translate {
-  const texts: Partial<Record<Key, Text>> = locales[language].texts;
   return (key, values = {}) => {
-    const own = texts[key];
+    const own = texts[language][key];
     const text: Text = own ?? en[key];
     // English forms need English rules, also where they stand in for a missing text.
     const form = typeof text === "string" ? text : pick(text, own === undefined ? "en" : language, Number(values.n));
