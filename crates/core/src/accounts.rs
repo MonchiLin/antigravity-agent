@@ -668,6 +668,13 @@ fn has_answered(home: &Path, since: u64) -> bool {
         .any(|at| at >= since)
 }
 
+fn last_check(now: u64, checked: u64, tried: u64) -> u64 {
+    // The clock may have been set back. Keep a recent attempt even if the saved quota is older.
+    let checked = if checked <= now { checked } else { 0 };
+    let tried = if tried <= now { tried } else { 0 };
+    checked.max(tried)
+}
+
 pub async fn refresh_due(app: &Core) {
     if app.store().data().settings.refresh_minutes == 0 || agy::ready(app).await.is_err() {
         return;
@@ -726,7 +733,8 @@ pub async fn refresh_due(app: &Core) {
             .filter(|a| {
                 let checked = a.quota.as_ref().map_or(0, |q| q.updated_at);
                 let tried = attempts.get(&a.id).copied().unwrap_or(0);
-                let last = checked.max(tried);
+                let now = now();
+                let last = last_check(now, checked, tried);
                 // The last answers may not have been counted yet at the last check.
                 let since = last.saturating_sub(COUNTED);
                 let busy = in_sight
@@ -745,13 +753,13 @@ pub async fn refresh_due(app: &Core) {
                 let reset = a.quota.as_ref().is_some_and(Quota::has_reset);
                 let wait = if reset { wait.min(2) } else { wait };
                 // A task can have used up a good part of the quota since then.
-                let used = |(id, at): &(String, u64)| *id == a.id && *at > last && *at <= now();
+                let used = |(id, at): &(String, u64)| *id == a.id && *at > last && *at <= now;
                 let wait = if ended.iter().any(used) {
                     wait.min(3)
                 } else {
                     wait
                 };
-                now().saturating_sub(last) >= wait * 60
+                now - last >= wait * 60
             })
             .map(|a| a.id.clone())
             .collect()
@@ -759,4 +767,13 @@ pub async fn refresh_due(app: &Core) {
     for id in due {
         let _ = refresh(app, &id).await;
     }
+}
+
+#[test]
+fn check_due_after_clock_set_back() {
+    let now = 1_000_000;
+    let future = now + 8 * 3600;
+    assert_eq!(last_check(now, future, 0), 0);
+    assert_eq!(last_check(now, future, now), now);
+    assert_eq!(last_check(now, now - 60, future), now - 60);
 }
