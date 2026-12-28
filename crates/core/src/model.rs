@@ -413,7 +413,8 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// The small window that stays in front of the others.
     pub mini_window: bool,
-    /// Minutes between quota checks. Zero turns them off.
+    /// Sections on Overview in display order, each with its visibility. Empty uses the defaults.
+    pub home_layout: Vec<(String, bool)>,
     /// How the window lists accounts and projects. The order the user made by
     /// hand is kept whatever is chosen here.
     pub account_order: AccountOrder,
@@ -457,6 +458,7 @@ pub struct Settings {
     pub task_alerts: bool,
     /// The computer doesn't fall asleep by itself while agy works on a task.
     pub stay_awake: bool,
+    /// Minutes between quota checks. Zero turns them off.
     pub refresh_minutes: u64,
 }
 
@@ -479,6 +481,7 @@ impl Default for Settings {
             app_path: None,
             close_to_tray: true,
             mini_window: false,
+            home_layout: Vec::new(),
             refresh_minutes: 15,
             menu_bar: None,
             usage_everywhere: false,
