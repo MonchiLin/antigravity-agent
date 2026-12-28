@@ -2,9 +2,10 @@ import type { Account, QuotaPoint } from "../backend";
 import { formats, price } from "../format";
 import { useI18n } from "../i18n";
 import { usePrices } from "../prices";
+import { isUsedUp, percent as quotaPercent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { useUsed } from "../used";
-import { isGemini, weeksOf } from "../worth";
+import { isGemini, tokensLeft, weeksOf } from "../worth";
 
 const DAYS = 30;
 
@@ -53,21 +54,22 @@ export function Worth({ account, points }: { account: Account; points: QuotaPoin
   const { state } = useShell();
   const prices = usePrices();
   const used = useUsed();
-  const { money } = formats(language, state.settings.yuan ? prices.yuan : null);
+  const { money, short } = formats(language, state.settings.yuan ? prices.yuan : null);
   const percent = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 0 });
   const day = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
   const groups = (account.quota?.groups ?? []).flatMap((group) => {
     const bucket = group.buckets.find(({ window }) => window === "weekly");
     if (!bucket) return [];
     const weeks = weeksOf(points, used, account.id, bucket.id, isGemini(group.name));
-    // A single week, or only small ones, has nothing to compare.
-    return weeks.some((week) => !week.little && week.used.length > 0) ? [{ name: group.name, weeks }] : [];
+    const estimate = isUsedUp(bucket.remaining) ? 0 : tokensLeft(weeks, bucket.remaining);
+    return [{ name: group.name, weeks, bucket, estimate }];
   });
-  if (groups.length === 0) return null;
-  return (
+  const current = groups.filter(({ bucket }) => !account.paused && !account.problem && !wasReset(bucket));
+  const history = groups.filter(({ weeks }) => weeks.some((week) => !week.little && week.used.length > 0));
+  const past = history.length > 0 && (
     <section className="worth" aria-label={t("worth")}>
       <h3>{t("worth")}</h3>
-      {groups.map(({ name, weeks }) => (
+      {history.map(({ name, weeks }) => (
         <table key={name} className="ui-table">
           <caption>{name}</caption>
           <thead>
@@ -99,5 +101,24 @@ export function Worth({ account, points }: { account: Account; points: QuotaPoin
       ))}
       <p className="details-note">{t("worthHint")}</p>
     </section>
+  );
+  return (
+    <>
+      {current.length > 0 && (
+        <section className="worth" aria-label={t("tokensLeft")}>
+          <h3>{t("tokensLeft")}</h3>
+          <dl className="numbers token-estimates">
+            {current.map(({ name, bucket, estimate }) => (
+              <div key={name}>
+                <dt>{name} · {quotaPercent(bucket.remaining)}%</dt>
+                <dd>{estimate === null ? t("tokensUnknown") : short(estimate)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="details-note">{t("tokensLeftHint")}</p>
+        </section>
+      )}
+      {past}
+    </>
   );
 }

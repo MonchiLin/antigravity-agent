@@ -1,4 +1,5 @@
 import type { Account, QuotaPoint, Used } from "./backend";
+import { all } from "./format";
 
 /** The same as in the core: a reset that moves less is the same period. */
 const SAME_PERIOD = 2 * 60 * 60;
@@ -18,6 +19,21 @@ export type Week = {
   /** Too little of the quota was used to compare. */
   little: boolean;
 };
+
+/** Use the total allowance spent as the weight. A week with 5% spent should have
+ * less influence on the estimate than one with 80% spent. */
+export function tokensLeft(weeks: Week[], remaining: number): number | null {
+  let tokens = 0;
+  let spent = 0;
+  for (const week of weeks) {
+    if (week.little) continue;
+    const count = week.used.reduce((sum, item) => sum + all(item), 0);
+    if (!count) continue;
+    tokens += count;
+    spent += week.part;
+  }
+  return spent > 0 ? Math.round((tokens / spent) * remaining) : null;
+}
 
 /** Models and groups of the quota with this name belong together, and so do all others. The
  * order of the groups says nothing, because the user can hide one. */
