@@ -5,7 +5,7 @@ use tauri::{AppHandle, PhysicalRect, Wry};
 
 use crate::store::{core, shell, store};
 use crate::window;
-use antigravity_agent_core::lang::pick;
+use antigravity_agent_core::lang;
 use antigravity_agent_core::model::Problem;
 use antigravity_agent_core::talks::State;
 use antigravity_agent_core::{accounts, desktop, switch, tasks};
@@ -92,16 +92,19 @@ fn write(app: &AppHandle) {
 fn mark(app: &AppHandle) {
     let mut lines = Vec::new();
     let mut urgent = false;
-    let waits = pick(core(app), ["Waiting for you", "等你确认", "等你確認"]);
+    let count = {
+        let tasks = store(app).tasks.lock().unwrap();
+        tasks.iter().filter(|t| t.state == State::Waiting).count()
+    };
+    if count > 0 {
+        // Reads the settings, so nothing may hold them here.
+        let count = count.to_string();
+        lines.push(lang::text(core(app), "tray.waiting", &[("what", &count)]));
+    }
     {
         let store = store(app);
         let data = store.data();
-        let tasks = store.tasks.lock().unwrap();
         let [first, last] = data.settings.levels();
-        let count = tasks.iter().filter(|t| t.state == State::Waiting).count();
-        if count > 0 {
-            lines.push(format!("{waits}: {count}"));
-        }
         for account in data.accounts.iter().filter(|a| !a.paused) {
             let left = account
                 .quota
@@ -204,42 +207,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
     let data = store.data().clone();
     let running = store.running.lock().unwrap().clone();
     let has_app = desktop::find(data.settings.app_path.as_deref(), &store.real_home).is_some();
-    let waits = pick(core(app), ["Waiting for you", "等你确认", "等你確認"]);
-    let [show, refresh, quit, open_app, close_app, is_running, mini, no_mini] = pick(
-        core(app),
-        [
-            [
-                "Open window",
-                "Refresh quota",
-                "Quit",
-                "Open Antigravity",
-                "Close Antigravity",
-                "running",
-                "Show mini window",
-                "Hide mini window",
-            ],
-            [
-                "打开主窗口",
-                "刷新额度",
-                "退出",
-                "打开 Antigravity",
-                "关闭 Antigravity",
-                "正在运行",
-                "显示小窗",
-                "关闭小窗",
-            ],
-            [
-                "開啟主視窗",
-                "重新整理額度",
-                "結束",
-                "開啟 Antigravity",
-                "關閉 Antigravity",
-                "正在執行",
-                "顯示小窗",
-                "關閉小窗",
-            ],
-        ],
-    );
+    let say = |key| lang::text(core(app), key, &[]);
 
     let mut entries = Vec::new();
     let tasks = store.tasks.lock().unwrap().clone();
@@ -261,7 +229,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
         };
         entries.push(item(
             format!("task:{}:{}", task.account_id, task.id),
-            format!("{waits}: {about}"),
+            lang::text(core(app), "tray.waiting", &[("what", &about)]),
         ));
     }
     if !waiting.is_empty() {
@@ -282,7 +250,7 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
         let open = running.contains(&account.id);
         let mut label = format!("{}  {left}", account.name);
         if open {
-            label += &format!("  · {is_running}");
+            label += &format!("  · {}", say("tray.running"));
         }
         if !has_app {
             entries.push(item(format!("account:{}", account.id), label));
@@ -291,11 +259,11 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
         let signed_out = account.problem.as_ref().is_some_and(Problem::needs_sign_in);
         let mut more = vec![Entry::Item {
             id: format!("app:{}", account.id),
-            label: open_app.to_owned(),
+            label: say("tray.open_app"),
             enabled: !signed_out,
         }];
         if open {
-            more.push(item(format!("close:{}", account.id), close_app));
+            more.push(item(format!("close:{}", account.id), say("tray.close_app")));
         }
         entries.push(Entry::More(label, more));
     }
@@ -322,15 +290,15 @@ fn entries(app: &AppHandle) -> Vec<Entry> {
         entries.push(Entry::Line);
     }
     entries.extend([
-        item("show", show),
+        item("show", say("tray.show")),
         if data.settings.mini_window {
-            item("mini:off", no_mini)
+            item("mini:off", say("tray.hide_mini"))
         } else {
-            item("mini:on", mini)
+            item("mini:on", say("tray.show_mini"))
         },
-        item("refresh", refresh),
+        item("refresh", say("tray.refresh")),
         Entry::Line,
-        item("quit", quit),
+        item("quit", say("tray.quit")),
     ]);
     entries
 }

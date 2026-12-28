@@ -86,8 +86,9 @@ export function ServerDialog({ account, name, onClose, onAdded }: {
         <TextArea
           label={t(remote ? "serverHeaders" : "serverEnv")}
           hint={
-            t(remote ? "serverHeadersHint" : "serverEnvHint") +
-            (known && known.names.length > 0 ? t("serverNamesHint") : "")
+            known && known.names.length > 0
+              ? t(remote ? "serverHeadersKeepHint" : "serverEnvKeepHint")
+              : t(remote ? "serverHeadersHint" : "serverEnvHint")
           }
           {...field("values")}
         />

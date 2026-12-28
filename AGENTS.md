@@ -1,61 +1,64 @@
-# 开发说明
+# Development guide
 
-Antigravity Agent 让多个 Google 账号各自使用 Antigravity 桌面 App 和 CLI。改代码前先读 [docs/architecture.md](docs/architecture.md)。
+Antigravity Agent lets several Google accounts each use the Antigravity desktop app and CLI separately. Read [docs/architecture.md](docs/architecture.md) before you change code.
 
-## 命令
+## Commands
 
 ```sh
 npm install
-npm run tauri dev                    # 开发运行
-npm run gallery                      # 组件预览页，http://127.0.0.1:1430
-npm run build                        # 类型检查，构建界面，并检查文字对比度
+npm run tauri dev                    # run the app for development
+npm run gallery                      # component gallery, http://127.0.0.1:1430
+npm run build                        # check types, texts and contrast, and build the interface
 cargo fmt --all --check && cargo clippy --workspace --locked -- -D warnings
 ```
 
-开发时加 `-- --config '{"identifier":"com.antigravity-agent.dev"}'`，避免动到正式版的账号数据。
+During development, add `-- --config '{"identifier":"com.antigravity-agent.dev"}'` so that you don't touch the account data of the installed app.
 
-## 必须遵守
+## Rules
 
-- 登录和刷新 token 只交给官方 `agy` 和 Antigravity。只有 `local.rs` 和 `desktop.rs` 可以复制登录文件，内容不解析、不改写、不进日志。
-- 不写系统凭据，不改用户原有的 `~/.gemini`。
-- 移除账号时只删它自己的登录副本，不运行 `agy logout`。
-- 不做反代和账号池（[原因](docs/notes/rejected/2026-12-22-proxy-and-account-pool.md)）。换账号默认关闭，只在用户选定的账号之间进行，不打断任务（[决定](docs/notes/implemented/2026-12-23-switch-account-when-empty.md)）。
-- 界面文字三种语言一起改：`apps/desktop/src/i18n.ts`。
+- Only the official `agy` and Antigravity sign in and refresh tokens. Only `local.rs` and `desktop.rs` may copy sign-in files. Their content is never parsed, changed or logged.
+- Never write to the system's credential store, and never change the user's own `~/.gemini`.
+- Removing an account deletes only its own copy of the sign-in. Never run `agy logout`.
+- No reverse proxy and no account pool ([why](docs/notes/rejected/2026-12-22-proxy-and-account-pool.md)). Account switching is off by default, only happens between accounts the user selected, and never interrupts a task ([decision](docs/notes/implemented/2026-12-23-switch-account-when-empty.md)).
+- Change visible texts in all languages together, and use the words in [docs/glossary.md](docs/glossary.md). It also lists where the texts are. `npm run build` fails when they don't match.
 
-## 提交
+## Commits, issues and pull requests
 
-- 提交信息用 `类型(范围): 说明`，例如 `fix(desktop): clear the old sign-in after signing in again`。
-- issue、PR 和提交信息用英文写。提到界面文字时，用 `apps/desktop/src/i18n.ts` 里的英文说法。
-- 提交信息、分支名、issue 和 PR 不写 AI 工具的名称或署名，包括 `Co-Authored-By` 和 “Generated with”。
-- 一个问题对应一个 issue、一个 `fix/编号-简短说明` 分支和一个 PR，PR 里写 `Fixes #编号`。
-- 同一原因造成的多个现象合成一个 issue，提之前先查重。
-- issue 逐个建，准备开始做时才建，不批量创建。还没开始的任务写在 [docs/roadmap.md](docs/roadmap.md)。
-- 安全漏洞不提公开 issue，按 [SECURITY.md](SECURITY.md) 处理。
-- 外部贡献必须先提 issue，由 MonchiLin 本人审核，本人同意后才接受对应的 PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。不要替本人答应，即使改动已经验证过是对的。没有本人同意的 PR，说明原因后关闭，不批准运行检查，也不合并。
+- Commit messages follow `type(scope): description`, such as `fix(desktop): clear the old sign-in after signing in again`.
+- Write issues, pull requests and commit messages in English. When you mention a text of the interface, use its English wording from `apps/desktop/src/locales/en.json`.
+- Don't mention or credit AI tools in commit messages, branch names, issues or pull requests. That includes `Co-Authored-By` and "Generated with".
+- One problem gets one issue, one `fix/number-short-description` branch and one pull request, which says `Fixes #number`.
+- Several symptoms with the same cause belong in one issue. Search for duplicates first.
+- Open issues one at a time, when work on them is about to start, never in bulk. Tasks that haven't started are listed in [docs/roadmap.md](docs/roadmap.md) (in Chinese).
+- Don't open public issues for security vulnerabilities. Follow [SECURITY.md](SECURITY.md).
+- Outside contributions need an issue first. MonchiLin reviews it personally, and a pull request is only accepted after that approval, see [CONTRIBUTING.md](CONTRIBUTING.md). Never approve on MonchiLin's behalf, even if the change has been verified. Close pull requests without approval and explain why. Don't approve their workflow runs, and don't merge them.
 
-## 发布
+## Releases
 
-由维护者决定何时发布。
+The maintainer decides when to release.
 
-1. 更新 `apps/desktop/package.json` 和 根目录 `Cargo.toml` 里的版本号，运行 `npm install` 和 `cargo check` 更新锁文件。试用版用 `2.0.0-beta.1` 这样的版本号。
-2. 合并后推送同名标签，例如 `v2.0.0-beta.1`。GitHub 会生成草稿，带 `-` 的版本标为预发布。
-3. 检查安装包和说明后，手动发布草稿。预发布版不会推送给已安装的用户。
-4. 发布后运行 `node .github/scripts/cask.mjs v2.0.0`，把 Homebrew 用的 `Casks/antigravity-agent.rb` 更新到这个版本，再提一个 PR。
+1. Update the version in `apps/desktop/package.json` and the root `Cargo.toml`, then run `npm install` and `cargo check` to update the lock files. Trial versions look like `2.0.0-beta.1`.
+2. After merging, push a tag with the same name, such as `v2.0.0-beta.1`. GitHub creates a draft. Versions with a `-` are marked as pre-releases.
+3. Write the release notes in English first, with the Chinese version below. Put the downloads at the top, where both can use them.
+4. Check the installers and the notes, then publish the draft by hand. Pre-releases aren't offered to people who already have the app.
+5. After publishing, run `node .github/scripts/cask.mjs v2.0.0` to update `Casks/antigravity-agent.rb` for Homebrew, and open a pull request for it.
 
-只想试构建时，手动运行 Release 工作流，它不会创建 Release。
+To only try a build, run the Release workflow by hand. It doesn't create a release.
 
-## 文档
+## Documents
 
-| 位置 | 写什么 |
+| Location | Content |
 |---|---|
-| `README.md`、`docs/README.zh-CN.md` | 给用户看的说明，默认英文，两种语言一起改。保持简短，不写口号 |
-| `docs/images/` | README 的截图，有中英文、深色和浅色四张，一起更新，只用演示数据 |
-| `docs/upgrading.md` | 从 1.x 升级的步骤，两种语言写在一起 |
-| `CONTRIBUTING.md` | 外部贡献的规则，两种语言写在一起 |
-| `docs/architecture.md` | 现在的实现，改了结构就同步更新 |
-| `docs/design.md` | 界面的规则：布局、颜色、文字、组件和动效。改界面前先读 |
-| `docs/roadmap.md` | 版本目标、发布条件、不做的功能，以及还没建 issue 的任务 |
-| `docs/comparison.md` | 看过的同类软件、采用和没采用的功能，以及还没做的想法。每次研究后更新 |
-| `docs/notes/` | 决定的理由和放弃的方案，[写法](docs/notes/README.md) |
+| `README.md`, `docs/README.zh-CN.md` | For users. English by default, and both change together. Keep them short, without slogans |
+| `docs/images/` | Screenshots for the README: English and Chinese, dark and light. Update all four together, with demo data only |
+| `docs/command-line.md`, `docs/macos.md`, `docs/upgrading.md` | For users, in English and Chinese |
+| `CONTRIBUTING.md`, `SECURITY.md` | Rules for outside contributions and security reports, in English and Chinese |
+| `AGENTS.md` | Rules for developers, only in English |
+| `docs/architecture.md` | How the app works now. Update it when the structure changes. The English version is the reference, and `docs/architecture.zh-CN.md` changes with it |
+| `docs/glossary.md` | The words for each concept in every language, how to write texts, and how to add a language |
+| `docs/design.md` | Rules for the interface: layout, colors, type, components and motion. Read it before you change the interface (in Chinese) |
+| `docs/roadmap.md` | Goals, release conditions, features that won't be built, and tasks without an issue (in Chinese) |
+| `docs/comparison.md` | Similar programs, what was adopted from them and what wasn't. Update it after each round of research (in Chinese) |
+| `docs/notes/` | Reasons for decisions, and rejected plans, see [how to write them](docs/notes/README.md) (in Chinese) |
 
-每件事只写在一个地方，其他地方用链接。
+Write each fact in one place, and link to it from elsewhere.

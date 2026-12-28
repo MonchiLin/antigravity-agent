@@ -16,7 +16,7 @@ use crate::again::{self, Which};
 use crate::awake::Awake;
 use crate::copies;
 use crate::core::{Core, Goal};
-use crate::lang::pick;
+use crate::lang;
 use crate::model::{now, Account};
 use crate::search::folder;
 use crate::talks::{self, Place, State, Tool};
@@ -431,24 +431,15 @@ fn tell(app: &Core, account: &Account, task: &Task) {
         (name.unwrap_or_default(), data.settings.hide_private)
     };
     let what = if task.state == State::Waiting {
-        pick(
-            app,
-            ["Waiting for your answer", "正在等你确认", "正在等你確認"],
-        )
+        "task.waiting"
     } else if task.failed.is_some() {
-        pick(
-            app,
-            [
-                "Stopped because of an error",
-                "任务因出错停止",
-                "任務因錯誤停止",
-            ],
-        )
+        "task.failed"
     } else {
-        pick(app, ["The task has ended", "任务已结束", "任務已結束"])
+        "task.ended"
     };
+    let what = lang::text(app, what, &[]);
     let title = if project.is_empty() {
-        what.to_owned()
+        what
     } else {
         format!("{project} · {what}")
     };

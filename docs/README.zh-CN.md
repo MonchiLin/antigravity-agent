@@ -19,7 +19,7 @@
 - 并行改代码时可开 Git worktree，也支持 WSL 和 SSH 项目
 - 按项目和模型统计 token 用量和折算的 API 费用
 - 可沿用已有的 Skills、插件和 MCP 服务，也能给账号单独设 Git 身份、SSH 密钥和代理
-- 提供 [VS Code 扩展](../apps/vscode/README.md)和[命令行工具](command-line.md)
+- 提供 [VS Code 扩展](../apps/vscode/README.md)和[命令行工具](command-line.zh-CN.md)
 
 ## 开始使用
 
@@ -32,7 +32,7 @@
 
 从 1.x 升级需要重新添加账号，详见[升级说明](upgrading.md#中文)。
 
-## 登录信息与换账号
+## 登录信息与切换账号
 
 登录信息只存在本机文件里，不会上传。不要把下面的目录同步到网盘：
 
@@ -44,7 +44,7 @@
 
 - **登录 Google**：由官方 `agy` 直接把登录写进账号目录。
 - **使用本机登录**：只复制一次 `agy` 当前的 token。Google 条款不允许第三方软件直接使用 token，可能有账号风险；介意的话请选**登录 Google**。
-- **额度不足时换账号**：默认关闭，可在设置里选**提示换账号**（手动点）或**自动换账号**（等当前任务结束后切），只在你选定的账号之间切换。官方[不支持轮换账号](https://antigravity.google/docs/faq)，参与的账号可能被停用。切换时最近的对话会一起复制过去，不要把工作和个人账号选在一起。
+- **额度不足时切换账号**：默认关闭，可在设置里选**提示切换账号**（手动点）或**自动切换账号**（等当前任务结束后切），只在你选定的账号之间切换。官方[不支持轮换账号](https://antigravity.google/docs/faq)，参与的账号可能被停用。切换时最近的对话会一起复制过去，不要把工作和个人账号选在一起。
 
 ## 开发
 
@@ -55,7 +55,9 @@ npm install
 npm run tauri dev
 ```
 
-请先建 issue，同意后再提 PR，见 [CONTRIBUTING.md](../CONTRIBUTING.md)。实现细节见[架构说明](architecture.md)，代码和提交规范见 [AGENTS.md](../AGENTS.md)。
+请先建 issue，同意后再提 PR，见 [CONTRIBUTING.md](../CONTRIBUTING.md)。实现细节见[架构说明](architecture.zh-CN.md)，代码和提交规范见 [AGENTS.md](../AGENTS.md)（英文）。
+
+想帮忙翻译的话，见[术语表](glossary.md#adding-a-language)。
 
 ---
 

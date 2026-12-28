@@ -8,7 +8,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::core::Core;
-use crate::lang::pick;
+use crate::lang;
 use crate::model::Problem;
 use crate::talks::{self, State};
 use crate::tasks::{self, Key, Stamp, Task};
@@ -37,15 +37,8 @@ impl Awake {
             self.request = None;
             self.refused = false;
         } else if self.request.is_none() && !self.refused {
-            let why = pick(
-                app,
-                [
-                    "agy is working on a task",
-                    "agy 正在执行任务",
-                    "agy 正在執行任務",
-                ],
-            );
-            match system::Request::new(why) {
+            let why = lang::text(app, "awake.reason", &[]);
+            match system::Request::new(&why) {
                 Ok(request) => self.request = Some(request),
                 Err(e) => {
                     self.refused = true;

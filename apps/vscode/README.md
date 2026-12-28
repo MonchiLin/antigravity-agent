@@ -1,12 +1,12 @@
 # Antigravity Agent for VS Code
 
-Shows the quota of the Antigravity accounts you use in [Antigravity Agent](https://github.com/MonchiLin/antigravity-agent), and opens folders with the right one. Works in VS Code and editors based on it.
+Shows the quota of your accounts in [Antigravity Agent](https://github.com/MonchiLin/antigravity-agent) and opens folders with the right one. Works in VS Code and editors based on it.
 
-- **Status bar**: the account the open folder uses and what it has left. It turns yellow below 25%, or when the account needs attention.
-- **Show Accounts and Quota**: all accounts with their limits. Choose one to use it for the open folder.
+- **Status bar**: shows which account the open folder uses and how much it has left. Turns yellow below 25%, or when the account needs attention.
+- **Show Accounts and Quota**: lists the quota of all accounts. Choose one to use it for the open folder.
 - **Open Folder in agy**: opens the folder in a terminal, with its account.
 
-Needs Antigravity Agent 2.0 or later on the same computer. The extension only runs its `antigravity-agent-cli`: it sees no sign-ins and doesn't go online. The numbers are from the app's last check.
+Requires Antigravity Agent 2.0 or later on the same computer. The extension only runs the app's `antigravity-agent-cli`. It has no access to sign-ins and doesn't go online. The numbers come from the app's last check.
 
 ---
 

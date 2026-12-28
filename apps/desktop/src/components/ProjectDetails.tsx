@@ -249,7 +249,7 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
         >
           <dl className="numbers">
             <div>
-              <dt>token</dt>
+              <dt>{t("tokens")}</dt>
               <dd title={exact(all(sum))}>{short(all(sum))}</dd>
             </div>
             <div>

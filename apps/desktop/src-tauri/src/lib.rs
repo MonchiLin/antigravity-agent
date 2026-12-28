@@ -637,11 +637,9 @@ async fn export_talk(
         return Err(Problem::new("table_failed"));
     }
     let content = talk(&app, &account_id, place, id).await?;
-    let [user, agent] = lang::pick(
-        core(&app),
-        [["You", "Agent"], ["你", "Agent"], ["你", "Agent"]],
-    );
-    std::fs::write(path, talks::markdown(&title, &content, user, agent))
+    let user = lang::text(core(&app), "export.user", &[]);
+    let agent = lang::text(core(&app), "export.agent", &[]);
+    std::fs::write(path, talks::markdown(&title, &content, &user, &agent))
         .map_err(|e| Problem::with("table_failed", e))
 }
 

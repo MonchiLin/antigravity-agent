@@ -1,126 +1,249 @@
-# 架构
+# Architecture
 
-桌面程序由 Tauri（Rust）后端和 React 界面组成。后端保存账号和项目，启动官方客户端；界面只显示状态和发出操作。
+English | [简体中文](architecture.zh-CN.md)
 
-## 数据位置
+The desktop app has a Tauri (Rust) backend and a React interface. The backend stores accounts and projects and starts the official clients. The interface only shows the state and sends actions.
 
-所有数据在系统的本地应用数据目录下，Windows 为 `%LOCALAPPDATA%\com.antigravity-agent.app`：
+## Where data is stored
+
+Everything is in the system's local app data folder, on Windows `%LOCALAPPDATA%\com.antigravity-agent.app`:
 
 ```
-state.json                    账号、项目、设置和最近一次额度，不含登录信息
-state.backup.json             上一次保存的内容，state.json 损坏时用它恢复
-accounts/<账号 id>/           该账号的用户目录
-  .gemini/antigravity-cli/    agy 的登录、设置和对话
-  .gemini/                    桌面 App 的登录、设置和对话
-  antigravity-app/            桌面 App 的窗口数据
+state.json                    accounts, projects, settings and the last quota, without sign-ins
+state.backup.json             the previous version, used if state.json is damaged
+accounts/<account id>/        the user folder of that account
+  .gemini/antigravity-cli/    agy's sign-in, settings and conversations
+  .gemini/                    the desktop app's sign-in, settings and conversations
+  antigravity-app/            the desktop app's window data
 ```
 
-## 账号隔离
+## Account isolation
 
-启动 `agy` 或桌面 App 时，把 `HOME` 和 `USERPROFILE` 指向账号目录，并设置 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true`。这个开关让登录保存在账号目录里，而不是所有账号共用的系统凭据。会改变登录、项目或服务地址的环境变量会先清除，清单在 `agy.rs` 的 `UNSET`。
+### Separate home folders
 
-桌面 App 另外使用 `--user-data-dir`。它按这个目录限制单个实例，所以重复打开同一账号只会唤起已有窗口。打开前会检查 App 自带的 `language_server` 是否支持上述开关，不支持就拒绝打开，避免误用系统里的登录。
+When `agy` or the desktop app is started, `HOME` and `USERPROFILE` point to the account's folder, and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true` is set. With this switch, the sign-in is stored in the account's folder instead of the system credentials that all accounts would share. Environment variables that change the sign-in, the project or the service address are cleared first. They are listed in `UNSET` in `agy.rs`.
 
-所有账号共用同一份 Antigravity 程序，所以更新只交给用户平时用的 App。打开账号前，会在它的窗口数据里关闭自动检查更新（`autoCheckForUpdates`）；窗口已经开着时不改。用户在独立窗口里重新打开这个设置，下次打开时会再次关闭。
+The desktop app also gets `--user-data-dir`. It allows one instance per folder, so opening the same account again only brings up its window.
 
-Antigravity 更新后，旧版本留下的缓存可能让窗口白屏。所以程序文件变化后第一次打开账号时，会清掉该账号的网页和显卡缓存，清单在 `desktop.rs` 的 `CACHES`；登录、设置、对话和 Cookie 不在其中。
+### Checking the switch
 
-开关存在不等于登录正确，所以打开 App 后还会核对账号（`hub.rs`）。App 把本地服务的地址写在账号自己的目录里，向它查询当前登录的邮箱，与账号不一致就警告，查不到就显示“未能核对”。返回内容不含登录凭据。打开后一分钟内异常退出，会提示查看日志。
+Before the desktop app is opened, its `language_server` is checked for support of the switch. Without support it isn't opened, so that it can't use the system's sign-in by mistake. `agy` is checked in the same way: without support there is no sign-in, no quota check and no opening of projects. File size and modification time are compared before each use, so `agy` is checked again after an update.
 
-`agy` 的登录也会变：用户可以在终端里退出，再登录另一个 Google 账号，而 `agy usage` 不说额度是谁的。所以查额度前后、打开项目前和换账号前，都用 `agy login --status` 核对邮箱（`accounts.rs` 的 `check_sign_in`）。登录文件的大小和修改时间没变，就沿用上次的回答，不再运行 `agy`。不一致时保留账号自己的额度和记录，不用它打开项目和桌面 App，也不换到它，直到重新登录。问不到时（例如断网）沿用上次的结论，打开项目最多为此等 5 秒。
+The switch isn't documented officially. GitHub therefore tests it every day with the latest `agy` (`.github/scripts/check-isolation.mjs`): it puts a fake sign-in into the system credentials and confirms that `agy` in an account's folder can't read it. If that fails, an issue is opened automatically.
 
-账号的窗口是否开着，看它数据目录里的锁文件，每 3 秒检查一次，所以重启本软件后也能识别。关闭窗口用正常退出的方式，不强制结束。
+### Checking who is signed in
 
-用户目录变了以后，Git 等工具找不到原来的配置。`share_dev_config` 用环境变量把 Git、npm、Cargo、Rustup、Go 和 Gradle 指回真实位置；`share_ssh` 在账号目录里建立到 `~/.ssh` 的链接。
+A supported switch doesn't prove that the sign-in is right, so the account is checked after the desktop app opens (`hub.rs`). The app writes the address of its local service into the account's own folder. That service is asked for the email address that is signed in. If it differs, the user is warned. If there is no answer, "Account not confirmed" is shown. The answer contains no credentials. If the app exits unexpectedly within a minute, the user is pointed to the logs.
 
-账号可以有自己的 Git 姓名、邮箱和 SSH 密钥（`git.rs`）。打开账号前，在账号目录里生成 `account.gitconfig`，先引入用户自己的 Git 配置，再覆盖这几项，并让 `GIT_CONFIG_GLOBAL` 指向它。选择的密钥不存在时不打开，避免用别的密钥推送。
+`agy`'s sign-in can change too: the user can sign out in a terminal and sign in to another Google account, and `agy usage` doesn't say whose quota it shows. The address is therefore checked with `agy login --status` before and after each quota check, before opening a project and before switching accounts (`check_sign_in` in `accounts.rs`). If the size and modification time of the sign-in file haven't changed, the last answer is used without running `agy`. If the address differs, the account keeps its own quota and history, but it isn't used for projects, the desktop app or switching until the user signs in again. If the question can't be answered, for example offline, the last answer counts. Opening a project waits at most 5 seconds for this.
 
-`agy` 也做同样的检查，不支持就不登录、不查额度、不打开项目。每次使用前比对文件大小和修改时间，`agy` 更新后会重新检查。
+### The desktop app's program files
 
-官方没有公开说明这个开关，所以 GitHub 每天用最新版 `agy` 检查一次（`.github/scripts/check-isolation.mjs`）：在系统凭据里放一份假登录，确认账号目录里的 `agy` 读不到它。失效时自动建 issue。
+All accounts share one Antigravity program, so only the user's usual app installs updates. Before an account is opened, automatic update checks are turned off in its window data (`autoCheckForUpdates`), unless its window is already open. If the user turns them on again in a separate window, they are turned off the next time it is opened.
 
-Skills 和插件用 Antigravity 自己的 `skills.json`、`plugins.json` 共享（`share.rs`），里面登记用户原来的目录。不复制也不建链接，所以移除账号不会影响原来的文件，用户以后新增的内容也会自动出现。
+After an Antigravity update, old caches can leave the window blank. When the program files have changed, the web and GPU caches of an account are cleared the first time it is opened. They are listed in `CACHES` in `desktop.rs`. Sign-ins, settings, conversations and cookies aren't among them.
 
-MCP 没有这种登记方式，所以把选中的服务复制到账号自己的 `mcp_config.json`，密钥也一起复制，否则服务用不了。账号里已有的同名服务不会被替换。打开账号前会同步一次，用户换了密钥也能跟上。界面只拿到服务名称和类型，不拿到内容。在界面里给账号添加服务时也直接写这个文件，不用 `agy mcp add`，因为命令行参数里的密钥能被其他程序看到。
+Whether an account's window is open is read from the lock file in its data folder every 3 seconds, so it is still known after this app restarts. Windows are closed with a normal quit, never by force.
 
-账号第一次打开桌面 App 时，会沿用用户自己的主题、字号和对比度，只补上账号里没有的项。可以沿用的设置在 `share.rs` 里逐项列出；自动执行、沙箱、文件访问和权限授权不在其中，由每个账号自己决定。
+### What accounts share with the user's own setup
 
-## 登录
+- **Tools**: with another user folder, tools such as Git don't find their settings. `share_dev_config` uses environment variables to point Git, npm, Cargo, Rustup, Go and Gradle to the real locations. `share_ssh` creates a link to `~/.ssh` in the account's folder.
+- **Git identity**: an account can have its own Git name, email address and SSH key (`git.rs`). Before it is opened, `account.gitconfig` is written to its folder. That file includes the user's own Git settings first and then overrides these values, and `GIT_CONFIG_GLOBAL` points to it. If the chosen key doesn't exist, the account isn't opened, so that nothing is pushed with another key.
+- **Skills and plugins** use Antigravity's own `skills.json` and `plugins.json` (`share.rs`), which list the user's original folders. Nothing is copied or linked. Removing an account doesn't affect the originals, and things the user adds later show up by themselves.
+- **MCP** has no such list, so the chosen servers are copied to the account's own `mcp_config.json`, including their keys, because they don't work without them. A server of the same name that the account already has isn't replaced. The copies are updated before each opening, so changed keys are picked up. The interface only gets the names and types of servers, never their content. Servers added in the interface are also written to this file directly. `agy mcp add` isn't used, because other programs can read keys from its command line.
+- **Appearance**: the first time an account opens the desktop app, it takes over the user's theme, font size and contrast where the account has no value of its own. `share.rs` lists each setting that may be taken over. Automatic execution, the sandbox, file access and permissions aren't among them. Each account decides about those itself.
 
-- **登录 Google**（`signin.rs`）：运行 `agy login --no-browser`，取出链接交给用户，再把授权码传回 `agy`。一个链接只能用一次，失败后要重新开始。
-- **使用本机登录**（`local.rs`）：按 `agy` 自己的查找顺序读取当前登录，原样写入账号目录，并沿用本机的 `installation_id`。
-- **桌面 App**（`desktop.rs`）：它和 `agy` 的登录格式相同、文件名不同。首次打开时复制一份，之后由 App 自己维护；在本软件里重新登录会清掉这份，下次打开重新复制。
+## Signing in
 
-新账号的目录带有 `.pending-sign-in` 标记，确认登录成功后才去掉。带标记的目录会在失败、取消或下次启动时删除。添加时可以填这个账号自己的代理，从第一次运行 `agy` 起就用它；代理里可能有密码，账号加好之前只放在内存里（`Store::new_proxies`）。
+- **Sign in with Google** (`signin.rs`): runs `agy login --no-browser`, gives the link to the user and passes the authorization code back to `agy`. A link only works once. After a failure, the user has to start again.
+- **Use this computer's sign-in** (`local.rs`): finds the current sign-in in the same order as `agy`, writes it unchanged to the account's folder, and keeps this computer's `installation_id`.
+- **Desktop app** (`desktop.rs`): its sign-in has the same format as `agy`'s but another file name. It is copied when the app is first opened, and the app looks after it from then on. Signing in again here deletes that copy, and the next opening makes a new one.
 
-`agy` 的报错在 `agy.rs` 的 `classify` 里归类。显示给用户的详情会先去掉邮箱、链接参数和像凭据的内容，因为用户会把它贴到 issue 里。
+The folder of a new account has a `.pending-sign-in` marker until the sign-in is confirmed. Folders with the marker are deleted after a failure, a cancellation or the next start. An account can get its own proxy while it is added, which is used from the first run of `agy`. A proxy can contain a password, so it is only kept in memory until the account is complete (`Store::new_proxies`).
 
-## 额度
+`classify` in `agy.rs` sorts `agy`'s errors. Email addresses, link parameters and anything that looks like a credential are removed from the details users see, because users paste them into issues.
 
-在账号目录里运行 `agy usage --json`。查额度、套餐、AI 点数和模型列表时，不让 `agy` 启动其他程序（`alone.rs`），否则每次都会启动账号的 MCP 服务，[做法和原因](notes/implemented/2026-12-25-checks-without-mcp.md)另有记录。各账号依次查询，在用的默认每 15 分钟一次，没在用的每 4 小时一次，减少对 Google 的请求。算“在用”的有：上次查询后有过新的回答、有任务在运行、开着桌面 App、24 小时内打开过它在 WSL 或 SSH 上的项目。用户自己的 `agy` 可能登录着其中一个账号，软件不去读是哪个，所以它有新回答时所有账号都算在用。用户正看着主窗口或托盘面板时，到时间的账号都会查。有没有新回答看 `agy` 的对话列表里最后的时间，不看文件时间，因为查额度本身也会改动那个文件。任务结束后很快再查一次它的账号，两次至少相隔 3 分钟。断网时如果登录正好要续期，`agy` 的回答和没登录一样，所以它说没登录时，再用 `agy login --status` 分辨，断网不算退出登录。已退出登录、被停用或需要验证的账号不再自动查询；登录文件还在的，软件每次启动后再查一次。
+## Quota
 
-额度低于设置的两档（默认 25% 和 10%）时各提醒一次，恢复后再提醒一次（`alerts.rs`）。还没偏低，但按最近的速度会明显早于重置用完时，也提前提醒一次：5 小时额度至少早 30 分钟，每周额度至少早 12 小时。提醒过的档位和重置时间存在账号里，重启后不重复；重置时间变化超过两小时才算新的周期。Google 有时会提前把每周额度补满，重置时间不变：剩余比上次多出 5% 以上时算作补满（`history.rs`），提醒一次，“本周额度”从那时算起。账号退出登录、登录成别的 Google 账号、被停用、需要验证或所在地区不可用时也提醒一次，恢复之前不重复；断网之类的失败不算账号的问题。通知不经过 Tauri 的插件，因为它在桌面端不支持点击后打开窗口。每条通知都带着它说的是哪个任务、账号或项目（`core.rs` 的 `Goal`），点击后由 `window.rs` 的 `reach` 转过去：任务先找终端，找不到再打开对话。
+### Checking
 
-额度不足时可以把项目换到另一个账号（`switch.rs`），默认关闭，[规则和原因](notes/implemented/2026-12-23-switch-account-when-empty.md)另有记录。
+Quota is read with `agy usage --json` in the account's folder. While quota, plan, AI credits and the list of models are read, `agy` can't start other programs (`alone.rs`). Otherwise it would start the account's MCP servers each time ([how and why](notes/implemented/2026-12-25-checks-without-mcp.md), in Chinese).
 
-`agy usage` 不返回套餐，所以查到额度后再用 `agy acp` 登录一次来读取，每个账号每天最多一次，不向模型发送内容。`agy` 没有给出套餐时不显示，也不猜测。
+Accounts are checked one after another: every 15 minutes by default while they are in use, and every 4 hours otherwise, to send fewer requests to Google. An account counts as in use if one of these is true:
 
-## 移除账号
+- it has a new answer since the last check
+- a task is running
+- its desktop app is open
+- one of its projects in WSL or over SSH was opened within 24 hours
 
-先给目录改名；仍有程序占用时改名会失败，此时什么都不删。随后删除 SSH 链接、登录文件和桌面 App 的窗口数据，其余内容移到回收站。
+The user's own `agy` may be signed in to one of the accounts. The app doesn't read which one, so all accounts count as in use when it has a new answer. While the user looks at the main window or the tray panel, every account that is due is checked. New answers are found by the last time in `agy`'s list of conversations, not by the time of the file, because a quota check changes that file too.
 
-## 代码
+An account is checked again soon after one of its tasks ends, but at least 3 minutes after the last check. If a sign-in has to be renewed while offline, `agy` answers as if it were signed out. `agy login --status` then tells the two apart, and being offline doesn't count as signed out. Accounts that are signed out, suspended or need verification are no longer checked automatically. If their sign-in file still exists, they are checked once after each start of the app.
 
-仓库用 npm workspaces 管理，每个部分是一个独立的项目：
+`agy usage` doesn't include the plan. After a quota check it is read by signing in once with `agy acp`, at most once a day for each account, without sending anything to a model. If `agy` doesn't name a plan, none is shown or guessed.
 
-| 位置 | 内容 |
+### Notifications
+
+There is one notification at each of the two levels in the settings (25% and 10% by default), and one when quota is back (`alerts.rs`). There is also an early one if quota isn't low yet but will run out well before the reset at the recent pace: at least 30 minutes early for the 5-hour quota, and 12 hours for the weekly one. Levels and reset times that were announced are stored with the account, so nothing repeats after a restart. A reset time has to move by more than two hours to count as a new period.
+
+Google sometimes refills the weekly quota early without changing the reset time. If more than 5% has been added since the last check, it counts as refilled (`history.rs`). This is announced once, and "Quota week" starts from then.
+
+There is also one notification when an account is signed out, signed in to another Google account, suspended, in need of verification or in an unsupported region, and none again until that is solved. Failures such as being offline aren't problems of the account.
+
+Notifications don't use Tauri's plugin, because on the desktop it can't open a window on a click. Each one carries the task, account or project it is about (`Goal` in `core.rs`), and `reach` in `window.rs` goes there. For a task it looks for the terminal first, and otherwise opens the conversation.
+
+### Switching accounts
+
+When quota runs out, a project can move to another account (`switch.rs`). This is off by default ([rules and reasons](notes/implemented/2026-12-23-switch-account-when-empty.md), in Chinese).
+
+## Removing an account
+
+The folder is renamed first. That fails while a program is using it, and then nothing is deleted. After that, the SSH link, the sign-in files and the desktop app's window data are deleted, and the rest goes to the recycle bin.
+
+## Texts and languages
+
+All texts are in JSON files, one for each language. [glossary.md](glossary.md) says where they are, which words to use and how to add a language. `apps/desktop/src/i18n.ts` and `crates/core/src/lang.rs` choose the language in the same way: the one in the settings, otherwise the system's. For Chinese, the script counts more than the region. Missing texts are shown in English. `apps/desktop/scripts/locales.mjs` checks all files during `npm run build`.
+
+`lang::text` reads the settings, so the store must not be locked when it is called.
+
+## Code
+
+The repository uses npm workspaces, and each part is a project of its own:
+
+| Location | Content |
 |---|---|
-| `apps/desktop` | 桌面软件：`src` 是界面，`src-tauri` 是窗口、托盘、通知和给界面的命令 |
-| `crates/core` | 不需要窗口的后端代码：账号、额度、登录、打开项目和桌面 App、换账号、任务。发通知和打开网页通过 `core.rs` 里的 `Host` 交给桌面端。不依赖 Tauri，CI 会检查 |
-| `crates/cli` | 命令行程序的全部代码，只依赖 `crates/core`。`src-tauri/src/bin` 里只有一个入口，这样 Tauri 会把它和主程序一起放进安装包 |
-| `packages/ui` | 界面组件和颜色、字体等数值，规则见 [design.md](design.md)。不调用后端，也不知道账号、项目和额度。样式和变量的名称都以 `ui-` 开头 |
-| `apps/gallery` | 组件预览页，在浏览器里查看，不随软件发布 |
-| `apps/vscode` | VS Code 扩展，只调用命令行程序，不读取账号文件夹，也不联网 |
+| `apps/desktop` | The desktop app: `src` is the interface, `src-tauri` has the windows, tray, notifications and the commands for the interface |
+| `crates/core` | Backend code that needs no window: accounts, quota, sign-in, opening projects and the desktop app, switching, tasks. Notifications and web pages go to the desktop app through `Host` in `core.rs`. It doesn't depend on Tauri, which CI checks |
+| `crates/cli` | All of the command line, which only depends on `crates/core`. `src-tauri/src/bin` only has an entry point, so that Tauri puts it into the installers with the main program |
+| `packages/ui` | Components and values such as colors and fonts, see [design.md](design.md) (in Chinese). It doesn't call the backend and knows nothing about accounts, projects or quota. Names of styles and variables start with `ui-` |
+| `apps/gallery` | Shows the components in a browser. Not part of the app |
+| `apps/vscode` | The VS Code extension. It only runs the command line, doesn't read account folders and doesn't go online |
 
-下面的路径从 `apps/desktop` 算起。没写目录的 `.rs` 文件大多在 `crates/core/src`；`hotkey.rs`、`lib.rs`、`news.rs`、`notify.rs`、`shortcut.rs`、`tray.rs` 和 `window.rs` 在 `src-tauri/src`。`store.rs` 两边都有。
+Paths below start at `apps/desktop`. `.rs` files without a folder are mostly in `crates/core/src`. `hotkey.rs`, `lib.rs`, `news.rs`, `notify.rs`, `shortcut.rs`, `tray.rs` and `window.rs` are in `src-tauri/src`. There is a `store.rs` in both.
 
-| 文件 | 职责 |
+| File | Purpose |
 |---|---|
-| `store.rs` | 核心里的读写 `state.json`，每次改动后通知监听者，不知道窗口和托盘。桌面端的把通知接到界面和托盘，并保存只有窗口需要的状态 |
-| `alerts.rs`、`lang.rs` | 额度提醒，以及托盘和通知的文字语言 |
-| `agy.rs` | 查找和运行 `agy`，把它的报错归类。`agy models` 要等约 10 秒，所以结果存在账号文件夹的 `models.json`，每天最多查一次。打开项目时，7 天内的列表里有选好的模型就直接打开，没有才重新查。换套餐或重新登录后删掉这个文件 |
-| `alone.rs` | 让一个程序不能启动其他程序，查额度时用 |
-| `news.rs` | 打开了“检查更新”时，每天各看一次最新的价格表和 `agy` 的最新版本，不发送任何用户信息。`agy` 的版本号取自 GitHub 发布页的跳转地址。它几乎每天都有新版，所以前两段数字变了才在窗口里提示，其余只写在设置里 |
-| `accounts.rs` | 账号的增删改和额度刷新 |
-| `launch.rs` | 在各系统的终端里打开项目。也能只打开终端：不改用户主目录和其他变量，只在账号有自己的 Git 身份时，让 Git 使用账号目录里的 `terminal.gitconfig`，它总是先引入用户自己的配置。Windows 上装了 PowerShell 7 时可以选它；两个版本给程序传参数时加引号的方式不同，所以命令行由这里写好，用 `--%` 原样传给 `agy`。`agy` 继续对话时会改用账号的默认模型，也就是上次在任何地方选的那个，所以项目没有指定模型或推理强度时，这里用 `--model` 沿用最后一次回答的模型。由两个模型配合的对话（Orchestrator）除外，因为记录里看不出是哪一组 |
-| `desktop.rs`、`hub.rs` | 打开桌面 App，核对它登录的账号 |
-| `share.rs` | 共享 Skills、插件和 MCP 服务，沿用外观设置。打开账号前更新共享的 MCP 服务；配置文件读不了时用原来的，只提示哪里要改 |
-| `jsonc.rs` | 读写 `agy` 的设置文件。它允许注释、多余的逗号和开头的 BOM，这里也一样（用 1.5.28 和 1.6.4 逐种写法对照过）。改动时保留注释、顺序和空格。错误说明里不带文件内容，因为可能有密钥 |
-| `switch.rs` | 额度不足时，把项目和最近的对话换到另一个账号。两边都继续过同一个对话时，两份都保留 |
-| `search.rs` | 搜索所有账号在终端里的对话，只读 agy 的对话列表和对话记录。工具返回的内容不搜索，先看行首的类型，不是消息就不解析。最多同时读 4 个对话。同一处发起新的搜索时，旧的提前结束 |
-| `talks.rs` | 列出所有账号在终端和桌面 App 里的对话，读取内容和上下文占用。占用来自对话数据库 `gen_metadata` 最后一行的 1.9.10.1（已用）和 1.9.10.4（上限），官方没有说明，格式不符时不显示。1.9.10.3 是各部分的名称和 token，加起来和已用的差得多时也不显示。全部规则超过 20,000 token 时，`agy` 会省略最大的几个文件，只在发给模型的规则末尾列出路径；这段文字在同一行的 1.16（名称是 `user_rules`），从那里读出省略了哪些。一次调用几个工具时，记录里的结果按调用的顺序排列，据此标出失败的步骤。在 Antigravity 里归档的对话记在 `annotations/<ID>.pbtxt` 的 `archived:true`，对话列表里没有；只读取，不改动。列出对话时每 10 秒看一次，数据库文件的大小和修改时间没变就沿用上次读到的占用，不再打开 |
-| `awake.rs` | 任务运行时不让电脑自动睡眠，默认关闭。只阻止“一段时间没人用就睡眠”，屏幕照常关闭和锁定，手动睡眠和合上盖子也照常：Windows 用 `PowerSetRequest`，macOS 用自带的 `caffeinate -i`，Linux 请求桌面环境（先试 GNOME 的接口，再试 KDE、XFCE 等用的 `org.freedesktop.PowerManagement`）。不直接找 systemd，因为它可能弹出密码框，还会把合盖睡眠一起挡住。软件退出或崩溃后，系统自己取消请求。等用户确认的任务不算，一小时内没有保存过任何东西的也不算，免得一个卡住的任务让电脑一直醒着 |
-| `tasks.rs` | 每 3 秒读取所有账号的对话状态，列出正在运行、等待确认和已结束的任务。最后一步是错误（`steps` 表的类型 17）时，标为出错停止并显示 agy 给的原因。对话没有被 agy 打开（`presence/<编号>.lock` 没有上锁）时，即使列表写着“正在运行”也不算。agy 回答之后，命令、定时和子代理还会在后台继续，这时列表里的 `status` 已经是空闲，所以还要看同一张表的 `not_fully_idle`，开发服务器之类打算一直开着的不算在内；换账号和对话页用同样的判断。在等什么，从 `steps` 表里状态为 2 的步骤和子代理自己的对话里读。子代理要用户确认时，也算任务在等。通知默认关闭 |
-| `again.rs` | 记下终端里开着的对话，电脑或软件重启后在任务页提供继续，[规则和原因](notes/implemented/2026-12-24-open-again-after-restart.md)另有记录 |
-| `focus.rs` | 转到任务所在的终端。Windows 先查出哪个程序锁着这个对话，再让本软件的另一个进程进入它的控制台，在标题末尾短暂加上看不见的标记，按标记找到标签页；查不到时才按打开时的标题找。macOS 按 agy 所在的 tty 查找，Linux 没有通用办法 |
-| `health.rs` | 检查账号需要的东西是否齐全：登录文件、文件夹、代理、密钥。只看本机，不联系 Google，也不读取登录内容 |
-| `history.rs` | 把每次查到的额度记在账号文件夹的 `quota-history.jsonl`，保留 30 天，并估计最近的速度和会不会在重置前用完。界面上的预测曲线也用这个速度，见 `src/limits.ts` |
-| `crates/cli` | 命令行程序：只读取保存的额度，并用 `usage.rs` 和 `tasks.rs` 读取用量和任务；打开项目时把编号交给主程序，由它检查和打开 |
-| `rules.rs` | 读写规则文件：项目文件夹里的 `AGENTS.md`，或账号自己的 `.gemini/AGENTS.md`，没有时用已有的 `GEMINI.md`。保存前比对内容，被别人改过就不覆盖。`agy` 只读取每个文件的前 24,000 字节，超出时从那一行起全部丢掉，`src/rules.ts` 用同样的规则在编辑时提示 |
-| `agents.rs` | 列出项目和账号里的自定义 agent，只读文件开头的名称和说明。规则和 `agy` 一致：从项目文件夹找到仓库根目录，再找账号的 `.gemini` |
-| `leftovers.rs` | `agy` 删除对话时只删数据库，`brain` 里的完整记录和文件会留下，由这里删除。删除前把 token 数写进账号文件夹的 `usage-of-deleted.jsonl`，不含标题和内容，这样用量不会变。以前留下的只有在列表里没有、数据库和压缩前的原件都不在、没有打开、一天内没有改动时才算，用户确认后才删 |
-| `messages.rs` | 用户保存的第一句话，全部项目通用或只属于一个项目，也写进备份。只填进对话框，从不自动发送 |
-| `plugins.rs` | 找出插件会自动运行的命令：`hooks.json`、`mcp_config.json`、`mcp.json` 和 `sidecars`。名称不分大小写，重复的也都列出，和 `agy` 读取时一样。`agy plugin install` 装完就启用，所以带命令的插件由这里先关掉，用户看过命令再启用。重装时内容没变、原来已启用的不再问 |
-| `permissions.rs` | 账号在终端里的权限规则：读写账号自己的 `.gemini/antigravity-cli/settings.json` 里的 `permissions`。每次改动前重新读取，其他设置和不认识的规则原样保留，读不懂的文件不覆盖 |
-| `command_rules.rs` | Windows 上 `agy` 拿命令规则和整行命令比较，`git push` 拦不住 `git push origin`。这里把用户写的命令换成能起作用的 `regex:`，显示时再换回来。禁止和先询问在整行里找这个命令，允许只接受不会再运行其他命令的一行 |
-| `remote.rs` | 在 WSL 或 SSH 上打开项目：生成在那边运行的脚本，账号文件夹在那边的 `~/.antigravity-agent/accounts`，启动前核对登录的邮箱，不复制登录 |
-| `commits.rs` | 用用户自己的 git 读取项目最近的提交、每次提交的改动和还没提交的改动，只读，并关掉仓库配置里会启动其他程序的选项。比较磁盘上的文件时 git 会运行仓库指定的过滤器，所以先读出名称再逐个清空，读不出来就不比较 |
-| `copies.rs` | 项目的工作副本：在仓库旁边的 `<仓库>.copies/<名称>` 里建 Git worktree，不改动项目自己的文件和分支。分支可以新建，也可以用已有的：这台电脑上的直接使用，只在服务器上的先建一个跟踪它的本地分支，不会自己运行 `git fetch`。只列出和移除这个文件夹里的副本，用户自己建的 worktree 不管。Ubuntu 22.04 自带的是 Git 2.34，所以不能用更新的选项，例如 `git worktree list -z`。为副本新建了哪个分支，记在 Git 给这个 worktree 的文件夹里的 `antigravity-agent-branch`，移除副本时只删除这个分支，原来就有的保留；没有这个文件的旧副本按文件夹名判断，读不出来就不删分支。有没提交的文件，或要删除的分支上有别处都没有的提交时，要用户确认才移除；git 查不出来时也当作有。Git 遇到用过子模块的 worktree 一律不肯移除，因为它不检查里面；所以由这里检查子模块有没有服务器和项目自己那份里都没有的提交、暂存或没提交的文件，都没有才用 `--force` 移除，有就当作只在那里的改动。在 Windows 上，移除前先删掉副本里的目录联接（junction，例如 `npm link` 建的），因为 Git for Windows 2.54 之前会跟着它删掉别处的文件，之后的版本则会把它留在磁盘上。`> NUL` 这类 Windows 保留的名称，以及以点或空格结尾的名称，Git 也删不掉，同样先由这里删除。Git for Windows 默认只处理 260 个字符以内的路径，更长的新文件既看不到也删不掉，所以检查和移除时打开 `core.longpaths`；有文件夹 Git 打不开时，算作查不出来。新建副本时沿用用户的设置，因为路径超长的副本虽然建得出来，用户自己的 Git 和 `agy` 却提交不了（2.34 和 2.55 实测）；建不成时，刚建的分支也会删除。新副本会带上 `.worktreeinclude` 里列出、同时被 Git 忽略的文件，这个约定和其他工具相同。`agy` 只在对话开始时的文件夹里执行命令，文件夹不在了就全部失败（1.6.3、1.6.4 实测，`--add-dir` 也没用），所以副本移除后可以在原处重建：分支还在就用它，正在别处使用就从它新建一个，已经删除就从项目当前的提交新建。原来是哪个分支，看对话数据库 `trajectory_metadata_blob` 的 1.4，那是对话开始时的分支，读不到就用文件夹名。界面里 `talks.ts` 的 `projectOf` 用同样的规则，把副本里的对话和用量算给项目 |
-| `usage.rs` | 按账号、对话、文件夹和模型统计对话记录里的 token；换账号时复制的对话只算一次。子代理各有自己的对话，用量算到最初启动它的对话里。在网页界面里从一个对话分出新对话时，`agy` 会把之前的记录一起复制过去，所以步骤、时间、模型和 token 数都相同、又早于新对话开始时间的回答算复制的，只在原对话里算一次。开始时间来自对话数据库的 `trajectory_metadata_blob`。侧边提问也是单独的对话，但不在 `agy` 的列表里，用量算到提问时所在的对话。移除账号时，如果用户选择保留用量，就把它的 token 数、时间、模型和文件夹写进软件数据目录下的 `removed-accounts`，格式和账号里的 `usage-of-deleted.jsonl` 相同，不记录是哪个账号，统计时合成一项。首字等待和速度来自对话数据库 `steps` 表的 `metadata`：字段 1、6、7 分别是发出请求、收到首字和回答完成的时间，用步骤编号和记录对应，请求时间和记录相差超过 2 秒的不算；只读本软件账号的数据库，因为读取会在旁边留下 `-wal` 和 `-shm` 文件。读过的记录按文件大小和修改时间留在内存里，没有变化就不再读。用户打开后，也统计 T3 Code、Orca 和用户自己的 Antigravity 里的对话，各算一项，因为记录里没有写是哪个 Google 账号；折算费用的单价和汇率在 `crates/core/src/prices.json`，界面和命令行共用。打开了“检查更新”时，软件每天从 GitHub 上的 master 读一次这个文件，日期更新才采用，所以改价格不用等发版：改完数值，把 `checked` 改成当天，合并即可 |
-| `git.rs` | 账号自己的 Git 身份和 SSH 密钥 |
-| `signin.rs`、`local.rs` | 两种登录方式 |
-| `window.rs` | 主窗口、置顶小窗（`Mini.tsx`）和托盘面板（`Panel.tsx`）。Linux 的托盘图标不报告点击，所以只有菜单。主窗口收到托盘 60 秒后释放，再次打开时重建；正在登录或有弹出窗口时不释放 |
-| `src/App.tsx`、`src/shell.ts` | 主窗口的外框：侧边栏、当前页面、消息和快捷键。状态来自后端的 `state` 事件，各页面用 `useShell` 读取 |
-| `src/app.css` | 依次引入 `base.css`（整个窗口的基础样式）、`packages/ui` 的样式和 `parts.css`（各页面需要、组件库没有的样式）。颜色和字体只用 `--ui-` 开头的变量 |
-| `src/pages/` | 每个页面一个文件，`Page` 类型列出所有页面 |
-| `src/quota.ts`、`src/format.ts` | 额度高低的判断，以及 token 和费用的合计与显示，所有页面共用 |
+| `store.rs` | In the core: reads and writes `state.json` and tells listeners about changes, without knowing about windows or the tray. In the desktop app: passes these on to the interface and the tray, and holds state only windows need |
+| `alerts.rs` | Quota and account notifications |
+| `lang.rs` | Texts outside the window |
+| `agy.rs` | Finds and runs `agy` and sorts its errors. `agy models` takes about 10 seconds, so its result is stored in `models.json` in the account's folder and read at most once a day. A project opens right away if its model is in a list from the last 7 days. The file is deleted after a change of plan or a new sign-in |
+| `alone.rs` | Keeps a program from starting others, for quota checks |
+| `news.rs` | With "Check for new versions every day" on, looks once a day for new prices and the latest version of `agy`, without sending any user data. The version comes from the redirect of GitHub's release page. `agy` has a new version almost daily, so the window only mentions it when one of the first two numbers changes. Settings always show it |
+| `accounts.rs` | Adds, changes, removes and checks accounts |
+| `launch.rs` | Opens projects in a terminal on each system, see [below](#opening-projects-launchrs) |
+| `desktop.rs`, `hub.rs` | Open the desktop app and check its account |
+| `share.rs` | Shares Skills, plugins and MCP servers and takes over the appearance. Updates shared MCP servers before an account opens. If the file can't be read, the old servers stay and the user is told what to fix |
+| `jsonc.rs` | Reads and writes `agy`'s settings files. Like `agy`, it accepts comments, extra commas and a BOM (each compared with 1.5.28 and 1.6.4). Changes keep comments, order and spaces. Errors never quote the file, which may contain keys |
+| `switch.rs` | Moves a project and its last conversation to another account when quota runs out. If both accounts continued the same conversation, both versions are kept |
+| `search.rs` | Searches the terminal conversations of all accounts, reading only `agy`'s list and transcripts. What tools return isn't searched: the type at the start of a line is read first, and anything but a message isn't parsed. Reads up to 4 conversations at once. A new search from the same place ends the old one |
+| `talks.rs` | Lists and reads conversations, see [below](#conversations-talksrs) |
+| `tasks.rs` | Follows tasks, see [below](#tasks-tasksrs) |
+| `awake.rs` | Keeps the computer awake, see [below](#keeping-the-computer-awake-awakers) |
+| `again.rs` | Remembers which conversations are open in terminals and offers to continue them after a restart ([rules and reasons](notes/implemented/2026-12-24-open-again-after-restart.md), in Chinese) |
+| `focus.rs` | Goes to the terminal of a task, see [below](#finding-a-terminal-focusrs) |
+| `health.rs` | Checks whether an account has what it needs: sign-in file, folders, proxy, keys. Only looks at this computer, doesn't contact Google and doesn't read the sign-in |
+| `history.rs` | Stores each quota check in `quota-history.jsonl` in the account's folder for 30 days, and estimates the recent pace and whether quota lasts until the reset. The forecast in the interface uses the same pace, see `src/limits.ts` |
+| `crates/cli` | The command line. Only reads stored quota, and uses `usage.rs` and `tasks.rs` for usage and tasks. To open a project it passes the ID to the main program, which checks and opens it |
+| `rules.rs` | Reads and writes rule files: `AGENTS.md` in the project's folder or `.gemini/AGENTS.md` of the account, or an existing `GEMINI.md` if there is none. Compares the content before saving and doesn't overwrite changes by others. `agy` only reads the first 24,000 bytes of each file and drops everything from the line that goes over. `src/rules.ts` uses the same rule to warn while editing |
+| `agents.rs` | Lists custom agents of the project and the account, reading only name and description at the start of each file. Looks in the same places as `agy`: from the project's folder up to the root of the repository, then in the account's `.gemini` |
+| `leftovers.rs` | When `agy` deletes a conversation, it only deletes the database. Transcripts and files in `brain` stay, and are deleted here. Token counts are first written to `usage-of-deleted.jsonl` in the account's folder, without titles or content, so usage doesn't change. Older leftovers only count if they aren't in the list, have neither a database nor an original, aren't open and haven't changed for a day. They are deleted after the user confirms |
+| `messages.rs` | Saved first messages, for all projects or a single one, also part of backups. They only fill in the dialog and are never sent automatically |
+| `plugins.rs` | Finds the commands a plugin runs by itself: `hooks.json`, `mcp_config.json`, `mcp.json` and `sidecars`. Like `agy`, it ignores upper and lower case in names and lists duplicates. `agy plugin install` turns a plugin on right away, so plugins with commands are turned off here until the user has seen the commands. A plugin that was on and is installed again without changes isn't asked about |
+| `permissions.rs` | The account's permission rules for the terminal: `permissions` in its `.gemini/antigravity-cli/settings.json`. The file is read again before each change, other settings and unknown rules stay as they are, and a file that can't be understood isn't overwritten |
+| `command_rules.rs` | On Windows, `agy` compares command rules with the whole command line, so `git push` doesn't stop `git push origin`. The user's command is turned into a `regex:` that works, and back when it is shown. "Never" and "Always ask first" look for the command anywhere in the line. "Allow without asking" only accepts lines that run no other command |
+| `remote.rs` | Opens projects in WSL or over SSH: creates a script that runs there, keeps account folders in `~/.antigravity-agent/accounts` there, and checks the email address before starting. Sign-ins aren't copied |
+| `commits.rs` | Reads recent commits, their changes and uncommitted changes with the user's own Git. Read-only, with every option in the repository's settings turned off that starts other programs. When Git compares files on disk, it runs filters named by the repository, so their names are read first and each one is emptied. If they can't be read, nothing is compared |
+| `copies.rs` | The project's worktrees, see [below](#worktrees-copiesrs) |
+| `usage.rs` | Counts tokens, see [below](#usage-usagers) |
+| `git.rs` | The account's own Git identity and SSH key |
+| `signin.rs`, `local.rs` | The two ways to sign in |
+| `window.rs` | The main window, the mini window (`Mini.tsx`) and the tray panel (`Panel.tsx`). Linux doesn't report clicks on tray icons, so it only has a menu. The main window is released 60 seconds after it was closed to the tray and created again when it is opened, but not during a sign-in or while a dialog is open |
+| `src/App.tsx`, `src/shell.ts` | The frame of the main window: sidebar, current page, messages and shortcuts. The state comes from the backend's `state` event, and pages read it with `useShell` |
+| `src/app.css` | Loads `base.css` (basic styles of the window), the styles of `packages/ui`, and `parts.css` (styles pages need that the components don't have). Colors and fonts only use variables that start with `--ui-` |
+| `src/pages/` | One file for each page. The `Page` type lists them all |
+| `src/quota.ts`, `src/format.ts` | Decide what counts as low quota, and add up and format tokens and costs, for all pages |
+
+## Details
+
+### Opening projects (`launch.rs`)
+
+- It can also open just a terminal. The user folder and other variables then stay as they are. Only if the account has its own Git identity does Git use `terminal.gitconfig` in the account's folder, which always includes the user's own settings first.
+- On Windows, the user can choose PowerShell 7 if it is installed. The two versions quote arguments differently, so the command line is written here and passed to `agy` unchanged with `--%`.
+- When `agy` continues a conversation, it changes to the account's default model, which is the one last chosen anywhere. If the project has no model or reasoning effort of its own, `--model` keeps the model of the last answer. Conversations with two models (Orchestrator) are an exception, because the transcript doesn't show which pair it was.
+
+### Conversations (`talks.rs`)
+
+- Lists the conversations of all accounts, in the terminal and the desktop app, and reads their content and context.
+- The context comes from the last row of `gen_metadata` in the conversation's database: 1.9.10.1 is what is used, 1.9.10.4 the limit, and 1.9.10.3 the names and tokens of the parts. None of this is documented. It isn't shown if the format doesn't match, and the parts aren't shown if their sum is far from what is used.
+- If all rules together exceed 20,000 tokens, `agy` leaves out the largest files and lists their paths at the end of the rules it sends to the model. That text is in 1.16 of the same row (named `user_rules`), and the files that were left out are read from there.
+- If several tools are called at once, the transcript lists their results in the order of the calls. Failed steps are marked accordingly.
+- Conversations archived in Antigravity have `archived:true` in `annotations/<ID>.pbtxt`. `agy`'s list doesn't say so. The file is only read.
+- The list is refreshed every 10 seconds. If the size and modification time of a database haven't changed, the last known context is used without opening it.
+
+### Tasks (`tasks.rs`)
+
+- Reads the state of all conversations every 3 seconds, and lists tasks that are running, waiting or finished. Notifications are off by default.
+- If the last step is an error (type 17 in the `steps` table), the task counts as stopped by an error, with `agy`'s reason.
+- If `agy` doesn't have the conversation open (`presence/<id>.lock` isn't locked), it doesn't count as running, even if the list says so.
+- Commands, timers and subagents can go on after `agy` has answered. `status` is idle by then, so `not_fully_idle` in the same table is read as well. Things meant to stay on, such as development servers, don't count. Switching and the Conversations page use the same check.
+- What a task is waiting for is read from steps with state 2 in the `steps` table and from the subagents' own conversations. A task also counts as waiting when one of its subagents is.
+
+### Keeping the computer awake (`awake.rs`)
+
+- Off by default. It only prevents sleep after a time without use. The screen still turns off and locks, and sleep by hand or by closing the lid still works.
+- Windows uses `PowerSetRequest`, macOS its own `caffeinate -i`. Linux asks the desktop environment: GNOME's interface first, then `org.freedesktop.PowerManagement`, which KDE, XFCE and others use. systemd isn't asked directly, because it may ask for a password and would also block sleep when the lid is closed.
+- If the app quits or crashes, the system drops the request by itself.
+- Tasks waiting for the user don't count, and neither do those that haven't saved anything for an hour, so that a stuck task doesn't keep the computer awake forever.
+
+### Finding a terminal (`focus.rs`)
+
+- Windows: finds the program that has the conversation locked, and has another process of this app join its console. That process briefly adds an invisible mark to the title, which identifies the tab. Only if this fails is the title from the opening used.
+- macOS: looks for the tty `agy` runs in.
+- Linux: there is no general way.
+
+### Worktrees (`copies.rs`)
+
+The code calls them copies, and the interface calls them worktrees.
+
+**Creating**
+
+- Git worktrees are created next to the repository in `<repository>.copies/<name>`. The project's own files and branches don't change. Only worktrees in this folder are listed and removed. Those the user made elsewhere are left alone.
+- The branch can be new or an existing one. A local branch is used directly. For one that is only on a server, a local branch that tracks it is created. `git fetch` is never run automatically.
+- Files that are listed in `.worktreeinclude` and ignored by Git are brought along. Other tools use the same convention.
+- Ubuntu 22.04 has Git 2.34, so newer options such as `git worktree list -z` can't be used.
+- The user's own `core.longpaths` applies. A worktree with very long paths could be created without it, but the user's Git and `agy` couldn't commit there (tested with 2.34 and 2.55). If creating fails, the new branch is deleted again.
+
+**Removing**
+
+- The branch created for a worktree is noted in `antigravity-agent-branch`, in Git's folder for that worktree. Only this branch is deleted, and those that existed before stay. For older worktrees without the file, the name of the folder decides. If the file can't be read, no branch is deleted.
+- The user has to confirm if there are uncommitted files, or commits on a branch about to be deleted that exist nowhere else. The same goes if Git can't tell.
+- Git refuses to remove any worktree that has used submodules, because it doesn't look inside. They are checked here for commits that neither the server nor the project's own copy has, and for stashes and uncommitted files. Only if there are none is `--force` used. Otherwise they count as work that exists only there.
+- On Windows, junctions such as those made by `npm link` are deleted first. Git for Windows before 2.54 follows them and deletes the files they lead to, and later versions leave them on disk.
+- Git can't delete names Windows reserves, such as the file `> NUL` makes, or names that end in a dot or a space. These are deleted here first too.
+- Git for Windows only handles paths of up to 260 characters by default, and neither sees nor deletes longer new files. `core.longpaths` is therefore turned on for checking and removing. If Git can't open a folder, the result counts as unknown.
+
+**Creating one again**
+
+- `agy` only runs commands in the folder where a conversation began. Without it all of them fail (tested with 1.6.3 and 1.6.4, and `--add-dir` doesn't help). A removed worktree can therefore be created again in the same place.
+- If its branch still exists, it is used. If it is in use elsewhere, a new branch starts from it. If it is gone, a new one starts from the project's current commit.
+- The original branch is in 1.4 of `trajectory_metadata_blob` in the conversation's database, as of the start of the conversation. If it can't be read, the name of the folder is used. `projectOf` in `talks.ts` uses the same rule to count a worktree's conversations and usage towards the project.
+
+### Usage (`usage.rs`)
+
+**What is counted**
+
+- Counts the tokens in transcripts by account, conversation, folder and model. A conversation that was copied when switching accounts only counts once.
+- Subagents have their own conversations. Their usage counts towards the conversation that first started them. Side questions are separate conversations too, but not in `agy`'s list. They count towards the conversation in which they were asked.
+- When a conversation is forked in the web interface, `agy` copies the earlier transcript. Answers with the same step, time, model and tokens that are older than the start of the new conversation count as copied, and only count for the original. The start comes from `trajectory_metadata_blob`.
+- When an account is removed and the user keeps its usage, its token counts, times, models and folders go to `removed-accounts` in the app's data folder, in the format of `usage-of-deleted.jsonl`. It isn't recorded which account it was, and all of them are shown as one entry.
+- If the user turns it on, conversations in T3 Code, Orca and the user's own Antigravity are counted too, each as one entry, because their transcripts don't say which Google account was used.
+
+**Speed**
+
+- The time to the first token and the speed come from `metadata` in the `steps` table: fields 1, 6 and 7 are when the request was sent, the first token arrived and the answer was complete. They are matched to the transcript by step number, and left out if the request times differ by more than 2 seconds.
+- Only databases of this app's accounts are read, because reading leaves `-wal` and `-shm` files next to them.
+- Transcripts that were read stay in memory with their size and modification time, and aren't read again until they change.
+
+**Prices**
+
+- Prices and the exchange rate are in `crates/core/src/prices.json`, for both the interface and the command line. With "Check for new versions every day" on, the app reads this file from GitHub's master branch once a day and uses it if its date is newer. Prices can therefore change without a release: edit the values, set `checked` to the current day, and merge.

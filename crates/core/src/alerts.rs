@@ -6,7 +6,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::core::{Core, Goal};
-use crate::lang::pick;
+use crate::lang;
 use crate::model::{Account, Quota, QuotaBucket};
 
 /// The shortest limit lasts five hours, so a reset moves its time by more than
@@ -114,33 +114,13 @@ pub fn update(
 }
 
 /// The problems only the user can solve, and what the notification says about them.
-fn told_about(code: &str) -> Option<[&'static str; 3]> {
+fn told_about(code: &str) -> Option<&'static str> {
     Some(match code {
-        "signed_out" => [
-            "Signed out. Sign in again to keep using it.",
-            "已退出登录，重新登录后可以继续使用。",
-            "已登出，重新登入後可以繼續使用。",
-        ],
-        "wrong_account" => [
-            "agy is signed in with another Google account. Sign in again to keep using this one.",
-            "agy 登录的是另一个 Google 账号，重新登录后可以继续使用这个账号。",
-            "agy 登入的是另一個 Google 帳號，重新登入後可以繼續使用這個帳號。",
-        ],
-        "blocked" => [
-            "Google has suspended Antigravity access for this account.",
-            "Google 已停用这个账号的 Antigravity 权限。",
-            "Google 已停用這個帳號的 Antigravity 權限。",
-        ],
-        "verify" => [
-            "Google wants you to verify this account.",
-            "Google 要求验证这个账号。",
-            "Google 要求驗證這個帳號。",
-        ],
-        "region" => [
-            "Antigravity isn't available in this location.",
-            "当前地区不能使用 Antigravity。",
-            "目前地區無法使用 Antigravity。",
-        ],
+        "signed_out" => "problem.signed_out",
+        "wrong_account" => "problem.wrong_account",
+        "blocked" => "problem.blocked",
+        "verify" => "problem.verify",
+        "region" => "problem.region",
         _ => return None,
     })
 }
@@ -160,21 +140,13 @@ pub fn is_new_problem(account: &mut Account) -> bool {
 }
 
 pub fn show_problem(app: &Core, account: &Account) {
-    let texts = account.problem.as_ref().and_then(|p| told_about(&p.code));
-    let Some(texts) = texts else { return };
-    let name = &account.name;
-    let title = pick(
-        app,
-        [
-            format!("{name} needs your attention"),
-            format!("{name} 需要处理"),
-            format!("{name} 需要處理"),
-        ],
-    );
+    let about = account.problem.as_ref().and_then(|p| told_about(&p.code));
+    let Some(about) = about else { return };
+    let title = lang::text(app, "alert.attention", &[("name", &account.name)]);
     let goal = Goal::Account {
         id: account.id.clone(),
     };
-    app.host().notify(title, pick(app, texts).to_owned(), goal);
+    app.host().notify(title, lang::text(app, about, &[]), goal);
 }
 
 fn same_period(before: Option<&str>, after: Option<&str>) -> bool {
@@ -209,80 +181,48 @@ impl News {
 }
 
 fn text(news: &News, app: &Core) -> String {
-    let window = match news.window.as_str() {
-        "weekly" => pick(app, ["weekly", "每周", "每週"]),
-        "5h" => pick(app, ["5-hour", "5 小时", "5 小時"]),
-        _ => "",
+    let group = [("group", news.group.as_str())];
+    let name = match news.window.as_str() {
+        "weekly" => lang::text(app, "alert.weekly", &group),
+        "5h" => lang::text(app, "alert.five_hour", &group),
+        _ => news.group.clone(),
     };
-    let name = format!("{} {window}", news.group);
     let name = name.trim();
     // Rounded down, like in the window.
-    let left = (news.left * 100.0).floor();
+    let left = (news.left * 100.0).floor().to_string();
     if let Some(at) = news.runs_out {
         let seconds =
             i64::try_from(at).unwrap_or(i64::MAX) - OffsetDateTime::now_utc().unix_timestamp();
         let time = span(app, (seconds / 60).max(1));
-        return pick(
-            app,
-            [
-                format!("{name}: {left}% left, used up in about {time} at this pace"),
-                format!("{name}：剩余 {left}%，按最近的速度约 {time}后用完"),
-                format!("{name}：剩餘 {left}%，按最近的速度約 {time}後用完"),
-            ],
-        );
+        let values = [("name", name), ("left", &left), ("time", &time)];
+        return lang::text(app, "alert.runs_out", &values);
     }
     let wait = (!news.recovered)
         .then(|| news.resets_at.as_deref().and_then(parse))
         .flatten()
         .map(|at| (at - OffsetDateTime::now_utc()).whole_minutes())
         .filter(|minutes| *minutes > 0)
-        .map(|minutes| wait(app, minutes))
-        .unwrap_or_default();
-    pick(
-        app,
-        [
-            format!("{name}: {left}% left{wait}"),
-            format!("{name}：剩余 {left}%{wait}"),
-            format!("{name}：剩餘 {left}%{wait}"),
-        ],
-    )
+        .map(|minutes| span(app, minutes));
+    match wait {
+        Some(time) => {
+            let values = [("name", name), ("left", &left), ("time", &time)];
+            lang::text(app, "alert.left_resets", &values)
+        }
+        None => lang::text(app, "alert.left", &[("name", name), ("left", &left)]),
+    }
 }
 
 /// Such as "3 h".
 fn span(app: &Core, minutes: i64) -> String {
     let (days, hours) = (minutes / 1440, minutes / 60);
-    let [en, cn, tw] = if days > 0 {
-        [
-            format!("{days} d"),
-            format!("{days} 天"),
-            format!("{days} 天"),
-        ]
+    let (key, n) = if days > 0 {
+        ("alert.days", days)
     } else if hours > 0 {
-        [
-            format!("{hours} h"),
-            format!("{hours} 小时"),
-            format!("{hours} 小時"),
-        ]
+        ("alert.hours", hours)
     } else {
-        [
-            format!("{minutes} min"),
-            format!("{minutes} 分钟"),
-            format!("{minutes} 分鐘"),
-        ]
+        ("alert.minutes", minutes)
     };
-    pick(app, [en, cn, tw])
-}
-
-fn wait(app: &Core, minutes: i64) -> String {
-    let time = span(app, minutes);
-    pick(
-        app,
-        [
-            format!(", resets in {time}"),
-            format!("，{time}后重置"),
-            format!("，{time}後重置"),
-        ],
-    )
+    lang::text(app, key, &[("n", &n.to_string())])
 }
 
 /// One notification for everything new about the account.
@@ -290,57 +230,22 @@ pub fn show(app: &Core, account: &Account, news: &[News]) {
     if news.is_empty() {
         return;
     }
-    let name = &account.name;
     let recovered = news.iter().all(|n| n.recovered);
     // Otherwise something is low already, which matters more.
     let early = news.iter().all(|n| n.runs_out.is_some());
     let title = if early {
-        pick(
-            app,
-            [
-                format!("{name} may run out before the reset"),
-                format!("{name} 的额度可能撑不到重置"),
-                format!("{name} 的額度可能撐不到重設"),
-            ],
-        )
+        "alert.may_run_out"
     } else if news.iter().all(|n| n.refilled) {
-        pick(
-            app,
-            [
-                format!("{name}: quota given back early"),
-                format!("{name} 的额度提前恢复了"),
-                format!("{name} 的額度提前恢復了"),
-            ],
-        )
+        "alert.refilled"
     } else if recovered && account.alerts.iter().any(|alert| alert.level > 0) {
         // Something else is still low, so don't promise that it works again.
-        pick(
-            app,
-            [
-                format!("{name}: some quota is back"),
-                format!("{name} 的部分额度已恢复"),
-                format!("{name} 的部分額度已恢復"),
-            ],
-        )
+        "alert.partly_back"
     } else if recovered {
-        pick(
-            app,
-            [
-                format!("{name} can be used again"),
-                format!("{name} 的额度已恢复"),
-                format!("{name} 的額度已恢復"),
-            ],
-        )
+        "alert.back"
     } else {
-        pick(
-            app,
-            [
-                format!("{name} is running low"),
-                format!("{name} 的额度不多了"),
-                format!("{name} 的額度不多了"),
-            ],
-        )
+        "alert.low"
     };
+    let title = lang::text(app, title, &[("name", &account.name)]);
     let lines: Vec<String> = news.iter().map(|n| text(n, app)).collect();
     let goal = Goal::Account {
         id: account.id.clone(),

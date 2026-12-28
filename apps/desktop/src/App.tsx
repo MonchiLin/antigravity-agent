@@ -21,7 +21,7 @@ import { Sidebar } from "./components/Sidebar";
 import { SignInDialog } from "./components/SignInDialog";
 import { SshDialog } from "./components/SshDialog";
 import { Notify, ProblemNote } from "./components/ui";
-import { describe, I18n, resolveLanguage, translator } from "./i18n";
+import { describe, I18n, resolveLanguage, translator, usePageLanguage } from "./i18n";
 import { AccountPage } from "./pages/AccountPage";
 import { Accounts } from "./pages/Accounts";
 import { Home } from "./pages/Home";
@@ -122,9 +122,7 @@ export function App() {
   }, [savedLanguage]);
   const { t, language } = i18n;
 
-  useEffect(() => {
-    document.documentElement.lang = language;
-  }, [language]);
+  usePageLanguage(language);
 
   const close = useCallback(() => setOpen(null), []);
   const [notice, setNotice] = useState<Message | null>(null);

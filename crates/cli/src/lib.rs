@@ -32,9 +32,9 @@ quota   What each account has left, as of the app's last check.
         --emails  Include the accounts' email addresses.
 usage   Tokens in the conversations of today, or of the last days, and what they would
         cost with an API key.
-tasks   What agy works on, and what waits for your answer.
+tasks   What agy is working on, and what is waiting for your answer.
 project Which account the project in a folder uses.
-use     Has the app use an account for a folder, given by its name or ID. Adds the
+use     Sets the account of a folder, given by the account's name or ID. Adds the
         folder as a project if it isn't one yet.
 open    Opens a project from the app in a terminal, with its account.
 ";
@@ -383,7 +383,7 @@ fn working(identifier: &str, json: bool) -> Result<String, String> {
     let mut text = String::new();
     for task in &list {
         let state = if task.waiting {
-            "waits for you"
+            "waiting for you"
         } else {
             "working"
         };
@@ -475,7 +475,7 @@ fn text(account: &AccountOutput) -> String {
     for limit in &account.limits {
         line += &format!("  {}, {}: ", visible(&limit.models), visible(&limit.window));
         line += &match limit.remaining {
-            _ if limit.week_used_up => "the weekly limit is used up".to_owned(),
+            _ if limit.week_used_up => "weekly quota used up".to_owned(),
             // Rounded down, like in the window.
             Some(left) => format!("{:.0}% left", (left * 100.0).floor()),
             None => "reset since the last check".to_owned(),

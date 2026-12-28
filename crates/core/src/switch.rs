@@ -13,7 +13,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
 use crate::core::{Core, Goal};
-use crate::lang::pick;
+use crate::lang;
 use crate::launch::Start;
 use crate::model::{now, Account, Data, Problem, Project, Quota, Result, Switch};
 use crate::store::Store;
@@ -454,48 +454,19 @@ pub fn moves_on_open(app: &Core, project_id: &str) -> bool {
 }
 
 pub fn tell(app: &Core, project: &Project, target: &Account) {
-    let (name, account) = (&project.name, &target.name);
-    let title = pick(
-        app,
-        [
-            format!("{name} now uses {account}"),
-            format!("{name} 已换到 {account}"),
-            format!("{name} 已換到 {account}"),
-        ],
-    );
-    let body = pick(
-        app,
-        [
-            "The previous account ran out. Continue in the new terminal and close the old one.",
-            "原来的账号额度不足。请在新终端里继续，旧终端可以关闭。",
-            "原來的帳號額度不足。請在新終端機裡繼續，舊終端機可以關閉。",
-        ],
-    );
+    let values = [("name", project.name.as_str()), ("account", &target.name)];
+    let title = lang::text(app, "switch.done", &values);
+    let body = lang::text(app, "switch.done_hint", &[]);
     let goal = Goal::Project {
         id: project.id.clone(),
     };
-    app.host().notify(title, body.to_owned(), goal);
+    app.host().notify(title, body, goal);
 }
 
 /// The user has to choose, and nobody clicked on anything that could show why.
 fn tell_stays(app: &Core, project: &Project, target: &str) {
-    let name = &project.name;
-    let title = pick(
-        app,
-        [
-            format!("{name} wasn't moved"),
-            format!("{name} 没有换账号"),
-            format!("{name} 沒有換帳號"),
-        ],
-    );
-    let body = pick(
-        app,
-        [
-            format!("{target} went on with this conversation, too. Moving it would delete that part. Choose the account yourself."),
-            format!("{target} 也继续过这个对话，转移会删掉那部分内容。请自己选择账号。"),
-            format!("{target} 也繼續過這個對話，轉移會刪掉那部分內容。請自己選擇帳號。"),
-        ],
-    );
+    let title = lang::text(app, "switch.stays", &[("name", &project.name)]);
+    let body = lang::text(app, "switch.stays_hint", &[("account", target)]);
     let goal = Goal::Project {
         id: project.id.clone(),
     };
