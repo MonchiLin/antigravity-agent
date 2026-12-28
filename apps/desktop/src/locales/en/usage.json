@@ -31,6 +31,18 @@
   "quotaWeekSince": "since {at}",
   "quotaWeekUsed": "{percent}% used",
   "tokensAll": "Total",
+  "compareMore": {
+    "one": "{n} more token than {dates}",
+    "other": "{n} more tokens than {dates}"
+  },
+  "compareLess": {
+    "one": "{n} fewer token than {dates}",
+    "other": "{n} fewer tokens than {dates}"
+  },
+  "compareSame": "Same number of tokens as {dates}",
+  "compareUntil": "Both through {time}",
+  "compareEmpty": "No usage recorded for {dates}.",
+  "compareChange": "Change",
   "speed": "Speed",
   "speedAnswers": "Answers",
   "speedWait": "Time to first token",

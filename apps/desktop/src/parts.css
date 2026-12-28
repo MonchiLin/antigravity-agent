@@ -1868,6 +1868,57 @@ p.page-note {
   letter-spacing: -0.02em;
 }
 
+.usage > .numbers:has(+ .usage-compare, + .usage-missing) {
+  padding-bottom: 4px;
+}
+
+.usage-compare,
+.usage > .usage-missing {
+  margin: 0 12px 12px;
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-soft);
+}
+
+.usage-compare summary {
+  flex-wrap: wrap;
+  padding: 4px;
+  color: var(--ui-mid);
+}
+
+.usage-compare summary:hover {
+  background: var(--ui-hover);
+}
+
+.usage-compare summary strong {
+  color: var(--ui-ink);
+}
+
+.usage-compare summary small {
+  margin-inline-start: auto;
+  color: var(--ui-soft);
+  padding: 0;
+}
+
+.usage-compare .ui-table :is(th, td) {
+  padding: 0 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.usage-compare .ui-table {
+  table-layout: fixed;
+}
+
+.usage-compare .ui-table :is(th, td):first-child {
+  width: 25%;
+  max-width: none;
+}
+
+.usage-compare .ui-table tbody tr:first-child > * {
+  font-weight: 600;
+}
+
 .usage-chart,
 .usage-heat {
   padding: 0 12px;

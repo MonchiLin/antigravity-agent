@@ -5,7 +5,7 @@ const SAME_PERIOD = 2 * 60 * 60;
 /** Google's numbers jump a little, so less than this says nothing. */
 const LEAST = 0.05;
 /** The core saves usage in quarters of an hour. */
-const QUARTER = 15 * 60;
+export const QUARTER = 15 * 60;
 
 export type Week = {
   /** The first and the last check in it, in seconds since 1970. */
