@@ -22,9 +22,10 @@
 | [claude-code-viewer](https://github.com/d-kimuson/claude-code-viewer) | 2026-12-24 | 阅读对话记录，已停止维护 |
 | [Orca](https://github.com/stablyai/orca)、[T3 Code](https://github.com/pingdotgg/t3code) | 2026-12-25 | 完整的 agent 工作台 |
 | [ccusage](https://github.com/ryoppippi/ccusage) | 2026-12-24 | 命令行查看用量 |
+| [Splitrail](https://github.com/Piebald-AI/splitrail#local-web-dashboard) | 2026-12-29 | 在本地用量面板上和上一段时间比较，只看了官方说明 |
 | [Happy](https://github.com/slopus/happy) | 2026-12-24 | 用手机继续任务 |
 | [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-25 | 几十种工具的用量，多台设备同步，订阅是否回本 |
-| [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-25 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
+| [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-29 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
 | [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 2026-12-25 | Antigravity 账号切换、额度折算成费用，带终端界面 |
 | [Antigravity Context Viewer](https://github.com/elvisc06/antigravity-context-viewer) | 2026-12-25 | 在 Antigravity 窗口里显示上下文、额度和用量 |
@@ -79,6 +80,7 @@
 | worktree 移除后还能继续里面的对话 | `agy` 用户的反馈 | #507 |
 | 说明哪些规则因为总量太大没有生效 | `agy` 用户的反馈 | #508 |
 | 没在用的账号少查额度 | AntiGravity Switch、`agy` 官方支持的答复 | #509 |
+| 和前一段相同天数的用量比较，展开查看输入、缓存输入和输出各差多少 | Splitrail | #557 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -114,6 +116,5 @@
 按大致的价值排列。开始做之前先建 issue。
 
 - **在 Ghostty 等终端里打开**：macOS 上现在只有“终端”和 iTerm（CodexBar、Emdash 用户的提议）。每种终端接收命令的方式不同，CC Switch 用户就遇到过只打开空白窗口，所以要先有办法逐个实测。
-- **和上一段时间比较**：用量比上周多还是少（agy-powertools）。
 - **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。
 - **别的语言的货币**：现在只有美元和人民币（Token Monitor、agy-powertools）。

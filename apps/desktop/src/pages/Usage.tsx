@@ -18,6 +18,7 @@ import { backend, type Problem, toProblem, type Used } from "../backend";
 import { Bars, grouped, periods, sumOf } from "../components/Bars";
 import { HeatMap } from "../components/HeatMap";
 import { Review } from "../components/Review";
+import { UsageComparison } from "../components/UsageComparison";
 import { Notify, ProblemNote } from "../components/ui";
 import { all, dayOf, formats, hits, later, price, type Sum } from "../format";
 import { ShowAll, useFilters } from "../filters";
@@ -64,7 +65,8 @@ export function Usage({ folder: inside }: { folder?: string }) {
   const { accounts, state, now, go, save } = useShell();
   const shown = usePrivate();
   const notify = useContext(Notify);
-  const [used, setUsed] = useState<Used[] | null>(null);
+  const [snapshot, setSnapshot] = useState<{ list: Used[]; at: number } | null>(null);
+  const used = snapshot?.list;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [filters, choose] = useFilters(
     "usage",
@@ -86,7 +88,11 @@ export function Usage({ folder: inside }: { folder?: string }) {
   // biome-ignore lint: the core answers with other conversations then
   useEffect(() => {
     let current = true;
-    backend.tokenUsage().then((list) => current && setUsed(list), (error) => current && setProblem(toProblem(error)));
+    const at = Date.now();
+    backend.tokenUsage().then(
+      (list) => current && setSnapshot({ list, at }),
+      (error) => current && setProblem(toProblem(error)),
+    );
     return () => {
       current = false;
     };
@@ -290,6 +296,10 @@ export function Usage({ folder: inside }: { folder?: string }) {
       partly(price)
     );
 
+  const comparison = snapshot && range !== 0 && range !== "week" && (
+    <UsageComparison used={view.wanted} from={from} to={to} at={snapshot.at} />
+  );
+
   return (
     <Page
       title={t("usage")}
@@ -417,7 +427,12 @@ export function Usage({ folder: inside }: { folder?: string }) {
         </Dialog>
       )}
       {!used && !problem && <p className="page-note">{t("loading")}</p>}
-      {used && all(total) === 0 && <Empty title={t("usageNone")}>{t("usageHint")}</Empty>}
+      {used && all(total) === 0 && (
+        <>
+          {comparison}
+          <Empty title={t("usageNone")}>{t("usageHint")}</Empty>
+        </>
+      )}
       {used && all(total) > 0 && (
         <div className="usage">
           <dl className="numbers">
@@ -445,6 +460,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
               <dd title={exact(total.output)}>{short(total.output)}</dd>
             </div>
           </dl>
+          {comparison}
           <div className="usage-chart">
             <Bars view={view} />
           </div>
