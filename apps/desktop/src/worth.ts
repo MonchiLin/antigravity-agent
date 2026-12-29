@@ -1,5 +1,6 @@
 import type { Account, QuotaPoint, Used } from "./backend";
 import { all } from "./format";
+import { isUsedUp } from "./quota";
 
 /** The same as in the core: a reset that moves less is the same period. */
 const SAME_PERIOD = 2 * 60 * 60;
@@ -20,19 +21,124 @@ export type Week = {
   little: boolean;
 };
 
+export type PeriodExclusion = "tooLittle" | "noUsage";
+
+export type PeriodBasis = {
+  from: number;
+  to: number;
+  part: number;
+  tokens: number;
+  projected: number | null;
+  included: boolean;
+  excludedReason: PeriodExclusion | null;
+};
+
+export type TokenEstimate = {
+  exhausted: boolean;
+  /** Weighted estimate across qualifying periods, or 0 when exhausted. */
+  weighted: number | null;
+  /** Lowest projection across individual qualifying periods (set when >= 2 qualify, or 0 when exhausted). */
+  min: number | null;
+  /** Highest projection across individual qualifying periods (set when >= 2 qualify, or 0 when exhausted). */
+  max: number | null;
+  qualifyingCount: number;
+  periods: PeriodBasis[];
+};
+
+/** Computes the weighted estimate, min–max historical range, and per-period basis for
+ * remaining weekly tokens. Keeps `0` when exhausted even with no history. */
+export function estimateTokens(weeks: Week[], remaining: number): TokenEstimate {
+  const exhausted = isUsedUp(remaining);
+  const periods: PeriodBasis[] = [];
+  let totalTokens = 0;
+  let totalSpent = 0;
+  const projections: number[] = [];
+
+  for (const week of weeks) {
+    const tokens = week.used.reduce((sum, item) => sum + all(item), 0);
+    if (week.little) {
+      periods.push({
+        from: week.from,
+        to: week.to,
+        part: week.part,
+        tokens,
+        projected: null,
+        included: false,
+        excludedReason: "tooLittle",
+      });
+      continue;
+    }
+    if (!tokens) {
+      periods.push({
+        from: week.from,
+        to: week.to,
+        part: week.part,
+        tokens: 0,
+        projected: null,
+        included: false,
+        excludedReason: "noUsage",
+      });
+      continue;
+    }
+    const projected = exhausted ? 0 : Math.round((tokens / week.part) * remaining);
+    totalTokens += tokens;
+    totalSpent += week.part;
+    projections.push(projected);
+    periods.push({
+      from: week.from,
+      to: week.to,
+      part: week.part,
+      tokens,
+      projected,
+      included: true,
+      excludedReason: null,
+    });
+  }
+
+  if (exhausted) {
+    return {
+      exhausted: true,
+      weighted: 0,
+      min: 0,
+      max: 0,
+      qualifyingCount: projections.length,
+      periods,
+    };
+  }
+  if (projections.length === 0 || totalSpent <= 0) {
+    return {
+      exhausted: false,
+      weighted: null,
+      min: null,
+      max: null,
+      qualifyingCount: 0,
+      periods,
+    };
+  }
+  if (projections.length === 1) {
+    return {
+      exhausted: false,
+      weighted: projections[0],
+      min: null,
+      max: null,
+      qualifyingCount: 1,
+      periods,
+    };
+  }
+  return {
+    exhausted: false,
+    weighted: Math.round((totalTokens / totalSpent) * remaining),
+    min: Math.min(...projections),
+    max: Math.max(...projections),
+    qualifyingCount: projections.length,
+    periods,
+  };
+}
+
 /** Use the total allowance spent as the weight. A week with 5% spent should have
  * less influence on the estimate than one with 80% spent. */
 export function tokensLeft(weeks: Week[], remaining: number): number | null {
-  let tokens = 0;
-  let spent = 0;
-  for (const week of weeks) {
-    if (week.little) continue;
-    const count = week.used.reduce((sum, item) => sum + all(item), 0);
-    if (!count) continue;
-    tokens += count;
-    spent += week.part;
-  }
-  return spent > 0 ? Math.round((tokens / spent) * remaining) : null;
+  return estimateTokens(weeks, remaining).weighted;
 }
 
 /** Models and groups of the quota with this name belong together, and so do all others. The

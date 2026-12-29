@@ -2,7 +2,7 @@ import { Curve, levelOf, type Point } from "@antigravity-agent/ui";
 import { useEffect, useState } from "react";
 import { type Account, backend, type Bucket, type Problem, type QuotaPoint, toProblem } from "../backend";
 import { ago, duration, moment, useI18n } from "../i18n";
-import { aheadOf, evenAt, evenLine, lowestDaily, pastOf, resetTime } from "../limits";
+import { aheadOf, dailyAllowance, evenAt, evenLine, lowestDaily, pastOf, resetTime } from "../limits";
 import { isBlocked, percent, wasReset } from "../quota";
 import { useShell } from "../shell";
 
@@ -63,6 +63,17 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
   const ahead = weekly && !reset ? aheadOf(bucket, now, end) : [];
   // The small ones have no room to say what the line is.
   const even = weekly && !small && !reset && !blocked ? evenAt(bucket, now) : null;
+  const allowance = weekly && !reset && !blocked ? dailyAllowance(bucket, now) : null;
+  const allowanceText = allowance
+    ? (() => {
+        const num = new Intl.NumberFormat(language, {
+          maximumFractionDigits: allowance.perDayPercent < 10 ? 1 : 0,
+        }).format(allowance.perDayPercent);
+        return allowance.lastDay
+          ? t("dailyAllowanceLastDay", { n: num, time: duration(language, allowance.remainingMs) })
+          : t("dailyAllowancePerDay", { n: num });
+      })()
+    : null;
   // Rounded like the numbers that are shown, so they add up.
   const more = even === null ? 0 : percent(bucket.remaining) - percent(even);
   const checks = pastOf(points, bucket, start, now);
@@ -116,6 +127,11 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
           </b>
         </header>
         <small>{about}</small>
+        {allowanceText && (
+          <small className="daily-allowance" title={t("dailyAllowanceHint")}>
+            {allowanceText}
+          </small>
+        )}
         {curve}
       </section>
     );
@@ -141,6 +157,11 @@ export function LimitCurve({ account, bucket, points, days = 7, small, past: ove
           </span>
         )}
       </p>
+      {allowanceText && (
+        <p className="daily-allowance" title={t("dailyAllowanceHint")}>
+          {allowanceText}
+        </p>
+      )}
     </section>
   );
 }

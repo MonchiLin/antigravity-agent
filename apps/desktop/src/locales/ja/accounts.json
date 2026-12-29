@@ -89,7 +89,7 @@
   "worth": "週間の利用枠の価値",
   "tokensLeft": "今週の推定残りトークン数",
   "tokensUnknown": "記録不足",
-  "tokensLeftHint": "週間上限の 5% 以上を使った週の、この端末での使用量から推定します。モデル、キャッシュのヒット率、作業内容によって変わります。",
+  "tokensLeftHint": "過去の範囲は参考値です。5% 以上消費しローカル記録がある週をもとにしています。消費反映の遅延やモデル・キャッシュ率により変動します。",
   "worthWeek": "期間",
   "worthUsed": "使った利用枠",
   "worthEach": "1% あたり",
@@ -184,5 +184,14 @@
   "resetMissing": "リセット時刻が未取得です",
   "resetBlockedUntil": "週次利用枠が上限です · {at} まで待機",
   "resetBlockedPending": "週次利用枠が上限です · リセット時刻確認待ち",
-  "resetScheduleMore": "他 {n} 件"
+  "resetScheduleMore": "他 {n} 件",
+  "dailyAllowancePerDay": "目安: リセットまで 1 日あたり約 {n} ポイント",
+  "dailyAllowanceLastDay": "目安: 残り {time} で約 {n} ポイント",
+  "dailyAllowanceHint": "残りの週次利用枠をリセットまでの期間で均等割りした目安です。5 時間枠とは別に計算されます。",
+  "tokensSinglePeriod": "1 期間のみの参考値",
+  "tokensWeighted": "加重推定 {tokens}",
+  "tokensBasis": "推定の根拠",
+  "tokensBasisProjected": "残り推定",
+  "excludedTooLittle": "除外（消費 5% 未満）",
+  "excludedNoUsage": "除外（ローカル記録なし）"
 }

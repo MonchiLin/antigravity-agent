@@ -89,7 +89,7 @@
   "worth": "每週額度的價值",
   "tokensLeft": "本週預計還能用多少 token",
   "tokensUnknown": "記錄不足",
-  "tokensLeftHint": "依本機用量估算，只計入用掉至少 5% 額度的週次。使用的模型、快取命中率和任務類型都會影響結果。",
+  "tokensLeftHint": "歷史範圍僅供參考，依據本機消耗至少 5% 且有用量紀錄的週期。扣額延遲、模型組合與快取命中率都會影響實際結果。",
   "worthWeek": "時間段",
   "worthUsed": "用掉的額度",
   "worthEach": "每 1% 折合",
@@ -184,5 +184,14 @@
   "resetMissing": "未回傳重設時間",
   "resetBlockedUntil": "每週額度已用完 · 需等到 {at}",
   "resetBlockedPending": "每週額度已用完 · 重設時間待確認",
-  "resetScheduleMore": "還有 {n} 項"
+  "resetScheduleMore": "還有 {n} 項",
+  "dailyAllowancePerDay": "估算：重設前每天約 {n} 個百分點",
+  "dailyAllowanceLastDay": "估算：剩餘 {time} 可用約 {n} 個百分點",
+  "dailyAllowanceHint": "依距離重設的時間平分剩餘每週額度的估算，與 5 小時限制分開計算。",
+  "tokensSinglePeriod": "單期參考",
+  "tokensWeighted": "加權約 {tokens}",
+  "tokensBasis": "查看估算依據",
+  "tokensBasisProjected": "折算剩餘",
+  "excludedTooLittle": "已排除（消耗不足 5%）",
+  "excludedNoUsage": "已排除（無本機用量）"
 }

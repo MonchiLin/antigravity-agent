@@ -1,11 +1,12 @@
+import { ChevronRight } from "lucide-react";
 import type { Account, QuotaPoint } from "../backend";
 import { formats, missingReasons, price, priceOf } from "../format";
 import { useI18n } from "../i18n";
 import { usePrices } from "../prices";
-import { isUsedUp, percent as quotaPercent, wasReset } from "../quota";
+import { percent as quotaPercent, wasReset } from "../quota";
 import { useShell } from "../shell";
 import { useUsed } from "../used";
-import { isGemini, tokensLeft, weeksOf } from "../worth";
+import { estimateTokens, isGemini, weeksOf } from "../worth";
 
 const DAYS = 30;
 
@@ -70,10 +71,11 @@ export function Worth({ account, points }: { account: Account; points: QuotaPoin
     const bucket = group.buckets.find(({ window }) => window === "weekly");
     if (!bucket) return [];
     const weeks = weeksOf(points, used, account.id, bucket.id, isGemini(group.name));
-    const estimate = isUsedUp(bucket.remaining) ? 0 : tokensLeft(weeks, bucket.remaining);
+    const estimate = estimateTokens(weeks, bucket.remaining);
     return [{ name: group.name, weeks, bucket, estimate }];
   });
   const current = groups.filter(({ bucket }) => !account.paused && !account.problem && !wasReset(bucket));
+  const basisGroups = current.filter(({ estimate }) => estimate.periods.length > 0);
   const history = groups.filter(({ weeks }) => weeks.some((week) => !week.little && week.used.length > 0));
   const past = history.length > 0 && (
     <section className="worth" aria-label={t("worth")}>
@@ -119,11 +121,70 @@ export function Worth({ account, points }: { account: Account; points: QuotaPoin
           <dl className="numbers token-estimates">
             {current.map(({ name, bucket, estimate }) => (
               <div key={name}>
-                <dt>{name} · {quotaPercent(bucket.remaining)}%</dt>
-                <dd>{estimate === null ? t("tokensUnknown") : short(estimate)}</dd>
+                <dt>
+                  {name} · {quotaPercent(bucket.remaining)}%
+                </dt>
+                <dd>
+                  {estimate.exhausted ? (
+                    "0"
+                  ) : estimate.weighted === null ? (
+                    t("tokensUnknown")
+                  ) : estimate.min !== null && estimate.max !== null ? (
+                    <span className="token-range">
+                      <span>
+                        {short(estimate.min)}–{short(estimate.max)}
+                      </span>
+                      <small>{t("tokensWeighted", { tokens: short(estimate.weighted) })}</small>
+                    </span>
+                  ) : (
+                    <span className="token-range">
+                      <span>{short(estimate.weighted)}</span>
+                      <small>{t("tokensSinglePeriod")}</small>
+                    </span>
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
+          {basisGroups.length > 0 && (
+            <details className="fold worth-basis">
+              <summary>
+                <ChevronRight />
+                <span>{t("tokensBasis")}</span>
+              </summary>
+              {basisGroups.map(({ name, estimate }) => (
+                <table key={name} className="ui-table">
+                  {basisGroups.length > 1 && <caption>{name}</caption>}
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("worthWeek")}</th>
+                      <th scope="col">{t("worthUsed")}</th>
+                      <th scope="col">{t("tokens")}</th>
+                      <th scope="col">{t("tokensBasisProjected")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {estimate.periods.map((period) => (
+                      <tr key={period.from}>
+                        <td>{day.formatRange(period.from * 1000, period.to * 1000)}</td>
+                        <td>{percent.format(period.part)}</td>
+                        <td>{period.tokens > 0 ? short(period.tokens) : "0"}</td>
+                        <td>
+                          {period.included && period.projected !== null ? (
+                            short(period.projected)
+                          ) : (
+                            <small className="basis-excluded">
+                              {t(period.excludedReason === "tooLittle" ? "excludedTooLittle" : "excludedNoUsage")}
+                            </small>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ))}
+            </details>
+          )}
           <p className="details-note">{t("tokensLeftHint")}</p>
         </section>
       )}

@@ -95,7 +95,7 @@
   "worth": "Valor de la cuota semanal",
   "tokensLeft": "Tokens restantes estimados para esta semana",
   "tokensUnknown": "Faltan datos",
-  "tokensLeftHint": "Se estima a partir del uso en este equipo en las semanas en que se consumió al menos el 5 % de la cuota. Varía según el modelo, los aciertos de caché y el tipo de tarea.",
+  "tokensLeftHint": "Solo referencia histórica, basada en semanas con al menos 5 % de cuota usada y uso local. Los retrasos de descuento, modelos y aciertos de caché cambian el resultado real.",
   "worthWeek": "Período",
   "worthUsed": "Cuota usada",
   "worthEach": "Por cada 1%",
@@ -190,5 +190,14 @@
   "resetMissing": "No se informó la hora de restablecimiento",
   "resetBlockedUntil": "Cuota semanal agotada · espera hasta {at}",
   "resetBlockedPending": "Cuota semanal agotada · restablecimiento pendiente",
-  "resetScheduleMore": "{n} más"
+  "resetScheduleMore": "{n} más",
+  "dailyAllowancePerDay": "Est. ~{n} puntos porcentuales/día hasta el restablecimiento",
+  "dailyAllowanceLastDay": "Est. ~{n} puntos porcentuales para el tiempo restante ({time})",
+  "dailyAllowanceHint": "Estimación que reparte la cuota semanal restante hasta el restablecimiento. Independiente del límite de 5 horas.",
+  "tokensSinglePeriod": "referencia de 1 período",
+  "tokensWeighted": "est. ponderada {tokens}",
+  "tokensBasis": "Base de la estimación",
+  "tokensBasisProjected": "Restante est.",
+  "excludedTooLittle": "Excluido (< 5 % usado)",
+  "excludedNoUsage": "Excluido (sin uso local)"
 }

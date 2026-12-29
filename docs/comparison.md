@@ -87,6 +87,7 @@
 | 临时按某组模型、5 小时或每周额度排列账号 | AntigravityManager | #559 |
 | 按使用日期和计费档位核算历史费用、单列缓存读取节省并标注缺少历史价或缓存写入量 | Cockpit Tools | #568 |
 | 跨账号重置时间表，按本地重置时间排列 5 小时和每周额度，标注周额度阻断与待确认项 | ag-usage | #570 |
+| 每天建议周额度分配，以及剩余 token 估算的历史范围、参与周期与排除原因 | Antigravity Usage Monitor（VS Code）、Agy Powertools 用户的反馈 | #572 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -139,7 +140,7 @@
 
 | 编号 | 软件 | 对方提供什么 | 本项目还可以做什么 |
 |---|---|---|---|
-| 02、06 | [Antigravity Usage Monitor（VS Code）](https://github.com/nathanielfaborada/antigravity-usage-monitor) | 按剩余时间平分每周额度，能给下一次重置单独设提醒或推迟提醒。 | 已有匀速参考线、耗尽预测和低额度通知。增加每天可用的参考值，以及指定一次重置的提醒。 |
+| 06 | [Antigravity Usage Monitor（VS Code）](https://github.com/nathanielfaborada/antigravity-usage-monitor) | 能给下一次重置单独设提醒或推迟提醒。 | 已有匀速参考线、耗尽预测、每日额度参考和低额度通知。增加指定一次重置的提醒。 |
 | 03、17 | [Agy Powertools](https://github.com/WhiteBr1ck/agy-powertools) | 后台对话完成后在标题栏显示未读数，费用支持多种货币。 | 任务页仅保留本次运行中最近结束的 20 项。增加跨重启的未读标记。费用显示也可从美元、人民币扩展到其他币种，早前还参考了 Token Monitor。 |
 | 09、10 | [AGY Cockpit](https://github.com/subamanis/agy-cockpit) | 对照对话和 Git 记录找出后来的提交，可以编辑交接内容后再开新对话。 | 已有项目时间线、对话导出和附带消息打开项目。把比较范围缩到一次对话，交接内容从用户勾选的记录整理。 |
 | 12 | [Antigravity Pulse](https://github.com/yangyu2004/antigravity-pulse) | 待办事项可以排期，并能跳回相关对话。 | 概览已列出要确认的任务。再让用户把消息记成待办，到期点开原文。 |
@@ -158,7 +159,6 @@
 | 22 | [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 直接竞品 · 已有功能 | 可设置切换时机、候选账号及排列顺序。 | 已有一套按额度挑选和排除账号的规则。沿用原规则演示结果，不增加轮换策略。 |
 | 23 | [Cockpit Tools #4125](https://github.com/jlcodes99/cockpit-tools/issues/4125) | 直接竞品 · 用户反馈 | 用户反馈切换本机账号后，VS Code 的 Remote-SSH 端仍显示旧账号。 | 已有远端启动时的账号检查。把检查提前到项目页，说明远端的实际状态。 |
 | 24 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 直接竞品 · 已有功能 | 清理指定缓存时优先移到系统废纸篓或回收站，并提供备用撤销方式。 | 借鉴可撤回的操作。终端对话仍交给 `agy` 清理，因此把撤回安排在真正删除之前。 |
-| 25 | [Agy Powertools #857](https://github.com/WhiteBr1ck/agy-powertools/issues/857) | 专项参考 · 用户反馈 | 用户发现扣额延迟时，按当周记录折算的可用量偏高。 | 已有按消耗加权的估算。列出有效记录和历史折算范围，避免把一个估算值当成确定余量。 |
 | 26 | [antigravity-usage-monitor #210](https://github.com/yuhuan-dev/antigravity-usage-monitor/issues/210) | 专项参考 · 用户提议 | 用户希望统计 Orca 在多个独立目录中保存的对话。 | 已能统计这些目录。把合并开关拆开，说明哪些记录被读取、跳过或无法访问。 |
 | 27 | [Token Monitor #2370](https://github.com/Javis603/token-monitor/issues/2370) | 专项参考 · 用户反馈 | 用户发现部分 Hub 对话能查到用量，却没出现在对应项目下。 | 项目统计依赖目录。先验证能否读取稳定的项目编号，无法确认的允许在本地补选项目。 |
 | 28 | [CodexBar #5933](https://github.com/steipete/CodexBar/issues/5933) | 专项参考 · 用户提议 | 用户希望从命令行保存桌面端已有的用量分享图。 | 桌面端已有用量图。给命令行增加同口径的图片输出，保留原 JSON 格式。 |

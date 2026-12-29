@@ -379,6 +379,36 @@
   color: var(--ui-soft);
 }
 
+.daily-allowance {
+  display: block;
+  margin-top: 4px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.token-range {
+  display: inline-grid;
+  gap: 2px;
+}
+
+.token-range small {
+  font: var(--ui-text-tiny);
+  font-weight: 400;
+  color: var(--ui-soft);
+}
+
+.worth-basis {
+  margin-top: 8px;
+}
+
+.worth-basis .ui-table {
+  margin-top: 6px;
+}
+
+.basis-excluded {
+  color: var(--ui-soft);
+}
+
 /* What the thin line in the curve looks like. */
 .even-line {
   display: inline-block;

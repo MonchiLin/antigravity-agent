@@ -89,7 +89,7 @@
   "worth": "주간 할당량의 가치",
   "tokensLeft": "이번 주 예상 잔여 토큰",
   "tokensUnknown": "기록 부족",
-  "tokensLeftHint": "주간 한도의 5% 이상을 사용한 주의 이 기기 기록으로 추정합니다. 모델, 캐시 적중률, 작업 유형에 따라 달라집니다.",
+  "tokensLeftHint": "과거 범위는 참고용이며, 할당량을 5% 이상 사용하고 로컬 사용량이 기록된 주를 기준으로 합니다. 차감 지연, 모델 조합 및 캐시 적중률에 따라 달라질 수 있습니다.",
   "worthWeek": "기간",
   "worthUsed": "사용한 할당량",
   "worthEach": "1%당",
@@ -184,5 +184,14 @@
   "resetMissing": "초기화 시각이 보고되지 않음",
   "resetBlockedUntil": "주간 할당량 소진 · {at}까지 대기",
   "resetBlockedPending": "주간 할당량 소진 · 초기화 확인 대기",
-  "resetScheduleMore": "{n}개 더 보기"
+  "resetScheduleMore": "{n}개 더 보기",
+  "dailyAllowancePerDay": "추정: 초기화까지 하루 약 {n}%p",
+  "dailyAllowanceLastDay": "추정: 남은 {time} 동안 약 {n}%p",
+  "dailyAllowanceHint": "남은 주간 할당량을 초기화까지 남은 기간으로 균등 분할한 추정치입니다. 5시간 제한과는 별도입니다.",
+  "tokensSinglePeriod": "단일 기간 참고치",
+  "tokensWeighted": "가중 추정 {tokens}",
+  "tokensBasis": "추정 근거",
+  "tokensBasisProjected": "잔여 추정",
+  "excludedTooLittle": "제외 (5% 미만 사용)",
+  "excludedNoUsage": "제외 (로컬 사용량 없음)"
 }

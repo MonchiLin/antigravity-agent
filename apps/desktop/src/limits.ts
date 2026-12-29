@@ -1,7 +1,7 @@
 import type { Point } from "@antigravity-agent/ui";
 import type { Account, Bucket, QuotaPoint } from "./backend";
 import type { Translate } from "./i18n";
-import { isBlocked, wasReset } from "./quota";
+import { isBlocked, percent, wasReset } from "./quota";
 
 const DAY = 86_400_000;
 
@@ -62,6 +62,33 @@ export function evenAt(bucket: Bucket, at: number): number | null {
   const reset = bucket.window === "weekly" ? resetTime(bucket) : null;
   if (reset === null || at > reset || at < reset - WEEK) return null;
   return (reset - at) / WEEK;
+}
+
+export type DailyAllowance = {
+  /** Floored remaining percentage points (0..100). */
+  remainingPercent: number;
+  /** Suggested percentage points per day (or for the remaining window on the final day). */
+  perDayPercent: number;
+  /** Remaining days until reset. */
+  remainingDays: number;
+  /** True when at most 24 hours remain: report only the remaining window without extrapolating. */
+  lastDay: boolean;
+  remainingMs: number;
+};
+
+/** Splits a weekly quota's remaining share evenly across remaining days until reset.
+ * Separate from 5-hour limits; returns null when the reset time is unknown or has passed. */
+export function dailyAllowance(bucket: Bucket, now: number): DailyAllowance | null {
+  if (bucket.window !== "weekly") return null;
+  const reset = resetTime(bucket);
+  if (reset === null) return null;
+  const remainingMs = reset - now;
+  if (remainingMs <= 0) return null;
+  const remainingPercent = percent(bucket.remaining);
+  const remainingDays = remainingMs / DAY;
+  const lastDay = remainingMs <= DAY;
+  const perDayPercent = lastDay ? remainingPercent : remainingPercent / remainingDays;
+  return { remainingPercent, perDayPercent, remainingDays, lastDay, remainingMs };
 }
 
 /** The line of even use, as far as it is between these times. */
