@@ -90,5 +90,10 @@
   "stayAwakeHint": "Komputer tidak akan tidur sendiri selama agy bekerja. Layar tetap mati seperti biasa, dan menutup layar laptop tetap membuatnya tidur. Tugas yang menunggu Anda tidak dihitung.",
   "choose": "Pilih…",
   "installing": "Memasang…",
-  "tokens": "Token"
+  "tokens": "Token",
+  "cacheSavings": "Penghematan cache",
+  "cacheSavingsHint": "Perkiraan biaya API yang dihemat dengan membaca dari cache alih-alih membayar harga input biasa.",
+  "costMissingHistory": "Tidak termasuk pemakaian sebelum tanggal mulai harga historis.",
+  "costMissingCacheWrite": "Tidak termasuk penulisan cache (catatan agy tidak merekam jumlah token penulisan cache; Gemini 4 mengenakan 1,25× harga input mulai 2027-01-12).",
+  "costEffectiveDates": "Tanggal berlaku harga: {dates}."
 }

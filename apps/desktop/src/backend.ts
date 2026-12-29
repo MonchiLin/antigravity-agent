@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Prices } from "./prices";
+import type { Prices, Quote } from "./prices";
 
 export type Problem = { code: string; detail: string | null };
 
@@ -218,7 +218,13 @@ export type Used = {
   /** Without the cached part. */
   input: number;
   cached: number;
+  /** Tokens written to cache, when recorded by agy. */
+  cacheWrite?: number | null;
   output: number;
+  /** Billing tier used for pricing. */
+  tier: string;
+  /** API-equivalent cost, cache read savings, effective dates, and missing items. */
+  quote: Quote;
   /** The answers agy saved the times of. The numbers below are only about them. */
   timed: number;
   /** Until the first token came, all together, in milliseconds. */
@@ -333,7 +339,14 @@ export type Task = {
   /** It has ended, but its terminal is still open. */
   open: boolean;
 };
-export type TalkTokens = { model: string; input: number; cached: number; output: number };
+export type TalkTokens = {
+  model: string;
+  input: number;
+  cached: number;
+  cacheWrite?: number | null;
+  output: number;
+  quote: Quote;
+};
 export type TalkContent = {
   blocks: Block[];
   /** The files agy wrote, and how often. */

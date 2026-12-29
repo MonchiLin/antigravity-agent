@@ -176,5 +176,6 @@
   "shareSshHint": "agy jadi bisa membaca semua isi folder .ssh Anda.",
   "removeAccount": "Hapus akun",
   "removeAccountAsk": "Hapus {name}?",
-  "removeAccountHint": "Mengeluarkan akun dan memindahkan percakapan serta pengaturan agy-nya ke tempat sampah."
+  "removeAccountHint": "Mengeluarkan akun dan memindahkan percakapan serta pengaturan agy-nya ke tempat sampah.",
+  "planPaid": "Langganan dibayar"
 }

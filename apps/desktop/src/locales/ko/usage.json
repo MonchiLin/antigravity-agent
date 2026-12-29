@@ -69,5 +69,9 @@
   "costUsd": "API 비용 (USD)",
   "modelUnknown": "알 수 없는 모델",
   "date": "날짜",
-  "dayTokens": "{date}: {tokens} 토큰"
+  "dayTokens": "{date}: {tokens} 토큰",
+  "cacheSavingsUsd": "캐시 절감액 (USD)",
+  "priceDates": "적용 요금 기준일",
+  "missingItems": "누락 항목",
+  "reviewSavings": "추정 캐시 절감액: {amount}."
 }

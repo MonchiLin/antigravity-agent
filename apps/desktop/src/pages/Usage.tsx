@@ -20,10 +20,10 @@ import { HeatMap } from "../components/HeatMap";
 import { Review } from "../components/Review";
 import { UsageComparison } from "../components/UsageComparison";
 import { Notify, ProblemNote } from "../components/ui";
-import { all, dayOf, formats, hits, later, price, type Sum } from "../format";
+import { all, dayOf, formats, hits, later, missingReasons, priceOf, type Sum } from "../format";
 import { ShowAll, useFilters } from "../filters";
 import { moment, useI18n } from "../i18n";
-import { cost, usePrices } from "../prices";
+import { type PriceSummary, usePrices } from "../prices";
 import { isOther, ownersOf, REMOVED } from "../owners";
 import { usePrivate } from "../privacy";
 import { percent } from "../quota";
@@ -82,10 +82,11 @@ export function Usage({ folder: inside }: { folder?: string }) {
     (used: Used) => (used.folder === null ? "none" : placeOf(projects, used.folder)),
     [projects],
   );
+  const prices = usePrices();
   const { usageEverywhere } = state.settings;
   const owners = ownersOf(accounts, t);
   const [forgotten, setForgotten] = useState(0);
-  // biome-ignore lint: the core answers with other conversations then
+  // biome-ignore lint: the core answers with other conversations and updated prices then
   useEffect(() => {
     let current = true;
     const at = Date.now();
@@ -96,7 +97,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
     return () => {
       current = false;
     };
-  }, [usageEverywhere, forgotten]);
+  }, [usageEverywhere, forgotten, prices]);
   // Only those that were used are worth a choice.
   const active = owners.filter(({ id }) => !isOther(id) || used?.some((u) => u.accountId === id));
   const models = [...new Set((used ?? []).map((u) => u.model))].sort();
@@ -168,23 +169,24 @@ export function Usage({ folder: inside }: { folder?: string }) {
     return { list, step, wanted, inside, bars: grouped(inside, (u) => place(u.at * 1000)) };
   }, [used, range, weeks, from, to, account, model, folder, folderKey]);
 
-  const prices = usePrices();
   const inYuan = state.settings.yuan;
   const { short, exact, money, share } = formats(language, inYuan ? prices.yuan : null);
   const total = sumOf(view.inside);
   const usedToday = sumOf(view.wanted.filter((u) => u.at * 1000 >= today));
-  const spent = price(prices, view.inside);
+  const spent = priceOf(view.inside);
+  const spentDates = spent.dates.length > 0 ? spent.dates.join(", ") : prices.checked;
+  const spentMissing = missingReasons(spent, t);
   const rate = hits(total);
   const byAccount = [...grouped(view.inside, (u) => u.accountId)]
     .map(([id, list]) => ({
       id,
       sum: sumOf(list),
-      price: price(prices, list),
+      price: priceOf(list),
       since: range === "week" ? weekOf(id, list) : [],
     }))
     .sort((a, b) => all(b.sum) - all(a.sum));
   const byModel = [...grouped(view.inside, (u) => u.model)]
-    .map(([id, list]) => ({ id, sum: sumOf(list), price: cost(prices, id, sumOf(list)) }))
+    .map(([id, list]) => ({ id, sum: sumOf(list), price: priceOf(list) }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
   const add = (list: Used[], key: "timed" | "waited" | "took" | "timedOutput") =>
@@ -214,7 +216,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
       account: list[0].accountId,
       sum: sumOf(list),
       helpers: all(sumOf(list.filter((u) => u.helper))),
-      price: price(prices, list),
+      price: priceOf(list),
     }))
     .sort((a, b) => all(b.sum) - all(a.sum));
 
@@ -227,7 +229,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
       name: nameOf(id, list[0].folder),
       talks: new Set(list.map((u) => u.conversationId)).size,
       sum: sumOf(list),
-      price: price(prices, list),
+      price: priceOf(list),
     }))
     .sort((a, b) => all(b.sum) - all(a.sum));
   const folders = [...grouped(used ?? [], folderKey)]
@@ -243,11 +245,31 @@ export function Usage({ folder: inside }: { folder?: string }) {
         filters: [{ name: "CSV", extensions: ["csv"] }],
       });
       if (!path) return;
-      const heads = ["date", "account", "project", "model", "tokensInput", "tokensCached", "tokensOutput", "costUsd"] as const;
+      const heads = [
+        "date",
+        "account",
+        "project",
+        "model",
+        "tokensInput",
+        "tokensCached",
+        "tokensOutput",
+        "costUsd",
+        "cacheSavingsUsd",
+        "priceDates",
+        "missingItems",
+      ] as const;
       const lines = [
         ...grouped(view.inside, (u) => `${dayOf(u.at * 1000)} ${u.accountId} ${u.model} ${folderKey(u)}`).values(),
       ].map((list) => {
         const sum = sumOf(list);
+        const rowPrice = priceOf(list);
+        const rowMissing = [
+          rowPrice.missingModel && "model",
+          rowPrice.missingHistory && "history",
+          rowPrice.missingCacheWrite && "cache_write",
+        ]
+          .filter(Boolean)
+          .join("; ");
         return [
           written(list[0].at * 1000),
           owners.find((a) => a.id === list[0].accountId)?.name ?? t("accountGone"),
@@ -257,7 +279,10 @@ export function Usage({ folder: inside }: { folder?: string }) {
           sum.cached,
           sum.output,
           // Always with a point, whatever the language.
-          cost(prices, list[0].model, sum)?.toFixed(6) ?? "",
+          rowPrice.hasCost ? rowPrice.value.toFixed(6) : "",
+          rowPrice.hasSavings ? rowPrice.savings.toFixed(6) : "",
+          rowPrice.dates.join("; "),
+          rowMissing,
         ];
       });
       const table = [heads.map((key) => t(key)), ...lines];
@@ -282,19 +307,25 @@ export function Usage({ folder: inside }: { folder?: string }) {
     }
   };
 
-  type Price = { value: number; partly: boolean };
-  const partly = (price: Price) => (price.value > 0 || !price.partly ? money(price.value) : "–");
+  const partly = (summary: PriceSummary) => (summary.hasCost ? money(summary.value) : "–");
   /** With a sign when it leaves something out, as in the total. */
-  const costOf = (price: Price) =>
-    price.partly && price.value > 0 ? (
-      <span title={t("costMissing")}>
-        {money(price.value)}
-        <span aria-hidden="true">*</span>
-        <span className="ui-hidden"> {t("costMissing")}</span>
-      </span>
-    ) : (
-      partly(price)
-    );
+  const costOf = (summary: PriceSummary) => {
+    const reasons = missingReasons(summary, t);
+    if (reasons.length > 0 && summary.hasCost) {
+      const tip = reasons.join(" ");
+      return (
+        <span title={tip}>
+          {money(summary.value)}
+          <span aria-hidden="true">*</span>
+          <span className="ui-hidden"> {tip}</span>
+        </span>
+      );
+    }
+    if (!summary.hasCost && reasons.length > 0) {
+      return <span title={reasons.join(" ")}>–</span>;
+    }
+    return partly(summary);
+  };
 
   const comparison = snapshot && range !== 0 && range !== "week" && (
     <UsageComparison used={view.wanted} from={from} to={to} at={snapshot.at} />
@@ -400,8 +431,9 @@ export function Usage({ folder: inside }: { folder?: string }) {
             .join(" · ")}
           price={partly(spent)}
           notes={[
-            t("reviewCost", { date: prices.checked }),
-            ...(spent.partly ? [t("reviewPart")] : []),
+            t("reviewCost", { date: spentDates }),
+            ...(spent.hasSavings && spent.savings > 0 ? [t("reviewSavings", { amount: money(spent.savings) })] : []),
+            ...spentMissing,
           ]}
           projectName={(u) => nameOf(folderKey(u), u.folder)}
           onClose={() => setReview(false)}
@@ -446,10 +478,14 @@ export function Usage({ folder: inside }: { folder?: string }) {
             </div>
             <div>
               <dt>{t("cost")}</dt>
-              <dd title={spent.partly ? t("costPart") : undefined}>
-                {money(spent.value)}
-                {spent.partly && "*"}
+              <dd title={spentMissing.length > 0 ? spentMissing.join(" ") : t("costEffectiveDates", { dates: spentDates })}>
+                {partly(spent)}
+                {spent.hasCost && spent.partly && "*"}
               </dd>
+            </div>
+            <div>
+              <dt>{t("cacheSavings")}</dt>
+              <dd title={t("cacheSavingsHint")}>{spent.hasSavings ? money(spent.savings) : "–"}</dd>
             </div>
             <div>
               <dt>{t("cacheHits")}</dt>
@@ -534,7 +570,7 @@ export function Usage({ folder: inside }: { folder?: string }) {
                   active: model === id,
                   onChoose: id ? () => choose({ model: model === id ? "" : id }) : undefined,
                   sum,
-                  price: price === null ? "–" : money(price),
+                  price: costOf(price),
                 }))}
               />
             </Group>
@@ -603,9 +639,9 @@ export function Usage({ folder: inside }: { folder?: string }) {
             </div>
           </Group>
           <p className="page-note">
-            {t(usageEverywhere ? "usageHintEverywhere" : "usageHint")} {t("costHint", { date: prices.checked })}{" "}
+            {t(usageEverywhere ? "usageHintEverywhere" : "usageHint")} {t("costHint", { date: spentDates })}{" "}
             {inYuan && `${t("yuanHint", { rate: prices.yuan })} `}
-            {spent.partly && `* ${t("costPart")}`}
+            {spentMissing.length > 0 && `* ${spentMissing.join(" ")}`}
           </p>
         </div>
       )}

@@ -176,5 +176,6 @@
   "shareSshHint": "agy が .ssh フォルダの中身をすべて読めるようになります。",
   "removeAccount": "アカウントを削除",
   "removeAccountAsk": "{name} を削除しますか?",
-  "removeAccountHint": "アカウントからログアウトし、agy の会話と設定をごみ箱に移します。"
+  "removeAccountHint": "アカウントからログアウトし、agy の会話と設定をごみ箱に移します。",
+  "planPaid": "サブスクリプション支払額"
 }

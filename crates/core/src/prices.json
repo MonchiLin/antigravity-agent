@@ -1,13 +1,65 @@
 {
   "version": 1,
-  "checked": "2026-12-25",
+  "checked": "2026-12-30",
   "yuan": 6.679,
   "models": [
-    { "names": ["gemini-4-neon", "gemini-pro-orchestrator-neon"], "input": 3, "cached": 0.15, "output": 15 },
-    { "names": ["gemini-4-carbon", "gemini-4-argon", "gemini-pro-orchestrator"], "input": 4, "cached": 0.2, "output": 20 },
-    { "names": ["gemini-helium", "gemini-4-helium"], "input": 1.5, "cached": 0.075, "output": 7.5 },
-    { "names": ["gemini-4-hydrogen", "gemini-flash-worker-agy"], "input": 1.5, "cached": 0.075, "output": 7.5 },
-    { "names": ["claude-opus-5-5"], "input": 4, "cached": 0.2, "output": 20 },
-    { "names": ["claude-sonnet-5-5"], "input": 2, "cached": 0.1, "output": 10 }
+    {
+      "names": ["gemini-4-neon", "gemini-pro-orchestrator-neon"],
+      "input": 3,
+      "cached": 0.15,
+      "output": 15,
+      "rates": [
+        { "from": "2026-01-01", "tier": "standard", "input": 3, "cached": 0.15, "output": 15, "cacheWrite": 0 },
+        { "from": "2027-01-12", "tier": "standard", "input": 3, "cached": 0.15, "output": 15, "cacheWrite": 3.75 }
+      ]
+    },
+    {
+      "names": ["gemini-4-carbon", "gemini-4-argon", "gemini-pro-orchestrator"],
+      "input": 4,
+      "cached": 0.2,
+      "output": 20,
+      "rates": [
+        { "from": "2026-01-01", "tier": "standard", "input": 4, "cached": 0.2, "output": 20, "cacheWrite": 0 },
+        { "from": "2027-01-12", "tier": "standard", "input": 4, "cached": 0.2, "output": 20, "cacheWrite": 5 }
+      ]
+    },
+    {
+      "names": ["gemini-helium", "gemini-4-helium"],
+      "input": 1.5,
+      "cached": 0.075,
+      "output": 7.5,
+      "rates": [
+        { "from": "2026-01-01", "tier": "standard", "input": 1.5, "cached": 0.075, "output": 7.5, "cacheWrite": 0 },
+        { "from": "2027-01-12", "tier": "standard", "input": 1.5, "cached": 0.075, "output": 7.5, "cacheWrite": 1.875 }
+      ]
+    },
+    {
+      "names": ["gemini-4-hydrogen", "gemini-flash-worker-agy"],
+      "input": 1.5,
+      "cached": 0.075,
+      "output": 7.5,
+      "rates": [
+        { "from": "2026-01-01", "tier": "standard", "input": 1.5, "cached": 0.075, "output": 7.5, "cacheWrite": 0 },
+        { "from": "2027-01-12", "tier": "standard", "input": 1.5, "cached": 0.075, "output": 7.5, "cacheWrite": 1.875 }
+      ]
+    },
+    {
+      "names": ["claude-opus-5-5"],
+      "input": 4,
+      "cached": 0.2,
+      "output": 20,
+      "rates": [
+        { "from": "2026-01-01", "tier": "standard", "input": 4, "cached": 0.2, "output": 20 }
+      ]
+    },
+    {
+      "names": ["claude-sonnet-5-5"],
+      "input": 2,
+      "cached": 0.1,
+      "output": 10,
+      "rates": [
+        { "from": "2026-01-01", "tier": "standard", "input": 2, "cached": 0.1, "output": 10 }
+      ]
+    }
   ]
 }

@@ -90,5 +90,10 @@
   "stayAwakeHint": "agy가 작업하는 동안 컴퓨터가 저절로 절전 모드로 전환되지 않습니다. 화면은 그대로 꺼지고 덮개를 닫으면 절전 모드로 전환됩니다. 확인을 기다리는 작업은 해당하지 않습니다.",
   "choose": "선택…",
   "installing": "설치 중…",
-  "tokens": "토큰"
+  "tokens": "토큰",
+  "cacheSavings": "캐시 절감액",
+  "cacheSavingsHint": "일반 입력 요금 대신 캐시에서 읽어 줄인 추정 API 비용입니다.",
+  "costMissingHistory": "과거 요금 적용 시작일 이전의 사용량은 제외됩니다.",
+  "costMissingCacheWrite": "캐시 쓰기 비용은 제외됩니다(agy 기록에는 쓰기 토큰 수가 없으며, Gemini 4는 2027-01-12부터 입력 요금의 1.25배가 적용됩니다).",
+  "costEffectiveDates": "적용 요금 기준일: {dates}."
 }

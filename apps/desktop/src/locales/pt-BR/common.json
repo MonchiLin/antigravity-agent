@@ -90,5 +90,10 @@
   "stayAwakeHint": "O computador não entra em suspensão sozinho enquanto o agy trabalha. A tela ainda se apaga, e fechar a tampa ainda o suspende. Tarefas que aguardam você não contam.",
   "choose": "Escolher…",
   "installing": "Instalando…",
-  "tokens": "Tokens"
+  "tokens": "Tokens",
+  "cacheSavings": "Economia com cache",
+  "cacheSavingsHint": "Custo de API estimado economizado ao ler do cache em vez de pagar o preço normal de entrada.",
+  "costMissingHistory": "Exclui o uso anterior à data inicial dos preços históricos.",
+  "costMissingCacheWrite": "Exclui a gravação em cache (os registros do agy não incluem tokens gravados; o Gemini 4 cobra 1,25× a entrada a partir de 2027-01-12).",
+  "costEffectiveDates": "Datas de vigência dos preços: {dates}."
 }

@@ -60,10 +60,10 @@ import { ContextParts, ContextRing } from "../components/Context";
 import { CopyButton, Markdown } from "../components/Markdown";
 import { allTags, TagField } from "../components/Tags";
 import { Named, Notify, ProblemNote } from "../components/ui";
-import { add, all, dayOf, formats, later, none } from "../format";
+import { add, all, dayOf, formats, later, missingReasons, none } from "../format";
 import { ShowAll, useFilters } from "../filters";
 import { ago, daysTo, type Language, type Translate, useI18n } from "../i18n";
-import { cost, type Prices, usePrices } from "../prices";
+import { summarizeQuotes, usePrices } from "../prices";
 import { usePrivate } from "../privacy";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
@@ -545,7 +545,8 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
 
   if (!account) return null;
   const { short, exact, money } = formats(language, state.settings.yuan ? prices.yuan : null);
-  const { sum, spent, known } = worthOf(prices, content?.tokens ?? []);
+  const { sum, summary } = worthOf(content?.tokens ?? []);
+  const talkMissing = missingReasons(summary, t);
   const idle = talk.state === "idle";
   const terminal = talk.place === "terminal";
   const act = async (action: () => Promise<unknown>) => {
@@ -703,10 +704,18 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
             <ContextRing context={talk.context} long />
             {all(sum) > 0 && (
               <span
-                title={[t("tokenCount", { tokens: exact(all(sum)) }), content?.forked && t("usedNoCopied")].filter(Boolean).join("\n")}
+                title={[
+                  t("tokenCount", { tokens: exact(all(sum)) }),
+                  summary.hasSavings && summary.savings > 0 && `${t("cacheSavings")}: ${money(summary.savings)}`,
+                  summary.dates.length > 0 && t("costEffectiveDates", { dates: summary.dates.join(", ") }),
+                  ...talkMissing,
+                  content?.forked && t("usedNoCopied"),
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
               >
                 {t("tokenCount", { tokens: short(all(sum)) })}
-                {known && ` · ${money(spent)}`}
+                {summary.hasCost && ` · ${money(summary.value)}${summary.partly ? "*" : ""}`}
               </span>
             )}
           </span>
@@ -884,18 +893,11 @@ function within(path: string, folder: string | null) {
   return plainPath(path).startsWith(start) ? path.replace(/^\\\\\?\\/, "").slice(start.length) : path;
 }
 
-/** All tokens together, and what they would have cost as far as the prices are known. */
-function worthOf(prices: Prices, tokens: TalkTokens[]) {
+/** All tokens together, and what they would have cost at the rates effective on usage date. */
+function worthOf(tokens: TalkTokens[]) {
   const sum = none();
-  let spent = 0;
-  let known = true;
-  for (const item of tokens) {
-    add(sum, item);
-    const part = cost(prices, item.model, item);
-    if (part === null) known = false;
-    else spent += part;
-  }
-  return { sum, spent, known };
+  for (const item of tokens) add(sum, item);
+  return { sum, summary: summarizeQuotes(tokens.map((item) => item.quote)) };
 }
 
 type WrittenFile = { path: string; changes: Tool["changes"] };
@@ -964,21 +966,24 @@ function UsedFor({ used, helpers }: { used: TalkTokens[]; helpers: boolean }) {
   const { t, language } = useI18n();
   const { state } = useShell();
   const prices = usePrices();
-  const { sum, spent, known } = worthOf(prices, used);
+  const { sum, summary } = worthOf(used);
   if (all(sum) === 0) return null;
   const { short, exact, money } = formats(language, state.settings.yuan ? prices.yuan : null);
+  const missing = missingReasons(summary, t);
   const details = [
     t("usedForThis"),
     `${t("tokensInput")}: ${exact(sum.input)}`,
     `${t("tokensCached")}: ${exact(sum.cached)}`,
     `${t("tokensOutput")}: ${exact(sum.output)}`,
+    ...(summary.hasSavings && summary.savings > 0 ? [`${t("cacheSavings")}: ${money(summary.savings)}`] : []),
     ...used.map(({ model }) => model).filter(Boolean),
+    ...missing,
     ...(helpers ? [t("usedNoHelpers")] : []),
   ];
   return (
     <small className="used-for" title={details.join("\n")}>
       {t("tokenCount", { tokens: short(all(sum)) })}
-      {known && ` · ${money(spent)}`}
+      {summary.hasCost && ` · ${money(summary.value)}${summary.partly ? "*" : ""}`}
     </small>
   );
 }

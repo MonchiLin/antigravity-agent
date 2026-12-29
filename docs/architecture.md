@@ -246,4 +246,4 @@ The code calls them copies, and the interface calls them worktrees.
 
 **Prices**
 
-- Prices and the exchange rate are in `crates/core/src/prices.json`, for both the interface and the command line. With "Check for new versions every day" on, the app reads this file from GitHub's master branch once a day and uses it if its date is newer. Prices can therefore change without a release: edit the values, set `checked` to the current day, and merge.
+- Prices and the exchange rate are in `crates/core/src/prices.json`, for both the interface and the command line. Each model can list historical and scheduled rates by UTC effective date and billing tier, including cache write rates; `crates/core/src/prices.rs` computes the API-equivalent cost, cache read savings, effective dates, and missing-item flags shared by the desktop UI, CSV export, and CLI. With "Check for new versions every day" on, the app reads this file from GitHub's master branch once a day and uses it if its date is newer. Prices can therefore change without a release: edit the values, set `checked` to the current day, and merge.

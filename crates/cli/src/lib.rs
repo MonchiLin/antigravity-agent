@@ -178,27 +178,52 @@ struct Sum {
     input: u64,
     cached: u64,
     output: u64,
-    /// In US dollars at the list prices. Nothing when no price is known.
+    /// In US dollars at the API list prices effective on the usage date. Nothing when no price is known.
     cost: Option<f64>,
-    /// Some of it has no known price, so the cost is too low.
+    /// Estimated savings from reading cache instead of regular input, in US dollars.
+    cache_savings: Option<f64>,
+    /// Unique UTC effective dates (`YYYY-MM-DD`) of the rates applied.
+    effective_dates: Vec<String>,
+    /// Some of it has no known price, historical rate, or cache write count.
     partly: bool,
+    missing_model: bool,
+    missing_history: bool,
+    missing_cache_write: bool,
 }
 
 impl Sum {
-    fn add(&mut self, prices: &prices::Table, model: &str, [input, cached, output]: [u64; 3]) {
+    fn add(&mut self, [input, cached, output]: [u64; 3], quote: &prices::Quote) {
         self.input += input;
         self.cached += cached;
         self.output += output;
-        match prices.cost(model, input, cached, output) {
-            Some(cost) => self.cost = Some(self.cost.unwrap_or(0.0) + cost),
-            None => self.partly = true,
+        if let Some(cost) = quote.cost {
+            self.cost = Some(self.cost.unwrap_or(0.0) + cost);
         }
+        if let Some(savings) = quote.cache_savings {
+            self.cache_savings = Some(self.cache_savings.unwrap_or(0.0) + savings);
+        }
+        for date in &quote.effective_dates {
+            if !self.effective_dates.contains(date) {
+                self.effective_dates.push(date.clone());
+            }
+        }
+        self.effective_dates.sort();
+        self.missing_model |= quote.missing_model;
+        self.missing_history |= quote.missing_history;
+        self.missing_cache_write |= quote.missing_cache_write;
+        self.partly = self.missing_model || self.missing_history || self.missing_cache_write;
     }
 
     fn text(&self) -> String {
         let tokens = self.input + self.cached + self.output;
         let cost = match self.cost {
-            Some(cost) => format!("${cost:.2}{}", if self.partly { "*" } else { "" }),
+            Some(cost) => {
+                let mut part = format!("API est. ${cost:.2}{}", if self.partly { "*" } else { "" });
+                if let Some(saved) = self.cache_savings.filter(|s| *s >= 0.005) {
+                    part += &format!(" (saved ${saved:.2} from cache)");
+                }
+                part
+            }
             None => "price unknown".to_owned(),
         };
         format!("{} tokens, {cost}", grouped(tokens))
@@ -242,7 +267,6 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
     let start = start_of_day(days - 1);
     let folder = data_folder().ok_or("Your user folder wasn't found.")?;
     let root = folder.join(identifier);
-    let prices = prices::table(&root);
     let mut lines: Vec<UsageLine> = Vec::new();
     let mut total = Sum::default();
     for part in usage::usage(&root, &homes(identifier, &data)?) {
@@ -250,16 +274,16 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
             continue;
         }
         let tokens = [part.input, part.cached, part.output];
-        total.add(&prices, &part.model, tokens);
+        total.add(tokens, &part.quote);
         let known = lines
             .iter_mut()
             .find(|line| line.account_id == part.account_id && line.model == part.model);
         if let Some(line) = known {
-            line.sum.add(&prices, &part.model, tokens);
+            line.sum.add(tokens, &part.quote);
         } else {
             let account = data.accounts.iter().find(|a| a.id == part.account_id);
             let mut sum = Sum::default();
-            sum.add(&prices, &part.model, tokens);
+            sum.add(tokens, &part.quote);
             lines.push(UsageLine {
                 account: account.map(|a| a.name.clone()),
                 account_id: part.account_id,
@@ -300,8 +324,20 @@ fn used(identifier: &str, options: &[&str]) -> Result<String, String> {
             line.sum.text()
         );
     }
-    if total.partly && total.cost.is_some() {
-        text += "* Without the models whose price isn't known.\n";
+    if !total.effective_dates.is_empty() {
+        text += &format!(
+            "API-equivalent estimates (not subscription charges), effective {}.\n",
+            total.effective_dates.join(", ")
+        );
+    }
+    if total.missing_model {
+        text += "* Excludes models whose price isn't known.\n";
+    }
+    if total.missing_history {
+        text += "* Excludes usage before historical pricing starts.\n";
+    }
+    if total.missing_cache_write {
+        text += "* Cache write tokens aren't recorded by agy and are excluded (e.g. Gemini 4 1.25x input from 2027-01-12).\n";
     }
     Ok(text)
 }

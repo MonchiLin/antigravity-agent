@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+use crate::prices::{self, Quote, TokensInput, STANDARD_TIER};
 use crate::talks::{self, Place};
 use crate::tasks::{self, Stamp};
 
@@ -37,7 +38,14 @@ pub struct Used {
     /// Without the cached part.
     pub input: u64,
     pub cached: u64,
+    /// Tokens written to cache, when recorded by agy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write: Option<u64>,
     pub output: u64,
+    /// Billing tier used for pricing.
+    pub tier: String,
+    /// API-equivalent cost, cache read savings, effective dates, and missing items.
+    pub quote: Quote,
     /// The answers agy saved the times of. The numbers below are only about them.
     pub timed: u64,
     /// Until the first token came, all together, in milliseconds.
@@ -58,6 +66,8 @@ struct Answer {
     input_tokens: Option<u64>,
     #[serde(default)]
     cache_read_tokens: u64,
+    #[serde(default, alias = "cache_creation_input_tokens")]
+    cache_write_tokens: Option<u64>,
     #[serde(default)]
     output_tokens: u64,
 }
@@ -205,6 +215,8 @@ struct Tokens {
     model: String,
     input: u64,
     cached: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cache_write: Option<u64>,
     output: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     times: Option<Times>,
@@ -275,7 +287,8 @@ impl Other {
 
 /// What these accounts used, and those that were removed. `root` is the folder of the app.
 pub fn usage(root: &Path, accounts: &[(String, PathBuf)]) -> Vec<Used> {
-    count(places(root, accounts))
+    let table = prices::table(root);
+    count(places(root, accounts), &table)
 }
 
 fn places(root: &Path, accounts: &[(String, PathBuf)]) -> Vec<(String, PathBuf)> {
@@ -300,10 +313,26 @@ pub fn usage_everywhere(
         let found = other.places(real_home).into_iter();
         places.extend(found.map(|folder| (other.id().to_owned(), folder)));
     }
-    count(places)
+    let table = prices::table(root);
+    count(places, &table)
 }
 
-fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
+#[derive(Default)]
+struct BucketSum {
+    input: u64,
+    cached: u64,
+    cache_write: u64,
+    all_cache_write: bool,
+    has_answers: bool,
+    output: u64,
+    timed: u64,
+    waited: u64,
+    took: u64,
+    timed_output: u64,
+    quote: Quote,
+}
+
+fn count(places: Vec<(String, PathBuf)>, table: &prices::Table) -> Vec<Used> {
     // Switching accounts copies the conversation, so an answer can be in several.
     let mut answers: Answers = HashMap::new();
     let mut folders: HashMap<String, String> = HashMap::new();
@@ -379,24 +408,42 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
 
     leave_out_copies(&mut answers);
 
-    let mut sums: BTreeMap<(i64, &str, String, bool, String), [u64; 7]> = BTreeMap::new();
+    let mut sums: BTreeMap<(i64, &str, String, bool, String), BucketSum> = BTreeMap::new();
     for ((conversation, _, at), counted) in answers {
         let answer = counted.answer;
         let quarter = at - at.rem_euclid(QUARTER);
         let owner = places[counted.owner].0.as_str();
         let (first, helper) = first(&starters, &asked_in, &conversation);
+        let quote = table.quote(&TokensInput {
+            model: &answer.model,
+            tier: STANDARD_TIER,
+            at: Some(at),
+            input: answer.input,
+            cached: answer.cached,
+            cache_write: answer.cache_write,
+            output: answer.output,
+        });
         // Where the user began counts, even if a helper worked in another folder.
         let sum = sums
             .entry((quarter, owner, first.to_owned(), helper, answer.model))
             .or_default();
-        sum[0] += answer.input;
-        sum[1] += answer.cached;
-        sum[2] += answer.output;
+        if !sum.has_answers {
+            sum.has_answers = true;
+            sum.all_cache_write = true;
+        }
+        sum.input += answer.input;
+        sum.cached += answer.cached;
+        match answer.cache_write {
+            Some(tokens) => sum.cache_write += tokens,
+            None => sum.all_cache_write = false,
+        }
+        sum.output += answer.output;
+        sum.quote.add(&quote);
         if let Some(times) = answer.times {
-            sum[3] += 1;
-            sum[4] += times.first_token;
-            sum[5] += times.whole;
-            sum[6] += answer.output;
+            sum.timed += 1;
+            sum.waited += times.first_token;
+            sum.took += times.whole;
+            sum.timed_output += answer.output;
         }
     }
     sums.into_iter()
@@ -407,13 +454,20 @@ fn count(places: Vec<(String, PathBuf)>) -> Vec<Used> {
             helper,
             model,
             at,
-            input: sum[0],
-            cached: sum[1],
-            output: sum[2],
-            timed: sum[3],
-            waited: sum[4],
-            took: sum[5],
-            timed_output: sum[6],
+            input: sum.input,
+            cached: sum.cached,
+            cache_write: sum.all_cache_write.then_some(sum.cache_write),
+            output: sum.output,
+            tier: sum
+                .quote
+                .tier
+                .clone()
+                .unwrap_or_else(|| STANDARD_TIER.to_owned()),
+            quote: sum.quote,
+            timed: sum.timed,
+            waited: sum.waited,
+            took: sum.took,
+            timed_output: sum.timed_output,
         })
         .collect()
 }
@@ -612,6 +666,7 @@ fn answers(file: File) -> Vec<Tokens> {
                 model: answer.model,
                 input,
                 cached: answer.cache_read_tokens,
+                cache_write: answer.cache_write_tokens,
                 output: answer.output_tokens,
                 times: None,
             });

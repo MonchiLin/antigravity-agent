@@ -90,5 +90,10 @@
   "stayAwakeHint": "The computer won't go to sleep by itself while agy is working. The screen still turns off, and closing the lid still puts it to sleep. Tasks waiting for you don't count.",
   "choose": "Choose…",
   "installing": "Installing…",
-  "tokens": "Tokens"
+  "tokens": "Tokens",
+  "cacheSavings": "Cache savings",
+  "cacheSavingsHint": "Estimated API cost avoided by reading from cache instead of paying the regular input price.",
+  "costMissingHistory": "Excludes usage before historical pricing starts.",
+  "costMissingCacheWrite": "Excludes cache writes (agy transcripts don't record cache write tokens; Gemini 4 charges 1.25× input from 2027-01-12).",
+  "costEffectiveDates": "Effective price dates: {dates}."
 }
