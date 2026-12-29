@@ -182,5 +182,6 @@
   "shareSshHint": "agy can then read everything in your .ssh folder.",
   "removeAccount": "Remove account",
   "removeAccountAsk": "Remove {name}?",
-  "removeAccountHint": "Signs the account out and moves its agy conversations and settings to the recycle bin."
+  "removeAccountHint": "Signs the account out and moves its agy conversations and settings to the recycle bin.",
+  "planPaid": "Subscription paid"
 }

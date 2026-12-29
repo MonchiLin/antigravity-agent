@@ -176,5 +176,6 @@
   "shareSshHint": "开启后，agy 可以读取 .ssh 文件夹里的所有内容。",
   "removeAccount": "移除账号",
   "removeAccountAsk": "移除 {name}？",
-  "removeAccountHint": "账号会退出登录，它的 agy 对话和设置会移到回收站。"
+  "removeAccountHint": "账号会退出登录，它的 agy 对话和设置会移到回收站。",
+  "planPaid": "订阅实付"
 }

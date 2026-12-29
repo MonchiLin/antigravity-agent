@@ -85,6 +85,7 @@
 | 没在用的账号少查额度 | AntiGravity Switch、`agy` 官方支持的答复 | #509 |
 | 和前一段相同天数的用量比较，展开查看输入、缓存输入和输出各差多少 | Splitrail | #557 |
 | 临时按某组模型、5 小时或每周额度排列账号 | AntigravityManager | #559 |
+| 按使用日期和计费档位核算历史费用、单列缓存读取节省并标注缺少历史价或缓存写入量 | Cockpit Tools | #568 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -176,7 +177,7 @@
 |---|---|---|---|---|
 | AntigravityManager | 按模型和两种周期筛选、排序，显示 AI 点数 | 04 | 34、35 | 不做本地 API 网关，不主动发请求做双模型跑分 |
 | AntiGravity Switch | 估算周余量、调整概览布局、托盘查额度 | 05、19、22 | 33、37、42 | 不同步其他客户端的登录，不引入账号池 |
-| Cockpit Tools | 项目绑定、账号独立、按对话统计用量 | 08、23 | 36、38–40 | 不导入登录凭据，不定时唤醒模型 |
+| Cockpit Tools | 项目绑定、账号独立、按对话统计用量、按日期核算历史费用与缓存节省 | 08、23 | 36、38–39 | 不导入登录凭据，不定时唤醒模型 |
 | GravityBox | 隐藏部分身份信息、每 1% 额度的价值、用量图片 | 07、24 | 41、49、50 | 不向官方窗口注入内容。远端用量要先能在本机可靠地识别来源并去重 |
 | ZeroG | 对话置顶和标签、开场白、上下文占用、任务状态 | 11、16、30 | 43–48 | 自动回滚要先确认旧版本能否读取新版数据 |
 
@@ -207,7 +208,6 @@
 | 37 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/blob/v4.9.2/README.zh-CN.md)、[v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md) | 可以指定额度门槛和备选账号顺序。 | 现有切换建议按固定的低额度门槛和候选余量生成。22 计划解释结果，这一项让用户选择偏好。 |
 | 38 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.1](https://github.com/jlcodes99/cockpit-tools/blob/v1.7.1/src-tauri/src/modules/antigravity_token_usage/quota_calibration.rs) | 支持短周期和每周容量校准及余量估算。 | 2.4.0 只估算每周剩余 token。还无法看清本轮短周期消耗在哪些对话上。 |
 | 39 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.0](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.7.0) | 按天展示未来两周的需求、可能的缺口及各账号能覆盖的用量。 | 01 计划列重置时间，02 按天平分剩余额度。预测还需要考虑不同工作日和周末的实际用量。 |
-| 40 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.1](https://github.com/jlcodes99/cockpit-tools/blob/v1.7.1/src-tauri/src/modules/antigravity_token_usage/pricing.rs) | 按使用日期选择 API 价格，另外列出缓存节省的估算。 | 现在用一份最新价目表估算历史费用。模型调价后，回看上月可能得到不同的金额。 |
 | 41 | GravityBox [v1.3.1](https://github.com/Enzoo404/gravitybox/blob/v1.3.1/README_ZH.md)、[v1.4.5](https://github.com/Enzoo404/gravitybox/blob/v1.4.5/README_ZH.md) | 可以按请求查看并导出统计明细。 | 现有用量 CSV 按天汇总，消息详情也能看总数。一次提问包含多次调用时，难以逐笔核对。 |
 | 42 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/releases/tag/v4.9.2)、[v4.10.12](https://github.com/anglee0323/agy-switch/releases/tag/v4.10.12) | 用近期有效回复的中位数显示首字延迟和输出速度，v4.10.12 将它放进菜单栏。 | 用量页按模型展示平均速度。少数特别慢的回复会影响平均值。 |
 | 43 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 能看并行任务、计划和工具执行时间线。 | 能看到任务状态和当前操作，子代理用量也算进了原对话。多个任务同时跑时，很难判断哪一步拖了最久。 |

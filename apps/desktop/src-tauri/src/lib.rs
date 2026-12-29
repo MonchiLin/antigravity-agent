@@ -602,7 +602,8 @@ async fn talk(
     id: String,
 ) -> Result<talks::Content> {
     let home = store(app).account_home(&accounts::find(core(app), account_id)?.id);
-    tauri::async_runtime::spawn_blocking(move || talks::content(&home, place, &id))
+    let prices = antigravity_agent_core::prices::table(&store(app).root);
+    tauri::async_runtime::spawn_blocking(move || talks::content(&home, place, &id, &prices))
         .await
         .map_err(|e| Problem::with("unknown", e))?
         .ok_or_else(|| Problem::new("conversation_gone"))
@@ -996,7 +997,8 @@ async fn open_changed_file(
 ) -> Result<()> {
     let account = accounts::find(core(&app), &account_id)?;
     let home = store(&app).account_home(&account.id);
-    let known = talks::content(&home, place, &id)
+    let prices = antigravity_agent_core::prices::table(&store(&app).root);
+    let known = talks::content(&home, place, &id, &prices)
         .is_some_and(|content| content.files.iter().any(|(file, _)| *file == path));
     if !known {
         return Err(Problem::with("file_missing", &path));

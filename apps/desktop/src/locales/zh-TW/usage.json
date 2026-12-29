@@ -69,5 +69,9 @@
   "costUsd": "API 費用（美元）",
   "modelUnknown": "未知模型",
   "date": "日期",
-  "dayTokens": "{date}：{tokens} token"
+  "dayTokens": "{date}：{tokens} token",
+  "cacheSavingsUsd": "快取節省（美元）",
+  "priceDates": "適用價格日期",
+  "missingItems": "缺少項目",
+  "reviewSavings": "快取讀取估算節省：{amount}。"
 }

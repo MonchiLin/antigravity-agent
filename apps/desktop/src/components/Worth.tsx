@@ -1,5 +1,5 @@
 import type { Account, QuotaPoint } from "../backend";
-import { formats, price } from "../format";
+import { formats, missingReasons, price, priceOf } from "../format";
 import { useI18n } from "../i18n";
 import { usePrices } from "../prices";
 import { isUsedUp, percent as quotaPercent, wasReset } from "../quota";
@@ -16,33 +16,42 @@ export function PlanWorth({ account, price: paid }: { account: Account; price: N
   const prices = usePrices();
   const used = useUsed();
   const since = now / 1000 - DAYS * 86_400;
-  const { value, partly } = price(prices, used.filter((u) => u.accountId === account.id && u.at >= since));
+  const spent = priceOf(used.filter((u) => u.accountId === account.id && u.at >= since));
+  const missing = missingReasons(spent, t);
   // Both in the currency the user pays in.
   const { money } = formats(language, paid.yuan ? prices.yuan : null);
   const dollars = paid.yuan ? paid.amount / prices.yuan : paid.amount;
   const times = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+  const costDates = spent.dates.length > 0 ? spent.dates.join(", ") : prices.checked;
   return (
     <section className="worth" aria-label={t("planWorth")}>
       <h3>{t("planWorth")}</h3>
       <dl className="numbers">
         <div>
-          <dt>{t("planPrice")}</dt>
+          <dt>{t("planPaid")}</dt>
           <dd>{money(dollars)}</dd>
         </div>
         <div>
           <dt>{t("planUsed", { n: DAYS })}</dt>
-          <dd title={partly ? t("costPart") : undefined}>
-            {money(value)}
-            {partly && "*"}
+          <dd title={missing.length > 0 ? missing.join(" ") : t("costEffectiveDates", { dates: costDates })}>
+            {spent.hasCost ? money(spent.value) : "–"}
+            {spent.hasCost && spent.partly && "*"}
           </dd>
         </div>
         <div>
           <dt>{t("planTimes")}</dt>
-          <dd>{t("times", { n: times.format(value / dollars) })}</dd>
+          <dd>{spent.hasCost ? t("times", { n: times.format(spent.value / dollars) }) : "–"}</dd>
         </div>
+        {spent.hasSavings && spent.savings > 0 && (
+          <div>
+            <dt>{t("cacheSavings")}</dt>
+            <dd title={t("cacheSavingsHint")}>{money(spent.savings)}</dd>
+          </div>
+        )}
       </dl>
       <p className="details-note">
-        {t("planWorthHint")} {partly && `* ${t("costPart")}`}
+        {t("planWorthHint")} {t("costEffectiveDates", { dates: costDates })}{" "}
+        {missing.length > 0 && `* ${missing.join(" ")}`}
       </p>
     </section>
   );

@@ -90,5 +90,10 @@
   "stayAwakeHint": "agy 工作时，电脑不会自动睡眠。屏幕照常关闭，合上盖子照常睡眠。等你确认的任务不算。",
   "choose": "选择…",
   "installing": "正在安装…",
-  "tokens": "token"
+  "tokens": "token",
+  "cacheSavings": "缓存节省",
+  "cacheSavingsHint": "读取缓存相较按普通输入价计费少花的估算 API 费用。",
+  "costMissingHistory": "未包含历史价格生效日期之前的用量。",
+  "costMissingCacheWrite": "未包含缓存写入费用（agy 对话记录不含写入量；Gemini 4 自 2027-01-12 起按输入价的 1.25 倍计费）。",
+  "costEffectiveDates": "适用价格日期：{dates}。"
 }

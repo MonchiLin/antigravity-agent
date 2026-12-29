@@ -69,5 +69,9 @@
   "costUsd": "API 料金（米ドル）",
   "modelUnknown": "不明なモデル",
   "date": "日付",
-  "dayTokens": "{date}: {tokens} トークン"
+  "dayTokens": "{date}: {tokens} トークン",
+  "cacheSavingsUsd": "キャッシュ節約額 (USD)",
+  "priceDates": "適用料金の改定日",
+  "missingItems": "不足項目",
+  "reviewSavings": "推定キャッシュ節約額: {amount}。"
 }

@@ -1,6 +1,6 @@
 import type { Used } from "./backend";
 import type { Language } from "./i18n";
-import { cost, type Prices } from "./prices";
+import { cost, type PriceSummary, type Prices, summarizeQuotes } from "./prices";
 
 export type Sum = { input: number; cached: number; output: number };
 export const none = (): Sum => ({ input: 0, cached: 0, output: 0 });
@@ -14,7 +14,8 @@ export const all = (sum: Sum) => sum.input + sum.cached + sum.output;
 export const hits = (sum: Sum) =>
   sum.input + sum.cached > 0 ? sum.cached / (sum.input + sum.cached) : null;
 
-/** What the tokens would have cost, and whether some of them have no known price. */
+/** What the tokens would have cost at current flat list prices, and whether some have no
+ * known price. Used where prices should stay constant across weeks. */
 export function price(prices: Prices, used: Used[]) {
   let value = 0;
   let partly = false;
@@ -24,6 +25,24 @@ export function price(prices: Prices, used: Used[]) {
     else value += part;
   }
   return { value, partly };
+}
+
+/** Historical API-equivalent cost, cache read savings, effective dates, and missing items
+ * computed by the core pricing engine. */
+export function priceOf(used: Used[]): PriceSummary {
+  return summarizeQuotes(used.map((item) => item.quote));
+}
+
+/** Human-readable missing-item reasons for a quoted price summary. */
+export function missingReasons(
+  summary: Pick<PriceSummary, "missingModel" | "missingHistory" | "missingCacheWrite">,
+  t: (key: "costMissing" | "costMissingHistory" | "costMissingCacheWrite") => string,
+): string[] {
+  const reasons: string[] = [];
+  if (summary.missingModel) reasons.push(t("costMissing"));
+  if (summary.missingHistory) reasons.push(t("costMissingHistory"));
+  if (summary.missingCacheWrite) reasons.push(t("costMissingCacheWrite"));
+  return reasons;
 }
 
 /** The start of the day in the user's time zone. */

@@ -78,5 +78,9 @@
   "costUsd": "Coste de API (USD)",
   "modelUnknown": "Modelo desconocido",
   "date": "Fecha",
-  "dayTokens": "{date}: {tokens} tokens"
+  "dayTokens": "{date}: {tokens} tokens",
+  "cacheSavingsUsd": "Ahorro por caché (USD)",
+  "priceDates": "Fechas de precios vigentes",
+  "missingItems": "Elementos faltantes",
+  "reviewSavings": "Ahorro estimado por caché: {amount}."
 }

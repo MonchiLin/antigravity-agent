@@ -69,5 +69,9 @@
   "costUsd": "Biaya API (USD)",
   "modelUnknown": "Model tidak dikenal",
   "date": "Tanggal",
-  "dayTokens": "{date}: {tokens} token"
+  "dayTokens": "{date}: {tokens} token",
+  "cacheSavingsUsd": "Penghematan cache (USD)",
+  "priceDates": "Tanggal berlaku harga",
+  "missingItems": "Item tidak lengkap",
+  "reviewSavings": "Perkiraan penghematan cache: {amount}."
 }

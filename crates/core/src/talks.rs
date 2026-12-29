@@ -14,6 +14,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::model::Problem;
+use crate::prices::{self, Quote, TokensInput, STANDARD_TIER};
 use crate::search::{folder, written};
 use crate::tasks::{failure, last_step, open, stamps, Stamp, WAITING};
 
@@ -692,11 +693,15 @@ pub struct Change {
 
 /// What a conversation or a part of it used of one model.
 #[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Tokens {
     pub model: String,
     pub input: u64,
     pub cached: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write: Option<u64>,
     pub output: u64,
+    pub quote: Quote,
 }
 
 #[derive(Debug, Serialize)]
@@ -732,6 +737,8 @@ struct Step {
     input_tokens: Option<u64>,
     #[serde(default)]
     cache_read_tokens: u64,
+    #[serde(default, alias = "cache_creation_input_tokens")]
+    cache_write_tokens: Option<u64>,
     #[serde(default)]
     output_tokens: u64,
     #[serde(default)]
@@ -970,7 +977,7 @@ fn works_with_two(notes: &[u8]) -> Option<bool> {
 }
 
 /// Reads a conversation from its transcript. None when there is no such conversation.
-pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
+pub fn content(home: &Path, place: Place, id: &str, prices: &prices::Table) -> Option<Content> {
     uuid::Uuid::parse_str(id).ok()?;
     let logs = home
         .join(place.data())
@@ -1032,18 +1039,31 @@ pub fn content(home: &Path, place: Place, id: &str) -> Option<Content> {
             }
             "PLANNER_RESPONSE" => {
                 if let Some(input) = step.input_tokens {
+                    let asked_at = OffsetDateTime::parse(&at, &Rfc3339)
+                        .ok()
+                        .map(OffsetDateTime::unix_timestamp);
+                    let quote = prices.quote(&TokensInput {
+                        model: &step.model,
+                        tier: STANDARD_TIER,
+                        at: asked_at,
+                        input,
+                        cached: step.cache_read_tokens,
+                        cache_write: step.cache_write_tokens,
+                        output: step.output_tokens,
+                    });
                     let answer = Tokens {
                         model: step.model,
                         input,
                         cached: step.cache_read_tokens,
+                        cache_write: step.cache_write_tokens,
                         output: step.output_tokens,
+                        quote,
                     };
                     let last = asked.and_then(|i| blocks.get_mut(i));
                     if let Some(Block::User { used, .. }) = last {
                         count(used, &answer);
                     }
-                    let asked = OffsetDateTime::parse(&at, &Rfc3339).map(|at| at.unix_timestamp());
-                    let older = |began: u64| asked.is_ok_and(|asked| asked < began.cast_signed());
+                    let older = |began: u64| asked_at.is_some_and(|ts| ts < began.cast_signed());
                     if began.is_some_and(older) {
                         forked = true;
                     } else {
@@ -1132,6 +1152,7 @@ fn count(all: &mut Vec<Tokens>, answer: &Tokens) {
         None => {
             all.push(Tokens {
                 model: answer.model.clone(),
+                cache_write: answer.cache_write.map(|_| 0),
                 ..Tokens::default()
             });
             all.len() - 1
@@ -1139,7 +1160,12 @@ fn count(all: &mut Vec<Tokens>, answer: &Tokens) {
     };
     all[i].input += answer.input;
     all[i].cached += answer.cached;
+    all[i].cache_write = match (all[i].cache_write, answer.cache_write) {
+        (Some(a), Some(b)) => Some(a + b),
+        _ => None,
+    };
     all[i].output += answer.output;
+    all[i].quote.add(&answer.quote);
 }
 
 /// The conversation as Markdown, for other programs. The names are for the headings.

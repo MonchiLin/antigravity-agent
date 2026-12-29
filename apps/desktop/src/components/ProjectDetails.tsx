@@ -2,7 +2,7 @@ import { Button, Cell, Details, Group, IconButton, Line, List, Segments } from "
 import { Folder, GitCommitHorizontal, MessageSquarePlus, MessageSquareText, Play, SquareTerminal } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { backend, type Changes as Found, type Commit, isRemote, type Project, type Talk, type Used } from "../backend";
-import { add, all, dayOf, formats, hits, none, price } from "../format";
+import { add, all, dayOf, formats, hits, missingReasons, none, priceOf } from "../format";
 import { ago, useI18n } from "../i18n";
 import { usePrices } from "../prices";
 import { usePrivate } from "../privacy";
@@ -223,7 +223,9 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
   const { short, exact, money, share } = formats(language, state.settings.yuan ? prices.yuan : null);
   const sum = none();
   for (const item of mine) add(sum, item);
-  const spent = price(prices, mine);
+  const spent = priceOf(mine);
+  const missing = missingReasons(spent, t);
+  const costDate = spent.dates.length > 0 ? spent.dates.join(", ") : prices.checked;
   const rate = hits(sum);
   const count = (wanted: Event["kind"]) => events.filter((e) => e.kind === wanted).length;
   const mixed = count("talk") > 0 && count("commit") > 0;
@@ -254,9 +256,9 @@ function Work({ project, used }: { project: Project; used: Used[] }) {
             </div>
             <div>
               <dt>{t("cost")}</dt>
-              <dd title={spent.partly ? t("costPart") : t("costHint", { date: prices.checked })}>
-                {money(spent.value)}
-                {spent.partly && "*"}
+              <dd title={missing.length > 0 ? missing.join(" ") : t("costHint", { date: costDate })}>
+                {spent.hasCost ? money(spent.value) : "–"}
+                {spent.hasCost && spent.partly && "*"}
               </dd>
             </div>
             <div>

@@ -182,5 +182,6 @@
   "shareSshHint": "O agy poderá ler tudo o que está na sua pasta .ssh.",
   "removeAccount": "Remover conta",
   "removeAccountAsk": "Remover {name}?",
-  "removeAccountHint": "Desconecta a conta e move as conversas e configurações do agy dela para a lixeira."
+  "removeAccountHint": "Desconecta a conta e move as conversas e configurações do agy dela para a lixeira.",
+  "planPaid": "Assinatura paga"
 }

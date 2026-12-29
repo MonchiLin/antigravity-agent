@@ -90,5 +90,10 @@
   "stayAwakeHint": "agy の実行中、コンピューターは自動でスリープしません。画面は通常どおり消え、カバーを閉じるとスリープします。確認待ちのタスクは対象外です。",
   "choose": "選択…",
   "installing": "インストール中…",
-  "tokens": "トークン"
+  "tokens": "トークン",
+  "cacheSavings": "キャッシュ節約額",
+  "cacheSavingsHint": "通常の入力料金ではなくキャッシュから読み取ることで抑えられた推定 API 料金です。",
+  "costMissingHistory": "過去の料金が適用される前の使用量は含まれません。",
+  "costMissingCacheWrite": "キャッシュ書き込み料金は含まれません（agy の記録には書き込みトークン数がなく、Gemini 4 は 2027-01-12 から入力料金の 1.25 倍です）。",
+  "costEffectiveDates": "適用料金の改定日: {dates}。"
 }

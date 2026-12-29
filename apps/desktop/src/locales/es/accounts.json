@@ -182,5 +182,6 @@
   "shareSshHint": "agy podrá leer todo lo que hay en tu carpeta .ssh.",
   "removeAccount": "Eliminar cuenta",
   "removeAccountAsk": "¿Eliminar {name}?",
-  "removeAccountHint": "Cierra la sesión de la cuenta y mueve sus conversaciones y ajustes de agy a la papelera."
+  "removeAccountHint": "Cierra la sesión de la cuenta y mueve sus conversaciones y ajustes de agy a la papelera.",
+  "planPaid": "Suscripción pagada"
 }
