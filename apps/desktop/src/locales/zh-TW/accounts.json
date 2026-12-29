@@ -209,5 +209,8 @@
   "creditsZero": "0（已用完）",
   "creditsUnreadable": "暫時未讀到",
   "creditsUnsupported": "目前方案不提供",
-  "creditsLastKnown": "上次讀到的餘額：{amount}"
+  "creditsLastKnown": "上次讀到的餘額：{amount}",
+  "accountLayout": "帳號清單版面",
+  "layoutDetailed": "詳細",
+  "layoutCompact": "精簡"
 }

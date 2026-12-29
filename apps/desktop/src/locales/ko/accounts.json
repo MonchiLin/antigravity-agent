@@ -209,5 +209,8 @@
   "creditsZero": "0 (소진)",
   "creditsUnreadable": "일시적으로 읽을 수 없음",
   "creditsUnsupported": "이 요금제에 포함되지 않음",
-  "creditsLastKnown": "마지막 확인 잔액: {amount}"
+  "creditsLastKnown": "마지막 확인 잔액: {amount}",
+  "accountLayout": "계정 목록 레이아웃",
+  "layoutDetailed": "자세히",
+  "layoutCompact": "간략히"
 }

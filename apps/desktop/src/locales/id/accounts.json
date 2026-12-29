@@ -209,5 +209,8 @@
   "creditsZero": "0 (habis)",
   "creditsUnreadable": "Sementara tidak terbaca",
   "creditsUnsupported": "Tidak termasuk dalam paket ini",
-  "creditsLastKnown": "Saldo terakhir yang diketahui: {amount}"
+  "creditsLastKnown": "Saldo terakhir yang diketahui: {amount}",
+  "accountLayout": "Tata letak daftar akun",
+  "layoutDetailed": "Detail",
+  "layoutCompact": "Ringkas"
 }

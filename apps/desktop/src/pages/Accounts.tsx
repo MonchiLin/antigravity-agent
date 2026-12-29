@@ -13,7 +13,7 @@ import {
   Segments,
   Select,
 } from "@antigravity-agent/ui";
-import { ArrowDownWideNarrow, ArrowRight, ListChecks, Plus, RefreshCw } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowRight, Clock, ListChecks, Plus, RefreshCw, Rows3 } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { type Account, backend } from "../backend";
 import { AccountDetails } from "../components/AccountDetails";
@@ -144,11 +144,36 @@ export function Accounts({
       run(() => backend.moveAccount(account.id, accounts.findIndex((a) => a.id === target))),
   });
 
+  const compact = state.settings.accountLayout === "compact";
+  const resetDisplay = state.settings.resetDisplay;
+
   return (
     <Page
       title={t("accounts")}
       actions={
         <>
+          {accounts.length > 0 && (
+            <IconButton
+              name={t(compact ? "layoutDetailed" : "layoutCompact")}
+              aria-pressed={compact}
+              onClick={() => save({ accountLayout: compact ? "detailed" : "compact" })}
+            >
+              <Rows3 />
+            </IconButton>
+          )}
+          {accounts.length > 0 && (
+            <IconSelect
+              label={t("resetDisplay")}
+              icon={<Clock />}
+              value={resetDisplay}
+              options={[
+                { id: "always", label: t("resetDisplayAlways") },
+                { id: "hover", label: t("resetDisplayHover") },
+                { id: "hidden", label: t("resetDisplayHidden") },
+              ]}
+              onChange={(next) => save({ resetDisplay: next })}
+            />
+          )}
           {accounts.length > 1 && (
             <IconButton
               name={t("chooseSeveral")}
@@ -292,6 +317,8 @@ export function Accounts({
       ) : (
         <AccountList
           full
+          compact={compact}
+          resetDisplay={resetDisplay}
           comparison={comparing ? period : undefined}
           accounts={shown}
           chosen={open}

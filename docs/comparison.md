@@ -90,6 +90,7 @@
 | 每天建议周额度分配，以及剩余 token 估算的历史范围、参与周期与排除原因 | Antigravity Usage Monitor（VS Code）、Agy Powertools 用户的反馈 | #572 |
 | 按模型组和 5 小时/每周周期分列可用、偏低、需处理和未知账号数，带平均余量与点击筛选 | AntiGravity Switch | #574 |
 | AI 点数独立低余额提醒（含恢复后重新启用），并区分 0 点、暂不可读与套餐不提供 | AntigravityManager | #576 |
+| 账号页详细/紧凑布局切换（独立于概览布局保存）与重置倒计时常显/悬停/收起模式 | AntigravityManager、AntiGravity Switch | #578 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -177,7 +178,7 @@
 
 | 直接竞品 | 2.4.0 已有或可复用 | 原清单 | 本轮补充 | 暂缓或排除 |
 |---|---|---|---|---|
-| AntigravityManager | 按模型和两种周期筛选、排序，显示 AI 点数并支持独立提醒 | 04 | 35 | 不做本地 API 网关，不主动发请求做双模型跑分 |
+| AntigravityManager | 按模型和两种周期筛选、排序，显示 AI 点数并支持独立提醒与紧凑账号列表 | 04 | — | 不做本地 API 网关，不主动发请求做双模型跑分 |
 | AntiGravity Switch | 估算周余量、调整概览布局、托盘查额度、按模型组统计可用账号与未知读数 | 05、19、22 | 37、42 | 不同步其他客户端的登录，不引入账号池 |
 | Cockpit Tools | 项目绑定、账号独立、按对话统计用量、按日期核算历史费用与缓存节省 | 08、23 | 36、38–39 | 不导入登录凭据，不定时唤醒模型 |
 | GravityBox | 隐藏部分身份信息、每 1% 额度的价值、用量图片 | 07、24 | 41、49、50 | 不向官方窗口注入内容。远端用量要先能在本机可靠地识别来源并去重 |
@@ -203,7 +204,6 @@
 
 | 编号 | 发布记录或对应版本的文件 | 竞品已经提供 | 和本项目的差别 |
 |---|---|---|---|
-| 35 | AntigravityManager [v0.37.0](https://github.com/Draculabo/AntigravityManager/blob/v0.37.0/README.zh-CN.md)、[v0.39.0](https://github.com/Draculabo/AntigravityManager/blob/v0.39.0/README.zh-CN.md) | 在详细账号信息之外提供更省空间的额度布局。 | 概览有简短列表，账号页的详细行占用更多空间。 |
 | 36 | Cockpit Tools [v1.5.5](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.5)、[v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10) | 账号回收站支持恢复，后续增加搜索和套餐筛选。 | 现在移除账号会删除该账号的登录副本，对话和设置会移到系统回收站。应用内没有按名称查找、恢复这些资料的入口。 |
 | 37 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/blob/v4.9.2/README.zh-CN.md)、[v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md) | 可以指定额度门槛和备选账号顺序。 | 现有切换建议按固定的低额度门槛和候选余量生成。22 计划解释结果，这一项让用户选择偏好。 |
 | 38 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.1](https://github.com/jlcodes99/cockpit-tools/blob/v1.7.1/src-tauri/src/modules/antigravity_token_usage/quota_calibration.rs) | 支持短周期和每周容量校准及余量估算。 | 2.4.0 只估算每周剩余 token。还无法看清本轮短周期消耗在哪些对话上。 |

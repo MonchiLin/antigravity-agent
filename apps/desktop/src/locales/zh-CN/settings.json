@@ -110,5 +110,10 @@
   "creditsAlerts": "AI 点数提醒",
   "creditsAlertsHint": "确认余额不超过设定点数时提醒一次，恢复高于该值后重新启用。",
   "creditsThreshold": "AI 点数提醒门槛",
-  "creditsThresholdHint": "沿用现有查询，不会额外请求模型。"
+  "creditsThresholdHint": "沿用现有查询，不会额外请求模型。",
+  "resetDisplay": "重置倒计时显示",
+  "resetDisplayHint": "选择是否在额度条旁显示重置时间；悬停提示仍保留完整时间。",
+  "resetDisplayAlways": "常显",
+  "resetDisplayHover": "悬停显示",
+  "resetDisplayHidden": "收起"
 }

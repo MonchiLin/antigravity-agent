@@ -110,5 +110,10 @@
   "creditsAlerts": "AI 點數提醒",
   "creditsAlertsHint": "確認餘額不超過設定點數時提醒一次，恢復高於該值後重新啟用。",
   "creditsThreshold": "AI 點數提醒門檻",
-  "creditsThresholdHint": "沿用現有查詢，不會額外請求模型。"
+  "creditsThresholdHint": "沿用現有查詢，不會額外請求模型。",
+  "resetDisplay": "重設倒數顯示",
+  "resetDisplayHint": "選擇是否在額度條旁顯示重設時間；懸停提示仍保留完整時間。",
+  "resetDisplayAlways": "常顯",
+  "resetDisplayHover": "懸停顯示",
+  "resetDisplayHidden": "隱藏"
 }

@@ -263,6 +263,29 @@ export function Settings({ section = "general" }: { section?: Section }) {
                     ))}
                   </Select>
                 </Option>
+                <Option label={t("accountLayout")}>
+                  <Segments
+                    label={t("accountLayout")}
+                    value={settings.accountLayout}
+                    options={[
+                      { id: "detailed" as const, label: t("layoutDetailed") },
+                      { id: "compact" as const, label: t("layoutCompact") },
+                    ]}
+                    onChange={(accountLayout) => change({ accountLayout })}
+                  />
+                </Option>
+                <Option label={t("resetDisplay")} hint={t("resetDisplayHint")}>
+                  <Segments
+                    label={t("resetDisplay")}
+                    value={settings.resetDisplay}
+                    options={[
+                      { id: "always" as const, label: t("resetDisplayAlways") },
+                      { id: "hover" as const, label: t("resetDisplayHover") },
+                      { id: "hidden" as const, label: t("resetDisplayHidden") },
+                    ]}
+                    onChange={(resetDisplay) => change({ resetDisplay })}
+                  />
+                </Option>
                 <Switch
                   label={t("miniWindow")}
                   hint={t("miniWindowHint")}

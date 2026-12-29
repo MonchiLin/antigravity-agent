@@ -110,5 +110,10 @@
   "creditsAlerts": "AI credits notifications",
   "creditsAlertsHint": "Notify once when confirmed AI credits fall at or below the threshold, and re-arm after recovering above it.",
   "creditsThreshold": "AI credits threshold",
-  "creditsThresholdHint": "Uses existing checks without sending extra model requests."
+  "creditsThresholdHint": "Uses existing checks without sending extra model requests.",
+  "resetDisplay": "Reset countdown",
+  "resetDisplayHint": "Choose whether reset times show next to quota bars. The exact time stays in the tooltip.",
+  "resetDisplayAlways": "Always",
+  "resetDisplayHover": "On hover",
+  "resetDisplayHidden": "Hidden"
 }

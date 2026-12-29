@@ -12,8 +12,8 @@ use crate::accounts;
 use crate::core::Core;
 use crate::messages;
 use crate::model::{
-    AccountOrder, Effort, Model, PermissionMode, PlanPrice, Problem, Project, ProjectOrder, Result,
-    Theme,
+    AccountLayout, AccountOrder, Effort, Model, PermissionMode, PlanPrice, Problem, Project,
+    ProjectOrder, ResetDisplay, Result, Theme,
 };
 use crate::switch::plain;
 
@@ -99,6 +99,8 @@ struct SettingsCopy {
     mini_window: Option<bool>,
     home_layout: Option<Vec<(String, bool)>>,
     account_order: Option<AccountOrder>,
+    account_layout: Option<AccountLayout>,
+    reset_display: Option<ResetDisplay>,
     project_order: Option<ProjectOrder>,
     theme: Option<Theme>,
     zoom: Option<u32>,
@@ -180,6 +182,8 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
             mini_window: Some(settings.mini_window),
             home_layout: Some(settings.home_layout),
             account_order: Some(settings.account_order),
+            account_layout: Some(settings.account_layout),
+            reset_display: Some(settings.reset_display),
             project_order: Some(settings.project_order),
             theme: Some(settings.theme),
             zoom: Some(settings.zoom),
@@ -323,6 +327,8 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
         old.close_to_tray = new.close_to_tray.unwrap_or(old.close_to_tray);
         old.mini_window = new.mini_window.unwrap_or(old.mini_window);
         old.account_order = new.account_order.unwrap_or(old.account_order);
+        old.account_layout = new.account_layout.unwrap_or(old.account_layout);
+        old.reset_display = new.reset_display.unwrap_or(old.reset_display);
         if let Some(layout) = &new.home_layout {
             old.home_layout.clone_from(layout);
         }
@@ -351,4 +357,29 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
             projects,
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SettingsCopy;
+    use crate::model::{AccountLayout, ResetDisplay, Settings};
+
+    #[test]
+    fn layout_and_reset_display_deserialize_independently_of_home_layout() {
+        let legacy: SettingsCopy = serde_json::from_str(r#"{"homeLayout":[["todo",true]]}"#)
+            .expect("legacy settings copy should parse");
+        assert_eq!(legacy.account_layout, None);
+        assert_eq!(legacy.reset_display, None);
+
+        let modern: SettingsCopy = serde_json::from_str(
+            r#"{"accountLayout":"compact","resetDisplay":"hover","homeLayout":[["accounts",false]]}"#,
+        )
+        .expect("modern settings copy should parse");
+        assert_eq!(modern.account_layout, Some(AccountLayout::Compact));
+        assert_eq!(modern.reset_display, Some(ResetDisplay::Hover));
+
+        let defaults = Settings::default();
+        assert_eq!(defaults.account_layout, AccountLayout::Detailed);
+        assert_eq!(defaults.reset_display, ResetDisplay::Always);
+    }
 }
