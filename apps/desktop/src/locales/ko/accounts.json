@@ -177,5 +177,12 @@
   "removeAccount": "계정 제거",
   "removeAccountAsk": "{name} 계정을 제거할까요?",
   "removeAccountHint": "계정에서 로그아웃하고 agy 대화와 설정을 휴지통으로 옮깁니다.",
-  "planPaid": "실제 구독 결제액"
+  "planPaid": "실제 구독 결제액",
+  "resetScheduleAll": "전체",
+  "resetPending": "확인 대기",
+  "resetExpired": "초기화 시각이 지났습니다. 새로고침해 확인하세요",
+  "resetMissing": "초기화 시각이 보고되지 않음",
+  "resetBlockedUntil": "주간 할당량 소진 · {at}까지 대기",
+  "resetBlockedPending": "주간 할당량 소진 · 초기화 확인 대기",
+  "resetScheduleMore": "{n}개 더 보기"
 }

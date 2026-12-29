@@ -177,5 +177,12 @@
   "removeAccount": "Hapus akun",
   "removeAccountAsk": "Hapus {name}?",
   "removeAccountHint": "Mengeluarkan akun dan memindahkan percakapan serta pengaturan agy-nya ke tempat sampah.",
-  "planPaid": "Langganan dibayar"
+  "planPaid": "Langganan dibayar",
+  "resetScheduleAll": "Semua",
+  "resetPending": "Menunggu",
+  "resetExpired": "Waktu reset telah lewat; segarkan untuk memastikan",
+  "resetMissing": "Waktu reset tidak dilaporkan",
+  "resetBlockedUntil": "Kuota mingguan habis · menunggu hingga {at}",
+  "resetBlockedPending": "Kuota mingguan habis · reset menunggu konfirmasi",
+  "resetScheduleMore": "{n} lainnya"
 }

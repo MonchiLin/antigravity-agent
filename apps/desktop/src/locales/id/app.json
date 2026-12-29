@@ -93,5 +93,6 @@
   "updateSkip": "Lewati versi ini",
   "updateInstall": "Pasang",
   "downloading": "Mengunduh…",
-  "updateProgress": "Mengunduh… {percent}%"
+  "updateProgress": "Mengunduh… {percent}%",
+  "resetSchedule": "Jadwal reset"
 }

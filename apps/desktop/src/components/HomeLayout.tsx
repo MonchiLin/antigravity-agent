@@ -5,7 +5,7 @@ import { useI18n } from "../i18n";
 import { useShell } from "../shell";
 import { Grip } from "./ui";
 
-const sections = ["todo", "accounts", "recentProjects"] as const;
+const sections = ["todo", "accounts", "resetSchedule", "recentProjects"] as const;
 type Section = (typeof sections)[number];
 type Layout = [Section, boolean][];
 

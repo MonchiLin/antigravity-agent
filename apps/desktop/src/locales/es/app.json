@@ -96,5 +96,6 @@
   "updateSkip": "Omitir esta versión",
   "updateInstall": "Instalar",
   "downloading": "Descargando…",
-  "updateProgress": "Descargando… {percent}%"
+  "updateProgress": "Descargando… {percent}%",
+  "resetSchedule": "Calendario de restablecimiento"
 }
