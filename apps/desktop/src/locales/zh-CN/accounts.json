@@ -193,5 +193,17 @@
   "tokensBasis": "查看估算依据",
   "tokensBasisProjected": "折算剩余",
   "excludedTooLittle": "已排除（消耗不足 5%）",
-  "excludedNoUsage": "已排除（无本机用量）"
+  "excludedNoUsage": "已排除（无本机用量）",
+  "modelAvailability": "按模型统计可用账号",
+  "statusAvailable": "可用",
+  "statusLow": "偏低",
+  "statusAttention": "需处理",
+  "statusUnknown": "未知",
+  "groupUnknown": "{n} 个未知",
+  "averageBasedOn": {
+    "other": "平均余量 {percent}% · {n} 个账号 · {time}"
+  },
+  "averageUnknown": "平均余量 – · 暂无有效读数",
+  "averageCheckedAt": "查询时间：{at}",
+  "averageCheckedRange": "查询时间：{from} 至 {to}"
 }

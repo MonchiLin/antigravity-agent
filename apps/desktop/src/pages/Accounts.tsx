@@ -19,15 +19,28 @@ import { type Account, backend } from "../backend";
 import { AccountDetails } from "../components/AccountDetails";
 import { AccountList } from "../components/AccountList";
 import { editOf } from "../components/AccountOptions";
+import { ModelAvailability } from "../components/ModelAvailability";
 import { allTags } from "../components/Tags";
 import { Notify } from "../components/ui";
 import { ShowAll, useFilters } from "../filters";
 import { moment, useI18n } from "../i18n";
-import { byQuota, comparedQuota, type Health, health, left, needsSignIn, percent, type QuotaWindow } from "../quota";
+import {
+  type Availability,
+  availabilityOf,
+  byQuota,
+  comparedQuota,
+  health,
+  left,
+  lowThresholdOf,
+  type ModelWindow,
+  needsSignIn,
+  percent,
+  type QuotaWindow,
+} from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 
-const NONE = { search: "", group: "all" as Health | "all", tag: "", model: "", period: "both" as QuotaWindow };
+const NONE = { search: "", group: "all" as Availability | "all", tag: "", model: "", period: "both" as QuotaWindow };
 /** With fewer accounts than this, everything is visible anyway. */
 const MANY = 5;
 
@@ -42,22 +55,33 @@ export function matches(text: string, ...fields: (string | null | undefined)[]) 
   return text.toLowerCase().split(/\s+/).every((word) => all.includes(word));
 }
 
-export function Accounts({ from }: { from?: string }) {
+export function Accounts({
+  from,
+  filter,
+}: {
+  from?: string;
+  filter?: { model?: string; period?: QuotaWindow; group?: Availability | "all" };
+}) {
   const { t } = useI18n();
   const { accounts, state, ready, run, save, signIn } = useShell();
-  const [{ search, group, tag, model, period: requested }, choose] = useFilters("accounts", NONE);
+  const [{ search, group, tag, model, period: requested }, choose] = useFilters("accounts", NONE, filter);
   const [open, setOpen] = useState<string | null>(from ?? null);
   const field = useRef<HTMLInputElement>(null);
   const [chosenIds, setChosen] = useState<Set<string> | null>(null);
+  const [summaryModel, setSummaryModel] = useState("");
+  const [summaryWindow, setSummaryWindow] = useState<ModelWindow>("weekly");
+  const lowThreshold = lowThresholdOf(state.settings);
   const quotas = accounts.flatMap((a) => a.quota?.groups ?? []);
   const models = [...new Set(quotas.map((g) => g.name))];
   const pickedModel = models.length > 1 && models.includes(model) ? model : "";
+  const effectiveSummaryModel = pickedModel || (models.includes(summaryModel) ? summaryModel : (models[0] ?? ""));
   const windows = new Set(quotas.flatMap((g) =>
     !pickedModel || g.name === pickedModel ? g.buckets.map((b) => b.window) : [],
   ));
   const both = windows.has("5h") && windows.has("weekly");
   // Some models have only a weekly limit. Don't offer an empty five-hour column.
   const period = both ? requested : !pickedModel ? "both" : windows.has("weekly") ? "weekly" : "5h";
+  const effectiveSummaryWindow: ModelWindow = period === "5h" || period === "weekly" ? period : summaryWindow;
   const canCompare = accounts.length > 1 && (models.length > 1 || both);
   const comparing = canCompare && (!!pickedModel || period !== "both");
   const order = comparing ? "quota" : state.settings.accountOrder;
@@ -67,25 +91,36 @@ export function Accounts({ from }: { from?: string }) {
   const many = accounts.length >= MANY;
   // The field goes away with its text when enough accounts are removed.
   const wanted = many ? search.trim() : "";
-  const active = list.filter((a) => !a.paused);
-  const count = (id: Health) => active.filter((a) => health(a) === id).length;
+  const active = accounts.filter((a) => !a.paused);
+  const statusOf = (account: Account): Availability => {
+    if (effectiveSummaryModel && (pickedModel || period !== "both" || group !== "all")) {
+      return availabilityOf(account, effectiveSummaryModel, effectiveSummaryWindow, lowThreshold).status;
+    }
+    const h = health(account, lowThreshold);
+    return h === "ready" ? "available" : h;
+  };
+  const count = (id: Availability) => active.filter((a) => statusOf(a) === id).length;
   const groups = (
     [
       ["low", t("groupLow", { n: count("low") })],
       ["attention", t("groupAttention", { n: count("attention") })],
-    ] as [Health, string][]
+      ["unknown", t("groupUnknown", { n: count("unknown") })],
+    ] as [Availability, string][]
   ).filter(([id]) => count(id) > 0);
-  // A group that has become empty would leave nothing to click to get back.
-  const chosen = many && groups.some(([id]) => id === group) ? group : "all";
+  // Keep any active status filter chosen from ModelAvailability or the Segments bar.
+  const chosen: Availability | "all" =
+    group !== "all" && (count(group) > 0 || models.length > 0) ? group : "all";
   const tags = allTags(accounts);
   // The last account with it may have lost it.
   const only = tags.includes(tag) ? tag : "";
-  const shown = list.filter(
-    (a) =>
+  const shown = list.filter((a) => {
+    const raw = accounts.find((orig) => orig.id === a.id) ?? a;
+    return (
       matches(wanted, a.name, a.email, a.note, a.tags.join(" ")) &&
       (!only || a.tags.includes(only)) &&
-      (chosen === "all" || (!a.paused && health(a) === chosen)),
-  );
+      (chosen === "all" || (!a.paused && statusOf(raw) === chosen))
+    );
+  });
   if (order !== "manual") shown.sort(byOrder[order]);
   // A window that hasn't been reported or was just reset has no number to compare.
   if (comparing) shown.sort((a, b) => Number(left(a) === null) - Number(left(b) === null));
@@ -159,6 +194,34 @@ export function Accounts({ from }: { from?: string }) {
       }
       details={account && <AccountDetails key={account.id} account={account} onClose={() => setOpen(null)} />}
     >
+      {accounts.length > 0 && models.length > 0 && (
+        <ModelAvailability
+          accounts={accounts}
+          models={models}
+          selectedModel={effectiveSummaryModel}
+          selectedWindow={effectiveSummaryWindow}
+          activeStatus={chosen}
+          onSelectModel={(nextModel) => {
+            setSummaryModel(nextModel);
+            if (pickedModel) choose({ model: nextModel });
+          }}
+          onSelectWindow={(nextWindow) => {
+            setSummaryWindow(nextWindow);
+            if (period !== "both") choose({ period: nextWindow });
+          }}
+          onPickStatus={(nextStatus) => {
+            if (nextStatus === "all") {
+              choose({ group: "all" });
+            } else {
+              choose({
+                group: nextStatus,
+                model: models.length > 1 ? effectiveSummaryModel : "",
+                period: effectiveSummaryWindow,
+              });
+            }
+          }}
+        />
+      )}
       {(many || tags.length > 0 || canCompare) && (
         <div className="filters">
           {many && (

@@ -1933,6 +1933,105 @@ p.page-note {
   white-space: nowrap;
 }
 
+/* Per-model account availability strip */
+.model-availability {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--ui-lift);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-round);
+}
+
+.availability-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.availability-model {
+  font: var(--ui-text-small);
+  font-weight: 500;
+  color: var(--ui-ink);
+}
+
+.availability-counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-mid);
+  background: transparent;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-round-small);
+  cursor: pointer;
+  transition:
+    background var(--ui-fast) var(--ui-ease),
+    border-color var(--ui-fast) var(--ui-ease);
+}
+
+.status-chip:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+
+.status-chip:focus-visible {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: 1px;
+}
+
+.status-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.status-chip[aria-pressed="true"] {
+  background: var(--ui-pick);
+  border-color: var(--ui-teal);
+  color: var(--ui-ink);
+}
+
+.status-chip b {
+  font-weight: 600;
+}
+
+.status-chip[data-status="available"] b {
+  color: var(--ui-teal);
+}
+
+.status-chip[data-status="low"] b {
+  color: var(--ui-gold);
+}
+
+.status-chip[data-status="attention"] b {
+  color: var(--ui-red);
+}
+
+.status-chip[data-status="unknown"] b {
+  color: var(--ui-soft);
+}
+
+.availability-average {
+  margin: 0;
+  margin-inline-start: auto;
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-soft);
+}
+
 /* Usage */
 .usage > .numbers {
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));

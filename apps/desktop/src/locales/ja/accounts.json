@@ -193,5 +193,17 @@
   "tokensBasis": "推定の根拠",
   "tokensBasisProjected": "残り推定",
   "excludedTooLittle": "除外（消費 5% 未満）",
-  "excludedNoUsage": "除外（ローカル記録なし）"
+  "excludedNoUsage": "除外（ローカル記録なし）",
+  "modelAvailability": "モデル別の利用可能アカウント",
+  "statusAvailable": "利用可能",
+  "statusLow": "残りわずか",
+  "statusAttention": "要対応",
+  "statusUnknown": "不明",
+  "groupUnknown": "不明 {n}",
+  "averageBasedOn": {
+    "other": "平均残り {percent}% · {n} アカウント · {time}"
+  },
+  "averageUnknown": "平均残り – · 有効な取得値なし",
+  "averageCheckedAt": "確認日時: {at}",
+  "averageCheckedRange": "確認範囲: {from}〜{to}"
 }

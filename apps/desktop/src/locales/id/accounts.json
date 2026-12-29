@@ -193,5 +193,17 @@
   "tokensBasis": "Dasar perkiraan",
   "tokensBasisProjected": "Sisa est.",
   "excludedTooLittle": "Dikecualikan (< 5% terpakai)",
-  "excludedNoUsage": "Dikecualikan (tanpa pemakaian lokal)"
+  "excludedNoUsage": "Dikecualikan (tanpa pemakaian lokal)",
+  "modelAvailability": "Ketersediaan akun menurut model",
+  "statusAvailable": "Tersedia",
+  "statusLow": "Rendah",
+  "statusAttention": "Perlu perhatian",
+  "statusUnknown": "Tidak diketahui",
+  "groupUnknown": "{n} tidak diketahui",
+  "averageBasedOn": {
+    "other": "Rata-rata sisa {percent}% · {n} akun · {time}"
+  },
+  "averageUnknown": "Rata-rata – · belum ada pembacaan terbaru",
+  "averageCheckedAt": "Diperiksa {at}",
+  "averageCheckedRange": "Diperiksa antara {from} dan {to}"
 }

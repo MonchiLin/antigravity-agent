@@ -199,5 +199,18 @@
   "tokensBasis": "Base de la estimación",
   "tokensBasisProjected": "Restante est.",
   "excludedTooLittle": "Excluido (< 5 % usado)",
-  "excludedNoUsage": "Excluido (sin uso local)"
+  "excludedNoUsage": "Excluido (sin uso local)",
+  "modelAvailability": "Disponibilidad de cuentas por modelo",
+  "statusAvailable": "Disponibles",
+  "statusLow": "Baja",
+  "statusAttention": "Requiere atención",
+  "statusUnknown": "Desconocida",
+  "groupUnknown": "{n} desconocidas",
+  "averageBasedOn": {
+    "one": "Promedio {percent}% restante · {n} cuenta · {time}",
+    "other": "Promedio {percent}% restante · {n} cuentas · {time}"
+  },
+  "averageUnknown": "Promedio – · sin lecturas vigentes",
+  "averageCheckedAt": "Comprobado {at}",
+  "averageCheckedRange": "Comprobado entre {from} y {to}"
 }

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Account, Editor, Project, Settings, State } from "./backend";
+import type { Availability, QuotaWindow } from "./quota";
 import type { Updates } from "./updates";
 
 export type AccountTab = "quota" | "health" | "conversations" | "extras" | "options";
@@ -19,7 +20,7 @@ export type Page =
   /** `folder` only chooses what is counted. */
   | { name: "usage"; folder?: string }
   /** `from` is the account whose page was just left. */
-  | { name: "accounts"; from?: string }
+  | { name: "accounts"; from?: string; filter?: { model?: string; period?: QuotaWindow; group?: Availability | "all" } }
   | { name: "account"; id: string; tab?: AccountTab }
   /** `account` and `folder` only choose what is listed. */
   | { name: "talks"; id?: string; account?: string; folder?: string }
