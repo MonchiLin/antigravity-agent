@@ -2,9 +2,9 @@
 cask "antigravity-agent" do
   arch arm: "aarch64", intel: "x64"
 
-  version "2.3.1"
-  sha256 arm:   "f5c2c6bbe1f745eb694bce8ef3d7b0ae692037b884a47f3eb6f35707102186dd",
-         intel: "482eae39d2c7255a99210ed62ede0f4dfecb1262dea2af12c96c9fb98c441a41"
+  version "2.4.0"
+  sha256 arm:   "4e4df95d32524af867494869cf840d6a55994bd6ca69a84140e6dab1c0655b58",
+         intel: "2315ef29e7ffb57918eaab3e6f16145006700ce6020e1b060f1c72f7bb12d7a2"
 
   url "https://github.com/MonchiLin/antigravity-agent/releases/download/v#{version}/Antigravity.Agent_#{version}_#{arch}.dmg"
   name "Antigravity Agent"
