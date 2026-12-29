@@ -177,5 +177,12 @@
   "removeAccount": "移除账号",
   "removeAccountAsk": "移除 {name}？",
   "removeAccountHint": "账号会退出登录，它的 agy 对话和设置会移到回收站。",
-  "planPaid": "订阅实付"
+  "planPaid": "订阅实付",
+  "resetScheduleAll": "全部",
+  "resetPending": "待确认",
+  "resetExpired": "重置时间已过，刷新后确认",
+  "resetMissing": "未返回重置时间",
+  "resetBlockedUntil": "周额度已用完 · 需等到 {at}",
+  "resetBlockedPending": "周额度已用完 · 重置时间待确认",
+  "resetScheduleMore": "还有 {n} 项"
 }

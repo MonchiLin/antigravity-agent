@@ -183,5 +183,12 @@
   "removeAccount": "Eliminar cuenta",
   "removeAccountAsk": "¿Eliminar {name}?",
   "removeAccountHint": "Cierra la sesión de la cuenta y mueve sus conversaciones y ajustes de agy a la papelera.",
-  "planPaid": "Suscripción pagada"
+  "planPaid": "Suscripción pagada",
+  "resetScheduleAll": "Todo",
+  "resetPending": "Pendiente",
+  "resetExpired": "El restablecimiento ya pasó; actualiza para confirmar",
+  "resetMissing": "No se informó la hora de restablecimiento",
+  "resetBlockedUntil": "Cuota semanal agotada · espera hasta {at}",
+  "resetBlockedPending": "Cuota semanal agotada · restablecimiento pendiente",
+  "resetScheduleMore": "{n} más"
 }

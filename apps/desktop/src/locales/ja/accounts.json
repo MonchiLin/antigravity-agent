@@ -177,5 +177,12 @@
   "removeAccount": "アカウントを削除",
   "removeAccountAsk": "{name} を削除しますか?",
   "removeAccountHint": "アカウントからログアウトし、agy の会話と設定をごみ箱に移します。",
-  "planPaid": "サブスクリプション支払額"
+  "planPaid": "サブスクリプション支払額",
+  "resetScheduleAll": "すべて",
+  "resetPending": "確認待ち",
+  "resetExpired": "リセット時刻を過ぎました。更新して確認してください",
+  "resetMissing": "リセット時刻が未取得です",
+  "resetBlockedUntil": "週次利用枠が上限です · {at} まで待機",
+  "resetBlockedPending": "週次利用枠が上限です · リセット時刻確認待ち",
+  "resetScheduleMore": "他 {n} 件"
 }

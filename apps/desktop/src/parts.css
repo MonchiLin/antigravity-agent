@@ -1862,6 +1862,47 @@ p.page-note {
   color: var(--ui-teal);
 }
 
+/* Cross-account reset schedule */
+.schedule-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.schedule-scope {
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.schedule-blocked {
+  overflow: hidden;
+  font: var(--ui-text-small);
+  color: var(--ui-gold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-pending {
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+}
+
+.schedule-time {
+  font: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-mid);
+  white-space: nowrap;
+}
+
+.schedule-pending-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: var(--ui-text-small);
+  color: var(--ui-soft);
+  white-space: nowrap;
+}
+
 /* Usage */
 .usage > .numbers {
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));

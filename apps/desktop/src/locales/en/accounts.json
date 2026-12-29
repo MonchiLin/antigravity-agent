@@ -183,5 +183,12 @@
   "removeAccount": "Remove account",
   "removeAccountAsk": "Remove {name}?",
   "removeAccountHint": "Signs the account out and moves its agy conversations and settings to the recycle bin.",
-  "planPaid": "Subscription paid"
+  "planPaid": "Subscription paid",
+  "resetScheduleAll": "All",
+  "resetPending": "Pending",
+  "resetExpired": "Reset passed; refresh to confirm",
+  "resetMissing": "Reset time not reported",
+  "resetBlockedUntil": "Weekly used up · waits until {at}",
+  "resetBlockedPending": "Weekly used up · reset pending",
+  "resetScheduleMore": "{n} more"
 }

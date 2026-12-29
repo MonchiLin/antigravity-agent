@@ -93,5 +93,6 @@
   "updateSkip": "이 버전 건너뛰기",
   "updateInstall": "설치",
   "downloading": "다운로드 중…",
-  "updateProgress": "다운로드 중… {percent}%"
+  "updateProgress": "다운로드 중… {percent}%",
+  "resetSchedule": "초기화 일정"
 }

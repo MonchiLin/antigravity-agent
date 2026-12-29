@@ -183,5 +183,12 @@
   "removeAccount": "Remover conta",
   "removeAccountAsk": "Remover {name}?",
   "removeAccountHint": "Desconecta a conta e move as conversas e configurações do agy dela para a lixeira.",
-  "planPaid": "Assinatura paga"
+  "planPaid": "Assinatura paga",
+  "resetScheduleAll": "Tudo",
+  "resetPending": "Pendente",
+  "resetExpired": "A renovação já passou; atualize para confirmar",
+  "resetMissing": "Horário de renovação não informado",
+  "resetBlockedUntil": "Cota semanal esgotada · aguarda até {at}",
+  "resetBlockedPending": "Cota semanal esgotada · renovação pendente",
+  "resetScheduleMore": "Mais {n}"
 }

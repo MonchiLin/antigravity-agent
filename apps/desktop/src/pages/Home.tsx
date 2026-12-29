@@ -20,6 +20,7 @@ import { AccountList } from "../components/AccountList";
 import { HomeLayout, homeLayout } from "../components/HomeLayout";
 import { Guide, type Step } from "../components/Guide";
 import { ProjectList } from "../components/ProjectList";
+import { ResetSchedule } from "../components/ResetSchedule";
 import { HelpLink, Named, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
@@ -277,6 +278,14 @@ export function Home({ steps }: { steps: Step[] | null }) {
       >
         <AccountList accounts={active} chosen={chosen} onChoose={(id) => setChosen(id === chosen ? null : id)} />
       </Group>
+    ),
+    resetSchedule: active.length > 0 && (
+      <ResetSchedule
+        key="resetSchedule"
+        accounts={active}
+        chosen={chosen}
+        onChoose={(id) => setChosen(id === chosen ? null : id)}
+      />
     ),
     recentProjects: recent.length > 0 && (
       <Group

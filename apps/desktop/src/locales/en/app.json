@@ -96,5 +96,6 @@
   "updateSkip": "Skip this version",
   "updateInstall": "Install",
   "downloading": "Downloading…",
-  "updateProgress": "Downloading… {percent}%"
+  "updateProgress": "Downloading… {percent}%",
+  "resetSchedule": "Reset schedule"
 }

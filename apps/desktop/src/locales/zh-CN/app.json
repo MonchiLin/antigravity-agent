@@ -93,5 +93,6 @@
   "updateSkip": "跳过这个版本",
   "updateInstall": "安装",
   "downloading": "正在下载…",
-  "updateProgress": "正在下载… {percent}%"
+  "updateProgress": "正在下载… {percent}%",
+  "resetSchedule": "重置时间表"
 }

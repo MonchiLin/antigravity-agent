@@ -96,5 +96,6 @@
   "updateSkip": "Pular esta versão",
   "updateInstall": "Instalar",
   "downloading": "Baixando…",
-  "updateProgress": "Baixando… {percent}%"
+  "updateProgress": "Baixando… {percent}%",
+  "resetSchedule": "Agenda de renovação"
 }

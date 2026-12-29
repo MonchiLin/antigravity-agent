@@ -93,5 +93,6 @@
   "updateSkip": "このバージョンをスキップ",
   "updateInstall": "インストール",
   "downloading": "ダウンロード中…",
-  "updateProgress": "ダウンロード中… {percent}%"
+  "updateProgress": "ダウンロード中… {percent}%",
+  "resetSchedule": "リセット予定"
 }

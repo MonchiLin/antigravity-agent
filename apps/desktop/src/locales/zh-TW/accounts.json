@@ -177,5 +177,12 @@
   "removeAccount": "移除帳號",
   "removeAccountAsk": "移除 {name}？",
   "removeAccountHint": "帳號會登出，它的 agy 對話和設定會移到資源回收筒。",
-  "planPaid": "訂閱實付"
+  "planPaid": "訂閱實付",
+  "resetScheduleAll": "全部",
+  "resetPending": "待確認",
+  "resetExpired": "重設時間已過，重新整理後確認",
+  "resetMissing": "未回傳重設時間",
+  "resetBlockedUntil": "每週額度已用完 · 需等到 {at}",
+  "resetBlockedPending": "每週額度已用完 · 重設時間待確認",
+  "resetScheduleMore": "還有 {n} 項"
 }
