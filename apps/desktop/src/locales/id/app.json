@@ -93,5 +93,9 @@
   "updateSkip": "Lewati versi ini",
   "updateInstall": "Pasang",
   "downloading": "Mengunduh…",
-  "updateProgress": "Mengunduh… {percent}%"
+  "updateProgress": "Mengunduh… {percent}%",
+  "unreadCount": {
+    "other": "{n} tugas belum dibaca"
+  },
+  "waitingAndUnreadCount": "{waiting} menunggu, {unread} belum dibaca"
 }

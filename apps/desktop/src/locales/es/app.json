@@ -96,5 +96,10 @@
   "updateSkip": "Omitir esta versión",
   "updateInstall": "Instalar",
   "downloading": "Descargando…",
-  "updateProgress": "Descargando… {percent}%"
+  "updateProgress": "Descargando… {percent}%",
+  "unreadCount": {
+    "one": "{n} tarea sin leer",
+    "other": "{n} tareas sin leer"
+  },
+  "waitingAndUnreadCount": "{waiting} esperando, {unread} sin leer"
 }

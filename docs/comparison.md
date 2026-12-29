@@ -85,6 +85,7 @@
 | 没在用的账号少查额度 | AntiGravity Switch、`agy` 官方支持的答复 | #509 |
 | 和前一段相同天数的用量比较，展开查看输入、缓存输入和输出各差多少 | Splitrail | #557 |
 | 临时按某组模型、5 小时或每周额度排列账号 | AntigravityManager | #559 |
+| 集中列出重启后保留的未读完成与失败任务（等待确认置顶、点开回到原对话并自动标为已读） | Agy Powertools | #580 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -139,7 +140,7 @@
 |---|---|---|---|
 | 01 | [ag-usage](https://github.com/crsxmilitaru/ag-usage) | 按日展示接下来的每周额度重置时间。 | 已有各账号的重置时间和最先恢复的账号。把分散的时间按天排到一起，涵盖两个周期。 |
 | 02、06 | [Antigravity Usage Monitor（VS Code）](https://github.com/nathanielfaborada/antigravity-usage-monitor) | 按剩余时间平分每周额度，能给下一次重置单独设提醒或推迟提醒。 | 已有匀速参考线、耗尽预测和低额度通知。增加每天可用的参考值，以及指定一次重置的提醒。 |
-| 03、17 | [Agy Powertools](https://github.com/WhiteBr1ck/agy-powertools) | 后台对话完成后在标题栏显示未读数，费用支持多种货币。 | 任务页仅保留本次运行中最近结束的 20 项。增加跨重启的未读标记。费用显示也可从美元、人民币扩展到其他币种，早前还参考了 Token Monitor。 |
+| 17 | [Agy Powertools](https://github.com/WhiteBr1ck/agy-powertools) | 费用支持多种货币。 | 费用显示可从美元、人民币扩展到其他币种，早前还参考了 Token Monitor。 |
 | 09、10 | [AGY Cockpit](https://github.com/subamanis/agy-cockpit) | 对照对话和 Git 记录找出后来的提交，可以编辑交接内容后再开新对话。 | 已有项目时间线、对话导出和附带消息打开项目。把比较范围缩到一次对话，交接内容从用户勾选的记录整理。 |
 | 12 | [Antigravity Pulse](https://github.com/yangyu2004/antigravity-pulse) | 待办事项可以排期，并能跳回相关对话。 | 概览已列出要确认的任务。再让用户把消息记成待办，到期点开原文。 |
 | 13 | [AntigravityUsageTracker](https://github.com/ygreq/AntigravityUsageTracker) | 把不同周期的起点对齐，再比较消耗曲线。 | 已有按日期对比的 token 用量。对齐重置时间后，可以比较两周用到第三天时还剩多少额度。 |

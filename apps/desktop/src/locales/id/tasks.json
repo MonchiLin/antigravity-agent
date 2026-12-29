@@ -25,5 +25,8 @@
   "toolAsk": "Bertanya kepada Anda",
   "toolHelper": "Subagen",
   "toolTimer": "Pengatur waktu",
-  "onPhone": "Bisa dilanjutkan di ponsel lewat antigravity.google.com"
+  "onPhone": "Bisa dilanjutkan di ponsel lewat antigravity.google.com",
+  "tasksUnread": "Hasil belum dibaca",
+  "markRead": "Tandai sudah dibaca",
+  "markAllRead": "Tandai semua sudah dibaca"
 }

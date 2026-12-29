@@ -25,5 +25,8 @@
   "toolAsk": "あなたに質問",
   "toolHelper": "サブエージェント",
   "toolTimer": "タイマー",
-  "onPhone": "スマートフォンの antigravity.google.com で続けられます"
+  "onPhone": "スマートフォンの antigravity.google.com で続けられます",
+  "tasksUnread": "未読の結果",
+  "markRead": "既読にする",
+  "markAllRead": "すべて既読にする"
 }

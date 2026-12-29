@@ -1,6 +1,9 @@
 import { Button, Cell, Empty, Group, IconButton, Line, List, Page } from "@antigravity-agent/ui";
 import {
   ArrowRightLeft,
+  Check,
+  CircleAlert,
+  CircleCheck,
   CloudOff,
   FolderPlus,
   FolderX,
@@ -22,7 +25,7 @@ import { Guide, type Step } from "../components/Guide";
 import { ProjectList } from "../components/ProjectList";
 import { HelpLink, Named, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
-import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
+import { ago, describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
 import { isOld, left, needsSignIn, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
@@ -36,7 +39,7 @@ const RECENT = 7;
 /** More than this would push the rest of the page out of sight. */
 const FIRST = 3;
 
-type Item = { id: string; icon: LucideIcon; bad?: boolean; title: string; text: ReactNode; action: ReactNode };
+type Item = { id: string; icon: LucideIcon; bad?: boolean; title: string; text: ReactNode; action: ReactNode; open?: () => void };
 
 /** Everything the user should do something about, the most urgent first. */
 function useTodo(): Item[] {
@@ -60,6 +63,40 @@ function useTodo(): Item[] {
       action: <ShowTask task={task} />,
     };
   });
+
+  const unread = state.unreadTasks
+    .filter((item) => accounts.some((a) => a.id === item.accountId))
+    .sort((a, b) => Number(b.failed !== null) - Number(a.failed !== null) || b.endedAt - a.endedAt)
+    .map((item): Item => {
+      const failed = item.failed !== null;
+      const openTalk = () => {
+        void backend.markTaskRead(item.accountId, item.place, item.id).catch(() => {});
+        go({ name: "talks", id: item.id, account: item.accountId });
+      };
+      return {
+        id: `unread ${item.accountId} ${item.place} ${item.id}`,
+        icon: failed ? CircleAlert : CircleCheck,
+        bad: failed,
+        title: shown(item.title) || t("untitled"),
+        text: [
+          t(failed ? "taskFailed" : "taskDone"),
+          failed && item.failed ? shown(item.failed) : null,
+          ago(language, item.endedAt, now),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        open: openTalk,
+        action: (
+          <IconButton
+            small
+            name={t("markRead")}
+            onClick={() => run(() => backend.markTaskRead(item.accountId, item.place, item.id))}
+          >
+            <Check />
+          </IconButton>
+        ),
+      };
+    });
 
   const reopen: Item[] = state.again.length === 0 ? [] : [
     {
@@ -203,7 +240,7 @@ function useTodo(): Item[] {
       ),
     };
   });
-  return [...asks, ...reopen, ...broken, ...unchecked, ...wrong, ...moves, ...ending, ...gone];
+  return [...asks, ...unread, ...reopen, ...broken, ...unchecked, ...wrong, ...moves, ...ending, ...gone];
 }
 
 export function Home({ steps }: { steps: Step[] | null }) {
@@ -249,8 +286,8 @@ export function Home({ steps }: { steps: Step[] | null }) {
             { id: "action", width: "auto" },
           ]}
         >
-          {(cut ? todo.slice(0, FIRST) : todo).map(({ id, icon: Icon, bad, title, text, action }) => (
-            <Line key={id} name={title}>
+          {(cut ? todo.slice(0, FIRST) : todo).map(({ id, icon: Icon, bad, title, text, action, open }) => (
+            <Line key={id} name={title} open={open}>
               <Cell>
                 <Icon className="need-icon" data-bad={bad || undefined} />
                 <strong title={title}>{title}</strong>

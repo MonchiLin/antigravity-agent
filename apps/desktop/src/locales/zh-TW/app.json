@@ -93,5 +93,9 @@
   "updateSkip": "跳過這個版本",
   "updateInstall": "安裝",
   "downloading": "正在下載…",
-  "updateProgress": "正在下載… {percent}%"
+  "updateProgress": "正在下載… {percent}%",
+  "unreadCount": {
+    "other": "{n} 項未讀任務"
+  },
+  "waitingAndUnreadCount": "{waiting} 項待確認，{unread} 項未讀"
 }

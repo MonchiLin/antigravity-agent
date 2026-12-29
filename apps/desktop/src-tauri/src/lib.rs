@@ -595,6 +595,27 @@ fn put_away(app: AppHandle, talks: Vec<talks::Away>, away: bool) -> Result<()> {
     update(&app, |data| talks::put_away(&mut data.away, talks, away))
 }
 
+#[tauri::command]
+fn mark_task_read(
+    app: AppHandle,
+    account_id: String,
+    place: talks::Place,
+    id: String,
+) -> Result<()> {
+    update(&app, |data| {
+        antigravity_agent_core::tasks::mark_read(&mut data.unread_tasks, &account_id, place, &id);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn mark_all_tasks_read(app: AppHandle) -> Result<()> {
+    update(&app, |data| {
+        antigravity_agent_core::tasks::mark_all_read(&mut data.unread_tasks);
+        Ok(())
+    })
+}
+
 async fn talk(
     app: &AppHandle,
     account_id: &str,
@@ -1653,6 +1674,8 @@ pub fn run() {
             remove_copy,
             show_terminal,
             dismiss_again,
+            mark_task_read,
+            mark_all_tasks_read,
             read_talk,
             export_talk,
             start_sign_in,

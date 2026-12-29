@@ -93,5 +93,9 @@
   "updateSkip": "このバージョンをスキップ",
   "updateInstall": "インストール",
   "downloading": "ダウンロード中…",
-  "updateProgress": "ダウンロード中… {percent}%"
+  "updateProgress": "ダウンロード中… {percent}%",
+  "unreadCount": {
+    "other": "未読タスク {n} 件"
+  },
+  "waitingAndUnreadCount": "確認待ち {waiting} 件、未読 {unread} 件"
 }

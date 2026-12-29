@@ -44,6 +44,16 @@ export function Sidebar({ page, onSearch }: { page: Page; onSearch: () => void }
   const { go, state, save, accounts, ready, signIn } = useShell();
   const { hidePrivate } = state.settings;
   const waits = waiting(state.tasks).length;
+  const unread = state.unreadTasks.filter((u) => accounts.some((a) => a.id === u.accountId)).length;
+  const taskBadge = waits + unread;
+  const taskAbout =
+    waits > 0 && unread > 0
+      ? t("waitingAndUnreadCount", { waiting: waits, unread })
+      : waits > 0
+        ? t("waitingCount", { n: waits })
+        : unread > 0
+          ? t("unreadCount", { n: unread })
+          : undefined;
   return (
     <Bar
       label={t("pages")}
@@ -76,9 +86,9 @@ export function Sidebar({ page, onSearch }: { page: Page; onSearch: () => void }
         <SidebarItem
           key={to.name}
           name={t(label)}
-          about={to.name === "tasks" && waits > 0 ? t("waitingCount", { n: waits }) : undefined}
+          about={to.name === "tasks" ? taskAbout : undefined}
           icon={<Icon />}
-          count={to.name === "tasks" ? waits : undefined}
+          count={to.name === "tasks" ? taskBadge : undefined}
           current={page.name === to.name}
           onClick={() => go(to)}
         />

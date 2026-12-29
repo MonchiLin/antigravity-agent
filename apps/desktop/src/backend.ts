@@ -377,6 +377,17 @@ export type PluginCommands = {
   unclear: string[];
 };
 export type NewServer = { name: string; target: string; args: string; values: string };
+/** A completed or failed task not yet reviewed by the user, persisted across restarts. */
+export type UnreadTask = {
+  accountId: string;
+  id: string;
+  place: Place;
+  title: string;
+  folder: string | null;
+  failed: string | null;
+  endedAt: number;
+};
+
 /** A conversation that was open in a terminal when the computer or this app ended. */
 export type Again = { accountId: string; id: string; title: string; folder: string };
 export type Extras = { skills: Extra[]; plugins: Extra[]; servers: Extra[] };
@@ -433,6 +444,7 @@ export type State = {
   running: string[];
   /** Those that wait for the user first, and those that ended last. */
   tasks: Task[];
+  unreadTasks: UnreadTask[];
   again: Again[];
   /** The ids of conversations that are listed first. */
   pinnedTalks: string[];
@@ -544,6 +556,9 @@ export const backend = {
   putAway: (talks: { id: string; changed: string }[], away: boolean) => invoke<void>("put_away", { talks, away }),
   pinTalk: (id: string, pinned: boolean) => invoke<void>("pin_talk", { id, pinned }),
   dismissAgain: () => invoke<void>("dismiss_again"),
+  markTaskRead: (accountId: string, place: Place, id: string) =>
+    invoke<void>("mark_task_read", { accountId, place, id }),
+  markAllTasksRead: () => invoke<void>("mark_all_tasks_read"),
   showTerminal: (accountId: string, id: string) =>
     invoke<void>("show_terminal", { accountId, id }),
   checkAccount: (id: string) => invoke<Finding[]>("check_account", { id }),

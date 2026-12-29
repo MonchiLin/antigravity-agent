@@ -96,5 +96,10 @@
   "updateSkip": "Skip this version",
   "updateInstall": "Install",
   "downloading": "Downloading…",
-  "updateProgress": "Downloading… {percent}%"
+  "updateProgress": "Downloading… {percent}%",
+  "unreadCount": {
+    "one": "{n} unread task",
+    "other": "{n} unread tasks"
+  },
+  "waitingAndUnreadCount": "{waiting} waiting, {unread} unread"
 }
