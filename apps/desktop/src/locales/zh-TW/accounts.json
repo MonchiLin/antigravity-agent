@@ -205,5 +205,9 @@
   },
   "averageUnknown": "平均餘量 – · 暫無有效讀數",
   "averageCheckedAt": "查詢時間：{at}",
-  "averageCheckedRange": "查詢時間：{from} 至 {to}"
+  "averageCheckedRange": "查詢時間：{from} 至 {to}",
+  "creditsZero": "0（已用完）",
+  "creditsUnreadable": "暫時未讀到",
+  "creditsUnsupported": "目前方案不提供",
+  "creditsLastKnown": "上次讀到的餘額：{amount}"
 }

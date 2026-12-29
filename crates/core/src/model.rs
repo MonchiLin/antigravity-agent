@@ -115,6 +115,12 @@ pub struct Account {
     /// AI credits left, for accounts that have any.
     #[serde(default)]
     pub credits: Option<f64>,
+    /// Latest confirmed status of AI credits (available balance, unsupported plan, or unreadable).
+    #[serde(default)]
+    pub credits_state: Option<CreditsState>,
+    /// Whether the low AI credits notification has already fired for the current drop.
+    #[serde(default)]
+    pub credits_alerted: bool,
     #[serde(default)]
     pub quota: Option<Quota>,
     /// What the user was already told about the current quota.
@@ -131,6 +137,25 @@ pub struct Account {
 pub struct Plan {
     pub id: String,
     pub name: String,
+}
+
+/// Latest status of an account's AI credits check.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum CreditsState {
+    Available {
+        amount: f64,
+        #[serde(rename = "checkedAt")]
+        checked_at: u64,
+    },
+    Unsupported {
+        #[serde(rename = "checkedAt")]
+        checked_at: u64,
+    },
+    Unreadable {
+        #[serde(rename = "checkedAt")]
+        checked_at: u64,
+    },
 }
 
 /// What the user can change about an account.
@@ -452,6 +477,10 @@ pub struct Settings {
     /// What is left, in percent, when a notification comes: first and last. Zero turns
     /// one of them off.
     pub alert_levels: [u8; 2],
+    /// Notify once when confirmed AI credits fall at or below `credits_alert_threshold`.
+    pub credits_alerts: bool,
+    /// AI credits threshold for the independent low-credits notification.
+    pub credits_alert_threshold: u32,
     /// Notify when an account needs the user, such as after it was signed out.
     pub account_alerts: bool,
     /// Notify when agy finishes a task or waits for an answer.
@@ -488,6 +517,8 @@ impl Default for Settings {
             yuan: false,
             quota_alerts: true,
             alert_levels: [25, 10],
+            credits_alerts: false,
+            credits_alert_threshold: 100,
             account_alerts: true,
             task_alerts: false,
             stay_awake: false,

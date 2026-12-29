@@ -205,5 +205,9 @@
   },
   "averageUnknown": "平均残り – · 有効な取得値なし",
   "averageCheckedAt": "確認日時: {at}",
-  "averageCheckedRange": "確認範囲: {from}〜{to}"
+  "averageCheckedRange": "確認範囲: {from}〜{to}",
+  "creditsZero": "0（残高なし）",
+  "creditsUnreadable": "一時的に読み取れません",
+  "creditsUnsupported": "このプランでは提供なし",
+  "creditsLastKnown": "前回確認した残高: {amount}"
 }

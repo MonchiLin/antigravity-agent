@@ -1108,6 +1108,7 @@ async fn close_app(app: AppHandle, account_id: String) -> Result<()> {
 async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     switch::check(core(&app), &mut settings.switch_accounts);
     settings.zoom = settings.zoom.clamp(window::ZOOM.0, window::ZOOM.1);
+    settings.credits_alert_threshold = settings.credits_alert_threshold.clamp(1, 1_000_000);
     let (path_changed, hotkey) = {
         let store = store(&app);
         let old = &store.data().settings;
@@ -1122,6 +1123,8 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     }
     update(&app, |data| {
         let changed = data.settings.alert_levels != settings.alert_levels;
+        let credits_changed =
+            data.settings.credits_alert_threshold != settings.credits_alert_threshold;
         data.settings = settings;
         if changed {
             let (levels, hidden) = (data.settings.levels(), data.settings.hidden_models.clone());
@@ -1130,6 +1133,17 @@ async fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
                     // The user has just seen what is left, so nothing of it is news.
                     alerts::update(&mut account.alerts, &quota.without(&hidden), levels, None);
                 }
+            }
+        }
+        if credits_changed {
+            let threshold = data.settings.credits_alert_threshold;
+            for account in &mut data.accounts {
+                account.credits_alerted = false;
+                alerts::update_credits(
+                    &mut account.credits_alerted,
+                    account.credits_state,
+                    threshold,
+                );
             }
         }
         Ok(())

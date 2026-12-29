@@ -42,5 +42,9 @@
   "tray.show_mini": "미니 창 표시",
   "tray.hide_mini": "미니 창 숨기기",
   "export.user": "나",
-  "export.agent": "Agent"
+  "export.agent": "Agent",
+  "alert.credits_low": "{name}의 AI 크레딧이 부족합니다",
+  "alert.credits_zero": "{name}의 AI 크레딧이 모두 소진되었습니다",
+  "alert.credits_body": "남은 AI 크레딧 {left} (기준: {threshold})",
+  "alert.credits_zero_body": "남은 AI 크레딧 0"
 }

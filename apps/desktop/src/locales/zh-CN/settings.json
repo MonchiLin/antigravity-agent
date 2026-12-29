@@ -106,5 +106,9 @@
   "upToDate": "已是最新版本",
   "installUpdate": "安装 {version} 并重启",
   "checkDaily": "每天检查新版本",
-  "updateFailed": "无法检查更新"
+  "updateFailed": "无法检查更新",
+  "creditsAlerts": "AI 点数提醒",
+  "creditsAlertsHint": "确认余额不超过设定点数时提醒一次，恢复高于该值后重新启用。",
+  "creditsThreshold": "AI 点数提醒门槛",
+  "creditsThresholdHint": "沿用现有查询，不会额外请求模型。"
 }

@@ -106,5 +106,9 @@
   "upToDate": "최신 버전입니다",
   "installUpdate": "{version} 설치 후 다시 시작",
   "checkDaily": "매일 새 버전 확인",
-  "updateFailed": "업데이트를 확인할 수 없음"
+  "updateFailed": "업데이트를 확인할 수 없음",
+  "creditsAlerts": "AI 크레딧 알림",
+  "creditsAlertsHint": "확인된 잔액이 기준 이하로 떨어지면 한 번 알리고, 기준을 넘으면 다시 활성화합니다.",
+  "creditsThreshold": "AI 크레딧 기준",
+  "creditsThresholdHint": "기존 확인을 재사용하며 추가 모델 요청을 보내지 않습니다."
 }

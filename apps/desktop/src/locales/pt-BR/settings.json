@@ -106,5 +106,9 @@
   "upToDate": "Você tem a versão mais recente",
   "installUpdate": "Instalar {version} e reiniciar",
   "checkDaily": "Procurar novas versões todos os dias",
-  "updateFailed": "Não foi possível verificar atualizações"
+  "updateFailed": "Não foi possível verificar atualizações",
+  "creditsAlerts": "Notificações de créditos de IA",
+  "creditsAlertsHint": "Notifica uma vez quando o saldo confirmado fica no limite ou abaixo dele e reativa ao subir acima.",
+  "creditsThreshold": "Limite de créditos de IA",
+  "creditsThresholdHint": "Usa as verificações existentes sem enviar solicitações extras ao modelo."
 }

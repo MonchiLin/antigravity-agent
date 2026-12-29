@@ -108,6 +108,8 @@ struct SettingsCopy {
     yuan: Option<bool>,
     quota_alerts: Option<bool>,
     alert_levels: Option<[u8; 2]>,
+    credits_alerts: Option<bool>,
+    credits_alert_threshold: Option<u32>,
     account_alerts: Option<bool>,
     task_alerts: Option<bool>,
     stay_awake: Option<bool>,
@@ -187,6 +189,8 @@ pub fn save(app: &Core, path: &Path) -> Result<()> {
             yuan: Some(settings.yuan),
             quota_alerts: Some(settings.quota_alerts),
             alert_levels: Some(settings.alert_levels),
+            credits_alerts: Some(settings.credits_alerts),
+            credits_alert_threshold: Some(settings.credits_alert_threshold),
             account_alerts: Some(settings.account_alerts),
             task_alerts: Some(settings.task_alerts),
             stay_awake: Some(settings.stay_awake),
@@ -334,6 +338,10 @@ pub fn restore(app: &Core, path: &Path) -> Result<Restored> {
         old.yuan = new.yuan.unwrap_or(old.yuan);
         old.quota_alerts = new.quota_alerts.unwrap_or(old.quota_alerts);
         old.alert_levels = new.alert_levels.unwrap_or(old.alert_levels);
+        old.credits_alerts = new.credits_alerts.unwrap_or(old.credits_alerts);
+        if let Some(threshold) = new.credits_alert_threshold {
+            old.credits_alert_threshold = threshold.clamp(1, 1_000_000);
+        }
         old.account_alerts = new.account_alerts.unwrap_or(old.account_alerts);
         old.task_alerts = new.task_alerts.unwrap_or(old.task_alerts);
         old.stay_awake = new.stay_awake.unwrap_or(old.stay_awake);

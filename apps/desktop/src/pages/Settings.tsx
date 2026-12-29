@@ -3,6 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { open as pickPath, save as pickTarget } from "@tauri-apps/plugin-dialog";
 import { useContext, useEffect, useState } from "react";
 import { backend, type Problem, type Settings as Values, toProblem, ZOOMS } from "../backend";
+import { SavedField } from "../components/SavedField";
 import { Notify, ProblemNote } from "../components/ui";
 import { type Key, languages, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
@@ -351,6 +352,26 @@ export function Settings({ section = "general" }: { section?: Section }) {
                     </Option>
                   );
                 })}
+                <Switch
+                  label={t("creditsAlerts")}
+                  hint={t("creditsAlertsHint")}
+                  checked={settings.creditsAlerts}
+                  onChange={(creditsAlerts) => change({ creditsAlerts })}
+                />
+                {settings.creditsAlerts && (
+                  <Option label={t("creditsThreshold")} hint={t("creditsThresholdHint")}>
+                    <SavedField
+                      type="number"
+                      label={t("creditsThreshold")}
+                      value={String(settings.creditsAlertThreshold)}
+                      onSave={(raw) => {
+                        const parsed = Math.round(Number(raw));
+                        if (!Number.isFinite(parsed) || parsed < 1) return;
+                        void change({ creditsAlertThreshold: Math.min(1_000_000, parsed) });
+                      }}
+                    />
+                  </Option>
+                )}
                 <Switch
                   label={t("accountAlerts")}
                   hint={t("accountAlertsHint")}

@@ -106,5 +106,9 @@
   "upToDate": "Anda memakai versi terbaru",
   "installUpdate": "Pasang {version} dan mulai ulang",
   "checkDaily": "Periksa versi baru setiap hari",
-  "updateFailed": "Tidak bisa memeriksa pembaruan"
+  "updateFailed": "Tidak bisa memeriksa pembaruan",
+  "creditsAlerts": "Notifikasi kredit AI",
+  "creditsAlertsHint": "Beri tahu sekali saat saldo terkonfirmasi di batas atau di bawahnya, lalu aktif lagi setelah melampauinya.",
+  "creditsThreshold": "Batas kredit AI",
+  "creditsThresholdHint": "Menggunakan pemeriksaan yang sudah ada tanpa mengirim permintaan model tambahan."
 }

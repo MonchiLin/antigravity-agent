@@ -42,5 +42,9 @@
   "tray.show_mini": "ミニウィンドウを表示",
   "tray.hide_mini": "ミニウィンドウを隠す",
   "export.user": "あなた",
-  "export.agent": "Agent"
+  "export.agent": "Agent",
+  "alert.credits_low": "{name} の AI クレジット残高が少なくなっています",
+  "alert.credits_zero": "{name} の AI クレジットが残っていません",
+  "alert.credits_body": "残り {left} AI クレジット（しきい値: {threshold}）",
+  "alert.credits_zero_body": "残り 0 AI クレジット"
 }
