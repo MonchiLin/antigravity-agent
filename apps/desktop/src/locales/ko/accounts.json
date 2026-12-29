@@ -205,5 +205,9 @@
   },
   "averageUnknown": "평균 잔여 – · 유효한 수치 없음",
   "averageCheckedAt": "확인 시각: {at}",
-  "averageCheckedRange": "확인 범위: {from} ~ {to}"
+  "averageCheckedRange": "확인 범위: {from} ~ {to}",
+  "creditsZero": "0 (소진)",
+  "creditsUnreadable": "일시적으로 읽을 수 없음",
+  "creditsUnsupported": "이 요금제에 포함되지 않음",
+  "creditsLastKnown": "마지막 확인 잔액: {amount}"
 }

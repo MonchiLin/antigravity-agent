@@ -212,5 +212,9 @@
   },
   "averageUnknown": "Média – · sem leituras atuais",
   "averageCheckedAt": "Verificado em {at}",
-  "averageCheckedRange": "Verificado entre {from} e {to}"
+  "averageCheckedRange": "Verificado entre {from} e {to}",
+  "creditsZero": "0 (esgotados)",
+  "creditsUnreadable": "Temporariamente ilegível",
+  "creditsUnsupported": "Não incluído neste plano",
+  "creditsLastKnown": "Último saldo conhecido: {amount}"
 }

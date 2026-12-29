@@ -106,5 +106,9 @@
   "upToDate": "已是最新版本",
   "installUpdate": "安裝 {version} 並重新啟動",
   "checkDaily": "每天檢查新版本",
-  "updateFailed": "無法檢查更新"
+  "updateFailed": "無法檢查更新",
+  "creditsAlerts": "AI 點數提醒",
+  "creditsAlertsHint": "確認餘額不超過設定點數時提醒一次，恢復高於該值後重新啟用。",
+  "creditsThreshold": "AI 點數提醒門檻",
+  "creditsThresholdHint": "沿用現有查詢，不會額外請求模型。"
 }

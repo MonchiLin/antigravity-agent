@@ -42,5 +42,9 @@
   "tray.show_mini": "Show mini window",
   "tray.hide_mini": "Hide mini window",
   "export.user": "You",
-  "export.agent": "Agent"
+  "export.agent": "Agent",
+  "alert.credits_low": "{name} is running low on AI credits",
+  "alert.credits_zero": "{name} has no AI credits left",
+  "alert.credits_body": "{left} AI credits left (threshold: {threshold})",
+  "alert.credits_zero_body": "0 AI credits left"
 }

@@ -1,7 +1,7 @@
 import { Segments } from "@antigravity-agent/ui";
 import { useState } from "react";
 import type { Account } from "../backend";
-import { useI18n } from "../i18n";
+import { ago, useI18n } from "../i18n";
 import { limitName, mainLimits } from "../limits";
 import { needsSignIn } from "../quota";
 import { useShell } from "../shell";
@@ -53,11 +53,51 @@ export function AccountQuota({ account }: { account: Account }) {
           ))}
         </div>
       )}
-      {!past && account.credits !== null && account.credits > 0 && (
-        <p className="quota-credits">
-          {t("credits")} <b>{account.credits.toLocaleString(language)}</b>
-        </p>
-      )}
+      {!past && (() => {
+        const cs = account.creditsState;
+        if (cs?.kind === "available") {
+          const level =
+            cs.amount <= 0
+              ? "least"
+              : state.settings.creditsAlerts && cs.amount <= state.settings.creditsAlertThreshold
+                ? "low"
+                : undefined;
+          return (
+            <p className="quota-credits" title={t("updated", { time: ago(language, cs.checkedAt, now) })}>
+              {t("credits")}{" "}
+              <b className="value" data-level={level}>
+                {cs.amount <= 0 ? t("creditsZero") : cs.amount.toLocaleString(language)}
+              </b>
+            </p>
+          );
+        }
+        if (cs?.kind === "unreadable") {
+          const known =
+            account.credits !== null
+              ? t("creditsLastKnown", { amount: account.credits.toLocaleString(language) })
+              : undefined;
+          return (
+            <p className="quota-credits" title={known}>
+              {t("credits")} <small>{t("creditsUnreadable")}</small>
+            </p>
+          );
+        }
+        if (cs?.kind === "unsupported") {
+          return (
+            <p className="quota-credits">
+              {t("credits")} <small>{t("creditsUnsupported")}</small>
+            </p>
+          );
+        }
+        if (account.credits !== null && account.credits > 0) {
+          return (
+            <p className="quota-credits">
+              {t("credits")} <b>{account.credits.toLocaleString(language)}</b>
+            </p>
+          );
+        }
+        return null;
+      })()}
       <p className="details-note">{t("historyHint")}</p>
       {account.price && <PlanWorth account={account} price={account.price} />}
       {points && <Worth account={account} points={points} />}

@@ -106,5 +106,9 @@
   "upToDate": "最新バージョンです",
   "installUpdate": "{version} をインストールして再起動",
   "checkDaily": "新しいバージョンを毎日確認",
-  "updateFailed": "更新を確認できませんでした"
+  "updateFailed": "更新を確認できませんでした",
+  "creditsAlerts": "AI クレジット通知",
+  "creditsAlertsHint": "確認済み残高がしきい値以下になると 1 回通知し、しきい値を上回ると再び有効になります。",
+  "creditsThreshold": "AI クレジットしきい値",
+  "creditsThresholdHint": "既存の確認を再利用し、追加のモデル呼び出しは行いません。"
 }

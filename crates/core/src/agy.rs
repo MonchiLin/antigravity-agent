@@ -1009,14 +1009,19 @@ fn rename(app: &Core, models: &[Model]) -> Result<()> {
 }
 
 /// AI credits left. agy answers this by itself: no model is asked, and no
-/// conversation is left behind. An error also means that the account has none.
+/// conversation is left behind. Returns `Ok(None)` when the plan reports no credit
+/// information, and `Err` when the value couldn't be read.
 pub async fn credits(app: &Core, home: &Path) -> Result<Option<f64>> {
     let args = ["--print", "/credits", "--output-format", "json"];
     ask(app, home, &args, 40, |output| {
         let reply: Value =
             serde_json::from_slice(&output.stdout).map_err(|_| classify(&output.text))?;
         if reply["status"] == "SUCCESS" && reply["command"]["name"] == "credits" {
-            return Ok(reply["command"]["data"]["remaining_credits"].as_f64());
+            return reply["command"]["data"]["remaining_credits"]
+                .as_f64()
+                .filter(|v| v.is_finite() && *v >= 0.0)
+                .map(Some)
+                .ok_or_else(|| Problem::new("agy_failed"));
         }
         if output.text.contains("no credit information") {
             return Ok(None);

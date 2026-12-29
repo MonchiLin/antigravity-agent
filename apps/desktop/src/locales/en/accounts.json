@@ -212,5 +212,9 @@
   },
   "averageUnknown": "Avg – · no current readings",
   "averageCheckedAt": "Checked {at}",
-  "averageCheckedRange": "Checked between {from} and {to}"
+  "averageCheckedRange": "Checked between {from} and {to}",
+  "creditsZero": "0 (empty)",
+  "creditsUnreadable": "Temporarily unreadable",
+  "creditsUnsupported": "Not included in this plan",
+  "creditsLastKnown": "Last known balance: {amount}"
 }

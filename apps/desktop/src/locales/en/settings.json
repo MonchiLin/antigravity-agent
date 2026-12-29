@@ -106,5 +106,9 @@
   "upToDate": "You have the latest version",
   "installUpdate": "Install {version} and restart",
   "checkDaily": "Check for new versions every day",
-  "updateFailed": "Couldn't check for updates"
+  "updateFailed": "Couldn't check for updates",
+  "creditsAlerts": "AI credits notifications",
+  "creditsAlertsHint": "Notify once when confirmed AI credits fall at or below the threshold, and re-arm after recovering above it.",
+  "creditsThreshold": "AI credits threshold",
+  "creditsThresholdHint": "Uses existing checks without sending extra model requests."
 }

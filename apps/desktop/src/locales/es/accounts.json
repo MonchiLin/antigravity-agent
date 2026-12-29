@@ -212,5 +212,9 @@
   },
   "averageUnknown": "Promedio – · sin lecturas vigentes",
   "averageCheckedAt": "Comprobado {at}",
-  "averageCheckedRange": "Comprobado entre {from} y {to}"
+  "averageCheckedRange": "Comprobado entre {from} y {to}",
+  "creditsZero": "0 (agotados)",
+  "creditsUnreadable": "No se pudo leer por ahora",
+  "creditsUnsupported": "No incluido en este plan",
+  "creditsLastKnown": "Último saldo conocido: {amount}"
 }

@@ -7,7 +7,7 @@ use time::OffsetDateTime;
 
 use crate::core::{Core, Goal};
 use crate::lang;
-use crate::model::{Account, Quota, QuotaBucket};
+use crate::model::{Account, CreditsState, Quota, QuotaBucket};
 
 /// The shortest limit lasts five hours, so a reset moves its time by more than
 /// this. Smaller changes are the same period reported slightly differently.
@@ -251,4 +251,162 @@ pub fn show(app: &Core, account: &Account, news: &[News]) {
         id: account.id.clone(),
     };
     app.host().notify(title, lines.join("\n"), goal);
+}
+
+/// Evaluates whether a confirmed AI credits balance should trigger a low-credits notification.
+/// Fires once when `amount <= threshold`, stays quiet until balance recovers strictly above
+/// `threshold`, and ignores unreadable or unsupported states without disarming.
+pub fn update_credits(
+    alerted: &mut bool,
+    state: Option<CreditsState>,
+    threshold: u32,
+) -> Option<f64> {
+    if threshold == 0 {
+        return None;
+    }
+    let Some(CreditsState::Available { amount, .. }) = state else {
+        return None;
+    };
+    if !amount.is_finite() || amount < 0.0 {
+        return None;
+    }
+    if amount <= f64::from(threshold) {
+        if !*alerted {
+            *alerted = true;
+            return Some(amount);
+        }
+        None
+    } else {
+        *alerted = false;
+        None
+    }
+}
+
+pub fn show_credits(app: &Core, account: &Account, amount: f64, threshold: u32) {
+    let (title_key, body) = if amount <= 0.0 {
+        (
+            "alert.credits_zero",
+            lang::text(app, "alert.credits_zero_body", &[]),
+        )
+    } else {
+        let left = if (amount.fract()).abs() < 1e-6 {
+            format!("{amount:.0}")
+        } else {
+            format!("{amount:.1}")
+        };
+        let limit = threshold.to_string();
+        (
+            "alert.credits_low",
+            lang::text(
+                app,
+                "alert.credits_body",
+                &[("left", &left), ("threshold", &limit)],
+            ),
+        )
+    };
+    let title = lang::text(app, title_key, &[("name", &account.name)]);
+    let goal = Goal::Account {
+        id: account.id.clone(),
+    };
+    app.host().notify(title, body, goal);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::update_credits;
+    use crate::model::CreditsState;
+
+    #[test]
+    fn credits_alert_fires_once_and_rearms_above_threshold() {
+        let mut alerted = false;
+        // Above threshold: silent.
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Available {
+                    amount: 150.0,
+                    checked_at: 1,
+                }),
+                100
+            ),
+            None
+        );
+        assert!(!alerted);
+
+        // Hits threshold (<= 100): fires once.
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Available {
+                    amount: 100.0,
+                    checked_at: 2,
+                }),
+                100
+            ),
+            Some(100.0)
+        );
+        assert!(alerted);
+
+        // Drops further including to 0: stays quiet.
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Available {
+                    amount: 0.0,
+                    checked_at: 3,
+                }),
+                100
+            ),
+            None
+        );
+        assert!(alerted);
+
+        // Unreadable or unsupported does not disarm or fire.
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Unreadable { checked_at: 4 }),
+                100
+            ),
+            None
+        );
+        assert!(alerted);
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Unsupported { checked_at: 5 }),
+                100
+            ),
+            None
+        );
+        assert!(alerted);
+
+        // Recovers strictly above threshold: re-arms without firing.
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Available {
+                    amount: 101.0,
+                    checked_at: 6,
+                }),
+                100
+            ),
+            None
+        );
+        assert!(!alerted);
+
+        // Drops again: fires again.
+        assert_eq!(
+            update_credits(
+                &mut alerted,
+                Some(CreditsState::Available {
+                    amount: 95.0,
+                    checked_at: 7,
+                }),
+                100
+            ),
+            Some(95.0)
+        );
+        assert!(alerted);
+    }
 }

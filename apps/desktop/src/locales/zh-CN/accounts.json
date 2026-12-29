@@ -205,5 +205,9 @@
   },
   "averageUnknown": "平均余量 – · 暂无有效读数",
   "averageCheckedAt": "查询时间：{at}",
-  "averageCheckedRange": "查询时间：{from} 至 {to}"
+  "averageCheckedRange": "查询时间：{from} 至 {to}",
+  "creditsZero": "0（已用完）",
+  "creditsUnreadable": "暂时未读到",
+  "creditsUnsupported": "当前套餐不提供",
+  "creditsLastKnown": "上次读到的余额：{amount}"
 }

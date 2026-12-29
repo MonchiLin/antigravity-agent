@@ -27,6 +27,11 @@ export type Quota = {
   updatedAt: number;
 };
 
+export type CreditsState =
+  | { kind: "available"; amount: number; checkedAt: number }
+  | { kind: "unsupported"; checkedAt: number }
+  | { kind: "unreadable"; checkedAt: number };
+
 export type Account = {
   id: string;
   name: string;
@@ -56,6 +61,7 @@ export type Account = {
   price: { amount: number; yuan: boolean } | null;
   /** AI credits left, for accounts that have any. */
   credits: number | null;
+  creditsState: CreditsState | null;
   quota: Quota | null;
   problem: Problem | null;
 };
@@ -164,6 +170,9 @@ export type Settings = {
   quotaAlerts: boolean;
   /** What is left in percent when a notification comes, first and last. Zero is off. */
   alertLevels: [number, number];
+  /** Notify once when confirmed AI credits fall at or below the configured threshold. */
+  creditsAlerts: boolean;
+  creditsAlertThreshold: number;
   /** When an account needs the user, such as after it was signed out. */
   accountAlerts: boolean;
   /** Notify when agy finishes a task or waits for an answer. */

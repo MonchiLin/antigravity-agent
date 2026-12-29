@@ -42,5 +42,9 @@
   "tray.show_mini": "Mostrar a minijanela",
   "tray.hide_mini": "Ocultar a minijanela",
   "export.user": "Você",
-  "export.agent": "Agent"
+  "export.agent": "Agent",
+  "alert.credits_low": "{name} está com poucos créditos de IA",
+  "alert.credits_zero": "{name} não tem mais créditos de IA",
+  "alert.credits_body": "{left} créditos de IA restantes (limite: {threshold})",
+  "alert.credits_zero_body": "0 créditos de IA restantes"
 }

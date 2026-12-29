@@ -9,7 +9,9 @@ use std::time::{Duration, SystemTime};
 use tokio::sync::oneshot;
 
 use crate::core::Core;
-use crate::model::{now, Account, AccountEdit, Data, PlanPrice, Problem, Project, Quota, Result};
+use crate::model::{
+    now, Account, AccountEdit, CreditsState, Data, PlanPrice, Problem, Project, Quota, Result,
+};
 use crate::share::{self, Shared};
 use crate::talks::{Place, State};
 use crate::{agy, alerts, desktop, git, history, proxy, remote, switch, talks, usage};
@@ -103,6 +105,8 @@ pub fn blank(id: &str, name: &str) -> Account {
         plan: None,
         price: None,
         credits: None,
+        credits_state: None,
+        credits_alerted: false,
         quota: None,
         alerts: Vec::new(),
         told_problem: None,
@@ -226,6 +230,7 @@ pub fn pause(app: &Core, id: &str, paused: bool) -> Result<()> {
         account.paused = paused;
         // What was told before is old news by the time it is used again.
         account.alerts.clear();
+        account.credits_alerted = false;
         Ok(())
     })?;
     if !paused {
@@ -519,21 +524,26 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
         None
     };
     // Credits are only used up while a limit is reached, so that is when the
-    // number changes.
+    // number changes. Also retry on the next check if the previous read failed.
+    let current = find(app, id)?;
     let spending = result
         .as_ref()
         .is_ok_and(|quota| quota.lowest().is_some_and(|left| left < 0.01))
-        && find(app, id)?.credits.is_some_and(|left| left > 0.0);
-    let credits = if due || spending {
-        agy::credits(app, &home).await.ok()
+        && current.credits.is_some_and(|left| left > 0.0);
+    let unreadable = matches!(current.credits_state, Some(CreditsState::Unreadable { .. }));
+    let credits_check = if result.is_ok() && (due || spending || unreadable) {
+        Some(agy::credits(app, &home).await)
     } else {
         None
     };
     app.store().refreshing.lock().unwrap().remove(id);
     let mut news = Vec::new();
+    let mut credits_news: Option<(f64, u32)> = None;
     let mut trouble = false;
     let account = app.update(|data| {
         let wanted = data.settings.quota_alerts;
+        let wanted_credits = data.settings.credits_alerts;
+        let credits_threshold = data.settings.credits_alert_threshold;
         let concerned = data.settings.account_alerts;
         let hidden = data.settings.hidden_models.clone();
         let levels = data.settings.levels();
@@ -555,8 +565,28 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
                 }
                 account.quota = Some(quota);
                 account.problem = None;
-                if let Some(credits) = credits {
-                    account.credits = credits;
+                if let Some(checked) = credits_check {
+                    let checked_at = now();
+                    let next_state = match checked {
+                        Ok(Some(amount)) => {
+                            account.credits = Some(amount);
+                            CreditsState::Available { amount, checked_at }
+                        }
+                        Ok(None) => {
+                            account.credits = None;
+                            CreditsState::Unsupported { checked_at }
+                        }
+                        Err(_) => CreditsState::Unreadable { checked_at },
+                    };
+                    account.credits_state = Some(next_state);
+                    let low = alerts::update_credits(
+                        &mut account.credits_alerted,
+                        account.credits_state,
+                        credits_threshold,
+                    );
+                    if wanted_credits {
+                        credits_news = low.map(|amount| (amount, credits_threshold));
+                    }
                 }
                 // Keep the last known plan when agy doesn't report one.
                 if plan.is_some() {
@@ -578,6 +608,9 @@ pub async fn refresh(app: &Core, id: &str) -> Result<()> {
         return Ok(());
     };
     alerts::show(app, &account, &news);
+    if let Some((amount, threshold)) = credits_news {
+        alerts::show_credits(app, &account, amount, threshold);
+    }
     if trouble {
         alerts::show_problem(app, &account);
     }

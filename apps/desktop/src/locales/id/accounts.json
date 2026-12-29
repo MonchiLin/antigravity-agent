@@ -205,5 +205,9 @@
   },
   "averageUnknown": "Rata-rata – · belum ada pembacaan terbaru",
   "averageCheckedAt": "Diperiksa {at}",
-  "averageCheckedRange": "Diperiksa antara {from} dan {to}"
+  "averageCheckedRange": "Diperiksa antara {from} dan {to}",
+  "creditsZero": "0 (habis)",
+  "creditsUnreadable": "Sementara tidak terbaca",
+  "creditsUnsupported": "Tidak termasuk dalam paket ini",
+  "creditsLastKnown": "Saldo terakhir yang diketahui: {amount}"
 }

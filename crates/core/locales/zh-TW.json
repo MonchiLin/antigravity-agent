@@ -42,5 +42,9 @@
   "tray.show_mini": "顯示置頂小視窗",
   "tray.hide_mini": "關閉置頂小視窗",
   "export.user": "你",
-  "export.agent": "Agent"
+  "export.agent": "Agent",
+  "alert.credits_low": "{name} 的 AI 點數偏低",
+  "alert.credits_zero": "{name} 的 AI 點數已用完",
+  "alert.credits_body": "還剩 {left} AI 點數（提醒門檻：{threshold}）",
+  "alert.credits_zero_body": "剩餘 0 AI 點數"
 }
