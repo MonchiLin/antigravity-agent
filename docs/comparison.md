@@ -8,12 +8,12 @@
 
 | 软件 | 查看时间 | 擅长什么 |
 |---|---|---|
-| [cockpit-tools](https://github.com/jlcodes99/cockpit-tools) | 2026-12-25 | 管理多种 AI 编程工具的账号，切号规则细 |
+| [cockpit-tools](https://github.com/jlcodes99/cockpit-tools) | 2026-12-29 | 管理多种 AI 编程工具的账号，切号规则细 |
 | [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) | 2026-12-24 | Antigravity 账号切换和反代 |
 | [AntigravityManager](https://github.com/Draculabo/AntigravityManager) | 2026-12-29 | Antigravity 账号和额度，按重置周期查看额度和统计用量 |
-| [antigravity-usage-monitor](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 2026-12-25 | 生成速度、首字延迟、上下文构成和子代理的细分 |
-| [GravityBox](https://github.com/Enzoo404/gravitybox) | 2026-12-24 | 在 Antigravity 窗口里显示用量，用量回顾 |
-| [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 2026-12-24 | 用量、任务、提示词模板和界面增强 |
+| [antigravity-usage-monitor](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 2026-12-29 | 生成速度、首字延迟、上下文构成和子代理的细分 |
+| [GravityBox](https://github.com/Enzoo404/gravitybox) | 2026-12-29 | 在 Antigravity 窗口里显示用量，用量回顾 |
+| [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 2026-12-29 | 用量、任务、提示词模板和界面增强 |
 | [quotanerf](https://github.com/Microck/quotanerf) | 2026-12-24 | 比较每 1% 额度能做多少事 |
 | [CodexBar](https://github.com/steipete/CodexBar) | 2026-12-25 | 菜单栏查看几十种服务的额度，按速度预警 |
 | [CC Switch](https://github.com/farion1231/cc-switch) | 2026-12-25 | 供应商、MCP、插件和规则的管理 |
@@ -29,7 +29,7 @@
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
 | [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 2026-12-29 | Antigravity 账号切换、额度折算成费用和 token，带终端界面 |
 | [Antigravity Context Viewer](https://github.com/elvisc06/antigravity-context-viewer) | 2026-12-25 | 在 Antigravity 窗口里显示上下文、额度和用量 |
-| [Antigravity Panel](https://github.com/n2ns/antigravity-panel) | 2026-12-25 | 编辑器扩展：额度、上下文、清理缓存 |
+| [Antigravity Panel](https://github.com/n2ns/antigravity-panel) | 2026-12-29 | 编辑器扩展：额度、上下文、清理缓存 |
 | [usage](https://github.com/aqua5230/usage)、[Quosparr](https://github.com/Licoy/Quosparr)、[ClaudeBar](https://github.com/tddworks/ClaudeBar)、[Pulse](https://github.com/qunqin24/Pulse)、[cc-bar](https://github.com/nanvon/cc-bar)、[codenotch](https://github.com/vinzdg/codenotch)、[onWatch](https://github.com/onllm-dev/onWatch) | 2026-12-25 | 菜单栏或托盘里查看多种工具的额度，只看了说明和最近的更新 |
 | [Agent HUD](https://github.com/jazzenchen/agent-hud-open)、[Coucou](https://github.com/Louis-CFM/coucou)、[QuotaView](https://github.com/Duoasa/QuotaView) | 2026-12-25 | 在桌面一角和手机上看任务、处理确认，只看了说明和最近的更新 |
 | [agy-family](https://github.com/xy-tuoren/agy-family) | 2026-12-25 | 家庭组里每个人用了多少额度 |
@@ -116,8 +116,38 @@
 
 ## 还没做的想法
 
-按大致的价值排列。开始做之前先建 issue。
+2026 年 12 月 29 日对照了 2.4.0 的发版代码。下表列出这次选用的 5 款直接竞品和 9 款专项参考，编号对应[长期改造清单](roadmap.md#长期改造清单)。第三列来自各项目的公开说明，最后一列是根据本项目提出的改法。
 
-- **在 Ghostty 等终端里打开**：macOS 上现在只有“终端”和 iTerm（CodexBar、Emdash 用户的提议）。每种终端接收命令的方式不同，CC Switch 用户就遇到过只打开空白窗口，所以要先有办法逐个实测。
-- **什么时间慢**：按一天中的时间比较首字等待（antigravity-usage-monitor）。要先有足够多带时间的回答。
-- **别的语言的货币**：现在只有美元和人民币（Token Monitor、agy-powertools）。
+### 直接竞品
+
+这五款工具都能管理 Antigravity 账号和查看额度。只参考能保留独立登录、不中断已有任务的做法。
+
+| 编号 | 软件 | 对方提供什么 | 本项目还可以做什么 |
+|---|---|---|---|
+| 04 | [AntigravityManager](https://github.com/Draculabo/AntigravityManager) | 能从出错的操作生成诊断信息，报告可以先审阅再提交。[诊断和反馈](https://github.com/Draculabo/AntigravityManager#features)。 | 已有通用诊断信息和更新重试。把更新失败的具体步骤带入可预览的报告。 |
+| 05、19 | [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 可以选择快捷看板上的模型组，终端也有交互式看板。[4.10.20 把数据不全的账号单独列为未知](https://github.com/anglee0323/agy-switch/releases/tag/v4.10.20)。 | 账号页可以按模型组临时排序，项目的账号选择器仍用所有可见额度中的最低值。把选择移到项目中。终端只读本机数据。 |
+| 07 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 隐藏敏感信息的选择也会影响提醒、SSH 主机名和导出的请求记录。 | 已有隐藏邮箱和路径用户名的功能。给账号和项目使用一致的化名，覆盖分享时会看到的通知和导出内容。 |
+| 08 | [Cockpit Tools](https://github.com/jlcodes99/cockpit-tools) | 能按页面固定、收起和排列常用操作。[1.7.1 更新记录](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.7.1)。 | 概览板块可以重排。项目行的常用操作也可让用户选择。 |
+| 11、16 | [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 有多账号管理、带变量的项目模板、上下文增长曲线和启动失败回滚。 | 已能保存开场白、查看最后一次回答的上下文。补变量和历史变化，保留独立窗口。 |
+
+### 专项参考
+
+下面有编辑器扩展、监控工具和任务插件。只比较表里提到的功能。两个名字相近的 Usage Monitor 由不同作者维护。
+
+| 编号 | 软件 | 对方提供什么 | 本项目还可以做什么 |
+|---|---|---|---|
+| 01 | [ag-usage](https://github.com/crsxmilitaru/ag-usage) | 按日展示接下来的每周额度重置时间。 | 已有各账号的重置时间和最先恢复的账号。把分散的时间按天排到一起，涵盖两个周期。 |
+| 02、06 | [Antigravity Usage Monitor（VS Code）](https://github.com/nathanielfaborada/antigravity-usage-monitor) | 按剩余时间平分每周额度，能给下一次重置单独设提醒或推迟提醒。 | 已有匀速参考线、耗尽预测和低额度通知。增加每天可用的参考值，以及指定一次重置的提醒。 |
+| 03、17 | [Agy Powertools](https://github.com/WhiteBr1ck/agy-powertools) | 后台对话完成后在标题栏显示未读数，费用支持多种货币。 | 任务页仅保留本次运行中最近结束的 20 项。增加跨重启的未读标记。费用显示也可从美元、人民币扩展到其他币种，早前还参考了 Token Monitor。 |
+| 09、10 | [AGY Cockpit](https://github.com/subamanis/agy-cockpit) | 对照对话和 Git 记录找出后来的提交，可以编辑交接内容后再开新对话。 | 已有项目时间线、对话导出和附带消息打开项目。把比较范围缩到一次对话，交接内容从用户勾选的记录整理。 |
+| 12 | [Antigravity Pulse](https://github.com/yangyu2004/antigravity-pulse) | 待办事项可以排期，并能跳回相关对话。 | 概览已列出要确认的任务。再让用户把消息记成待办，到期点开原文。 |
+| 13 | [AntigravityUsageTracker](https://github.com/ygreq/AntigravityUsageTracker) | 把不同周期的起点对齐，再比较消耗曲线。 | 已有按日期对比的 token 用量。对齐重置时间后，可以比较两周用到第三天时还剩多少额度。 |
+| 14、15 | [antigravity-usage-monitor（yuhuan-dev）](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 可以按首字等待过长或缓存命中率偏低筛选记录，终端支持持续显示用量。 | 已有按模型统计的平均速度和缓存命中率。继续按时段或单次回答查原因。 |
+| 18 | [Antigravity Multi-Account Cockpit](https://github.com/at2008/antigravity-cockpit) | 在编辑器状态栏并排显示两个周期，模型组可以改简称。 | 扩展已在悬停时显示明细。让两个周期的余量直接出现在状态栏。 |
+| 20 | [Antigravity Quota Bar](https://github.com/ONOjas05/antigravity-quota-bar) | Windows 小组件会在全屏时隐藏，展开后能看近七天的走势。 | 已有置顶小窗。演示或看视频时自动收起，退出全屏后恢复。 |
+
+### 还需要先确认什么
+
+- Ghostty 来自 CodexBar 和 Emdash 用户的提议。不同终端接收启动命令的方式不同。CC Switch 用户遇到过只打开空窗口的情况，先在 Mac 上[验证项目和账号是否正确](roadmap.md#需要账号或设备的任务)。
+- ZeroG 和 [Agy Powertools](https://github.com/WhiteBr1ck/agy-powertools) 提到更新后启动异常时回滚。本项目分平台安装，旧版能否读取新版保存的账号和项目也要先确认。近期先改善更新失败报告。
+- 重置时间表取自本机已有的额度记录。ag-usage 还提供全局日历，这里只用每个账号实际返回的时间。
