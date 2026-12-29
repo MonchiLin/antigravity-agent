@@ -95,7 +95,7 @@
   "worth": "Weekly quota value",
   "tokensLeft": "Estimated tokens left this week",
   "tokensUnknown": "Not enough data",
-  "tokensLeftHint": "Based on this computer’s usage in weeks with at least 5% of quota used. The estimate changes with the model, cache hits and how you work.",
+  "tokensLeftHint": "Historical reference only, based on weeks with at least 5% of quota used and local usage. Quota deduction delays, model mix, and cache hits can change the actual amount.",
   "worthWeek": "Period",
   "worthUsed": "Quota used",
   "worthEach": "Per 1%",
@@ -190,5 +190,14 @@
   "resetMissing": "Reset time not reported",
   "resetBlockedUntil": "Weekly used up · waits until {at}",
   "resetBlockedPending": "Weekly used up · reset pending",
-  "resetScheduleMore": "{n} more"
+  "resetScheduleMore": "{n} more",
+  "dailyAllowancePerDay": "Est. ~{n} percentage points/day until reset",
+  "dailyAllowanceLastDay": "Est. ~{n} percentage points for the remaining {time}",
+  "dailyAllowanceHint": "Estimate splitting remaining weekly quota evenly until reset. Separate from 5-hour limits.",
+  "tokensSinglePeriod": "1 period reference",
+  "tokensWeighted": "weighted est. {tokens}",
+  "tokensBasis": "Estimation basis",
+  "tokensBasisProjected": "Est. left",
+  "excludedTooLittle": "Excluded (< 5% used)",
+  "excludedNoUsage": "Excluded (no local usage)"
 }

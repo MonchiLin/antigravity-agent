@@ -89,7 +89,7 @@
   "worth": "每周额度的价值",
   "tokensLeft": "本周预计还能用多少 token",
   "tokensUnknown": "记录不足",
-  "tokensLeftHint": "按本机用量估算，只计入用掉至少 5% 额度的周。使用的模型、缓存命中率和任务类型都会影响结果。",
+  "tokensLeftHint": "历史范围仅供参考，基于本机消耗至少 5% 且有用量记录的周期。扣额延迟、模型组合与缓存命中率都会影响实际结果。",
   "worthWeek": "时间段",
   "worthUsed": "用掉的额度",
   "worthEach": "每 1% 折合",
@@ -184,5 +184,14 @@
   "resetMissing": "未返回重置时间",
   "resetBlockedUntil": "周额度已用完 · 需等到 {at}",
   "resetBlockedPending": "周额度已用完 · 重置时间待确认",
-  "resetScheduleMore": "还有 {n} 项"
+  "resetScheduleMore": "还有 {n} 项",
+  "dailyAllowancePerDay": "估算：重置前每天约 {n} 个百分点",
+  "dailyAllowanceLastDay": "估算：剩余 {time} 可用约 {n} 个百分点",
+  "dailyAllowanceHint": "按距离重置的时间平分剩余周额度的估算，与 5 小时限制分开计算。",
+  "tokensSinglePeriod": "单期参考",
+  "tokensWeighted": "加权约 {tokens}",
+  "tokensBasis": "查看估算依据",
+  "tokensBasisProjected": "折算剩余",
+  "excludedTooLittle": "已排除（消耗不足 5%）",
+  "excludedNoUsage": "已排除（无本机用量）"
 }

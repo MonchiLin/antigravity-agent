@@ -95,7 +95,7 @@
   "worth": "Valor da cota semanal",
   "tokensLeft": "Estimativa de tokens restantes nesta semana",
   "tokensUnknown": "Dados insuficientes",
-  "tokensLeftHint": "A estimativa usa os dados deste computador nas semanas em que pelo menos 5% da cota foi usada. Varia conforme o modelo, os acertos de cache e o tipo de tarefa.",
+  "tokensLeftHint": "Apenas referência histórica, com base em semanas com pelo menos 5% da cota usada e uso local. Atrasos no desconto, modelos e acertos de cache alteram o resultado real.",
   "worthWeek": "Período",
   "worthUsed": "Cota usada",
   "worthEach": "Por 1%",
@@ -190,5 +190,14 @@
   "resetMissing": "Horário de renovação não informado",
   "resetBlockedUntil": "Cota semanal esgotada · aguarda até {at}",
   "resetBlockedPending": "Cota semanal esgotada · renovação pendente",
-  "resetScheduleMore": "Mais {n}"
+  "resetScheduleMore": "Mais {n}",
+  "dailyAllowancePerDay": "Est. ~{n} pontos percentuais/dia até renovar",
+  "dailyAllowanceLastDay": "Est. ~{n} pontos percentuais para o tempo restante ({time})",
+  "dailyAllowanceHint": "Estimativa dividindo a cota semanal restante até a renovação. Separada do limite de 5 horas.",
+  "tokensSinglePeriod": "referência de 1 período",
+  "tokensWeighted": "est. ponderada {tokens}",
+  "tokensBasis": "Base da estimativa",
+  "tokensBasisProjected": "Restante est.",
+  "excludedTooLittle": "Excluído (< 5% usado)",
+  "excludedNoUsage": "Excluído (sem uso local)"
 }

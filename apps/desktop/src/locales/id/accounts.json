@@ -89,7 +89,7 @@
   "worth": "Nilai kuota mingguan",
   "tokensLeft": "Perkiraan sisa token minggu ini",
   "tokensUnknown": "Data belum cukup",
-  "tokensLeftHint": "Dihitung dari penggunaan di komputer ini pada minggu dengan pemakaian kuota minimal 5%. Hasilnya bergantung pada model, tingkat kecocokan cache, dan jenis tugas.",
+  "tokensLeftHint": "Hanya referensi historis berdasarkan minggu dengan minimal 5% kuota terpakai dan pemakaian lokal. Keterlambatan pemotongan kuota, model, dan cache memengaruhi hasil sebenarnya.",
   "worthWeek": "Periode",
   "worthUsed": "Kuota terpakai",
   "worthEach": "Per 1%",
@@ -184,5 +184,14 @@
   "resetMissing": "Waktu reset tidak dilaporkan",
   "resetBlockedUntil": "Kuota mingguan habis · menunggu hingga {at}",
   "resetBlockedPending": "Kuota mingguan habis · reset menunggu konfirmasi",
-  "resetScheduleMore": "{n} lainnya"
+  "resetScheduleMore": "{n} lainnya",
+  "dailyAllowancePerDay": "Est. ~{n} poin persen/hari hingga reset",
+  "dailyAllowanceLastDay": "Est. ~{n} poin persen untuk sisa waktu {time}",
+  "dailyAllowanceHint": "Perkiraan pembagian sisa kuota mingguan hingga reset. Terpisah dari batas 5 jam.",
+  "tokensSinglePeriod": "referensi 1 periode",
+  "tokensWeighted": "est. tertimbang {tokens}",
+  "tokensBasis": "Dasar perkiraan",
+  "tokensBasisProjected": "Sisa est.",
+  "excludedTooLittle": "Dikecualikan (< 5% terpakai)",
+  "excludedNoUsage": "Dikecualikan (tanpa pemakaian lokal)"
 }
