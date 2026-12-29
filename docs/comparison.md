@@ -9,7 +9,7 @@
 | 软件 | 查看时间 | 擅长什么 |
 |---|---|---|
 | [cockpit-tools](https://github.com/jlcodes99/cockpit-tools) | 2026-12-29 | 管理多种 AI 编程工具的账号，切号规则细 |
-| [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) | 2026-12-24 | Antigravity 账号切换和反代 |
+| [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) | 2026-12-29 | Antigravity 账号切换和反代 |
 | [AntigravityManager](https://github.com/Draculabo/AntigravityManager) | 2026-12-29 | Antigravity 账号和额度，按重置周期查看额度和统计用量 |
 | [antigravity-usage-monitor](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 2026-12-29 | 生成速度、首字延迟、上下文构成和子代理的细分 |
 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 2026-12-29 | 在 Antigravity 窗口里显示用量，用量回顾 |
@@ -165,6 +165,63 @@
 | 30 | [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 直接竞品 · 已有功能 | 能提醒用户流式回复长时间没有输出。 | 在独立任务页利用可读到的活动时间提醒用户，不接入官方客户端的界面。 |
 | 31 | [Agy Powertools #852](https://github.com/WhiteBr1ck/agy-powertools/issues/852) | 专项参考 · 用户提议 | 有人希望切回对话时，可以直接看到离开后新增的消息。 | 在本软件的对话阅读页保留位置，让用户选择跳到新增部分或最新一条。 |
 | 32 | [CCManager](https://github.com/kbwo/ccmanager#customizing-shortcuts) | 专项参考 · 已有功能 | 可在配置界面自定义常用操作的快捷键。 | 已有全局呼出键设置。进一步支持应用内按键和冲突提示。 |
+
+### 直接竞品正式版复核
+
+2026 年 12 月 29 日复核了上面 5 款直接竞品的公开版本，并和 Antigravity Agent 2.4.0 的代码逐项对照。重点看账号、额度、用量、对话和日常维护。先查已有功能和原计划，再把遗漏的方向补到[长期改造清单](roadmap.md#长期改造清单)的 33–50。
+
+**如何判断依据是否充分**　有 27 项能在同一款竞品的两个正式版中找到相关功能，其中 9 项来自原清单，18 项是本轮补充。08 只查到一版，23 来自用户反馈。其他 21 项参考的是专项工具。两个版本的记录能证明功能已经发布，稳定性和实际体验仍需试用。不同版本可能只保留了核心做法，具体的交互和完成标准由本项目决定。
+
+| 直接竞品 | 2.4.0 已有或可复用 | 原清单 | 本轮补充 | 暂缓或排除 |
+|---|---|---|---|---|
+| AntigravityManager | 按模型和两种周期筛选、排序，显示 AI 点数 | 04 | 34、35 | 不做本地 API 网关，不主动发请求做双模型跑分 |
+| AntiGravity Switch | 估算周余量、调整概览布局、托盘查额度 | 05、19、22 | 33、37、42 | 不同步其他客户端的登录，不引入账号池 |
+| Cockpit Tools | 项目绑定、账号独立、按对话统计用量 | 08、23 | 36、38–40 | 不导入登录凭据，不定时唤醒模型 |
+| GravityBox | 隐藏部分身份信息、每 1% 额度的价值、用量图片 | 07、24 | 41、49、50 | 不向官方窗口注入内容。远端用量要先能在本机可靠地识别来源并去重 |
+| ZeroG | 对话置顶和标签、开场白、上下文占用、任务状态 | 11、16、30 | 43–48 | 自动回滚要先确认旧版本能否读取新版数据 |
+
+另看了 [lbjlaq 的 Antigravity-Manager v5.0.8](https://github.com/lbjlaq/Antigravity-Manager/releases/tag/v5.0.8)。它和 Draculabo 的 AntigravityManager 是两个项目。前者的网关和请求路由超出本项目范围，账号和用量方面的重合项已在上表归类。更多取舍见[没采用的功能](#没采用的功能)。
+
+#### 原计划里的直接竞品依据
+
+| 编号 | 正式版本或用户反馈 | 核实到的内容 |
+|---|---|---|
+| 04 | AntigravityManager [v0.37.0](https://github.com/Draculabo/AntigravityManager/blob/v0.37.0/README.zh-CN.md)、[v0.39.0](https://github.com/Draculabo/AntigravityManager/blob/v0.39.0/README.zh-CN.md) | 诊断与反馈 |
+| 05、19 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/blob/v4.9.2/README.zh-CN.md)、[v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md) | 切换看板上的模型组、终端交互看板 |
+| 22 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/blob/v4.9.2/README.zh-CN.md)、[v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md) | 设置切换条件和候选顺序，预演是本项目的想法 |
+| 07 | GravityBox [v1.3.1](https://github.com/Enzoo404/gravitybox/blob/v1.3.1/README_ZH.md)、[v1.4.5](https://github.com/Enzoo404/gravitybox/blob/v1.4.5/README_ZH.md) | 界面和导出内容同步脱敏 |
+| 24 | GravityBox [v1.3.1](https://github.com/Enzoo404/gravitybox/blob/v1.3.1/README_ZH.md)、[v1.4.5](https://github.com/Enzoo404/gravitybox/blob/v1.4.5/README_ZH.md) | 可恢复的缓存清理，清理前逐条撤回是本项目的想法 |
+| 11、16 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 带变量的项目模板、上下文增长曲线 |
+| 30 | ZeroG [v0.6.13](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.13/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 流式输出卡住提醒 |
+| 08 | Cockpit Tools [v1.7.1](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.7.1) | 可以自行固定、收起和排列快捷操作。只在这一版核实到完整做法。 |
+| 23 | [Cockpit Tools #4125](https://github.com/jlcodes99/cockpit-tools/issues/4125) | 本机和 SSH 远端账号不一致是用户反馈。项目页的主动核对是本项目的提议。 |
+
+#### 本轮补充的 18 项
+
+| 编号 | 发布记录或对应版本的文件 | 竞品已经提供 | 和本项目的差别 |
+|---|---|---|---|
+| 33 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/releases/tag/v4.9.2)、[v4.10.20](https://github.com/anglee0323/agy-switch/releases/tag/v4.10.20) | 用有效读数计算平均余量，缺数据时单列为未知。v4.10.20 又把低额与不可用分开。 | 概览已有可用总数，账号页能按模型排序。缺少额度读数时，部分账号仍会被归入可用。 |
+| 34 | AntigravityManager [v0.37.0](https://github.com/Draculabo/AntigravityManager/blob/v0.37.0/src/modules/cloud-account/services/cloud-monitor-alerts.service.ts)、[v0.39.0](https://github.com/Draculabo/AntigravityManager/blob/v0.39.0/src/modules/cloud-account/services/cloud-monitor-alerts.service.ts) | 点数和模型额度各有开关和提醒门槛。 | 现在能看到 AI 点数，现有百分比提醒针对模型额度。 |
+| 35 | AntigravityManager [v0.37.0](https://github.com/Draculabo/AntigravityManager/blob/v0.37.0/README.zh-CN.md)、[v0.39.0](https://github.com/Draculabo/AntigravityManager/blob/v0.39.0/README.zh-CN.md) | 在详细账号信息之外提供更省空间的额度布局。 | 概览有简短列表，账号页的详细行占用更多空间。 |
+| 36 | Cockpit Tools [v1.5.5](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.5)、[v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10) | 账号回收站支持恢复，后续增加搜索和套餐筛选。 | 现在移除账号会删除该账号的登录副本，对话和设置会移到系统回收站。应用内没有按名称查找、恢复这些资料的入口。 |
+| 37 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/blob/v4.9.2/README.zh-CN.md)、[v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md) | 可以指定额度门槛和备选账号顺序。 | 现有切换建议按固定的低额度门槛和候选余量生成。22 计划解释结果，这一项让用户选择偏好。 |
+| 38 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.1](https://github.com/jlcodes99/cockpit-tools/blob/v1.7.1/src-tauri/src/modules/antigravity_token_usage/quota_calibration.rs) | 支持短周期和每周容量校准及余量估算。 | 2.4.0 只估算每周剩余 token。还无法看清本轮短周期消耗在哪些对话上。 |
+| 39 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.0](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.7.0) | 按天展示未来两周的需求、可能的缺口及各账号能覆盖的用量。 | 01 计划列重置时间，02 按天平分剩余额度。预测还需要考虑不同工作日和周末的实际用量。 |
+| 40 | Cockpit Tools [v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10)、[v1.7.1](https://github.com/jlcodes99/cockpit-tools/blob/v1.7.1/src-tauri/src/modules/antigravity_token_usage/pricing.rs) | 按使用日期选择 API 价格，另外列出缓存节省的估算。 | 现在用一份最新价目表估算历史费用。模型调价后，回看上月可能得到不同的金额。 |
+| 41 | GravityBox [v1.3.1](https://github.com/Enzoo404/gravitybox/blob/v1.3.1/README_ZH.md)、[v1.4.5](https://github.com/Enzoo404/gravitybox/blob/v1.4.5/README_ZH.md) | 可以按请求查看并导出统计明细。 | 现有用量 CSV 按天汇总，消息详情也能看总数。一次提问包含多次调用时，难以逐笔核对。 |
+| 42 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/releases/tag/v4.9.2)、[v4.10.12](https://github.com/anglee0323/agy-switch/releases/tag/v4.10.12) | 用近期有效回复的中位数显示首字延迟和输出速度，v4.10.12 将它放进菜单栏。 | 用量页按模型展示平均速度。少数特别慢的回复会影响平均值。 |
+| 43 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 能看并行任务、计划和工具执行时间线。 | 能看到任务状态和当前操作，子代理用量也算进了原对话。多个任务同时跑时，很难判断哪一步拖了最久。 |
+| 44 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 标出占用大的消息，估计剩余轮数并说明依据。 | 能看最后一次回答的占用比例和内容构成，16 计划回看增长过程。还缺继续聊下去的参考。 |
+| 45 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 提示词页面把历史提问和项目模板放在一起。 | 能搜索对话，也能手动保存第一条消息。没存过的好问题仍要翻回原对话再复制。 |
+| 46 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 提供对话批量管理，以及 Markdown 和 JSON 格式的导出。 | 目前可以逐段导出 Markdown。整理项目记录时需要反复打开和保存。 |
+| 47 | ZeroG [v0.5.0](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.5.0/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 提供给其他编程工具使用的只读 MCP 查询。 | 已有命令行查询和给账号配置 MCP 服务的功能。其他工具目前要自己调用命令行、解析结果。 |
+| 48 | ZeroG [v0.6.13](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.13/README.md)、[v0.6.14](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/v0.6.14/README.md) | 记录更新历史，Antigravity 升级后自动做一次只读的兼容性检查。 | 已有更新进度、失败重试和账号隔离检查。重启后缺少一份说明哪些版本发生过变化的记录。 |
+| 49 | GravityBox [v1.3.1](https://github.com/Enzoo404/gravitybox/blob/v1.3.1/README_ZH.md)、[v1.4.5](https://github.com/Enzoo404/gravitybox/blob/v1.4.5/README_ZH.md) | 按限定目录清理缓存，支持回收站或恢复操作。 | 客户端升级时会自动清理部分缓存，终端对话也可以压缩。平时看不到每个独立窗口的缓存占用。 |
+| 50 | GravityBox [v1.4.1](https://github.com/Enzoo404/gravitybox/releases/tag/v1.4.1)、[v1.4.2](https://github.com/Enzoo404/gravitybox/releases/tag/v1.4.2) | 年度回顾可导出单张或成组图片，后续增加了批量保存时防止覆盖的功能。 | 目前能把自选日期范围做成一张用量图。缺少全年逐月变化和模型偏好的回顾。 |
+
+35 中倒计时的三种显示方式还参考了 AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/blob/v4.9.2/README.zh-CN.md) 和 [v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md)。38 的金额折算另见 [v4.10.15](https://github.com/anglee0323/agy-switch/releases/tag/v4.10.15) 和 [v4.10.20](https://github.com/anglee0323/agy-switch/blob/v4.10.20/README.zh-CN.md)。40 中的缓存节省见 [Cockpit Tools v1.5.2](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.2)。
+
+下次复核时，先从上表的版本往后看更新记录。已有的只补出处，有缺口的写清差别和验证办法。只有用户提议的单独标注，功能合并后移到[采用的功能](#采用的功能)。
 
 ### 还需要先确认什么
 
