@@ -25,7 +25,7 @@ import { HelpLink, Named, Notify } from "../components/ui";
 import { add, all, dayOf, formats, none } from "../format";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
-import { isOld, left, needsSignIn, needsUser, percent, tightest } from "../quota";
+import { isOld, left, lowThresholdOf, needsSignIn, needsUser, percent, tightest } from "../quota";
 import { useShell } from "../shell";
 import { shortcut } from "../shortcuts";
 import { folderName, projectOf } from "../talks";
@@ -217,7 +217,11 @@ export function Home({ steps }: { steps: Step[] | null }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const cut = !whole && todo.length > FIRST + 1;
   const active = accounts.filter((a) => !a.paused);
-  const usable = active.filter((a) => !needsUser(a) && (tightest(a.quota)?.bucket.remaining ?? 0) >= 0.25);
+  const lowThreshold = lowThresholdOf(state.settings);
+  const usable = active.filter((a) => {
+    const rest = tightest(a.quota)?.bucket.remaining;
+    return !needsUser(a) && rest !== undefined && rest >= lowThreshold;
+  });
   const recent = [...state.projects].sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0)).slice(0, RECENT);
   const account = active.find((a) => a.id === chosen);
   const today = none();

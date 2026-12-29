@@ -193,5 +193,17 @@
   "tokensBasis": "추정 근거",
   "tokensBasisProjected": "잔여 추정",
   "excludedTooLittle": "제외 (5% 미만 사용)",
-  "excludedNoUsage": "제외 (로컬 사용량 없음)"
+  "excludedNoUsage": "제외 (로컬 사용량 없음)",
+  "modelAvailability": "모델별 사용 가능 계정",
+  "statusAvailable": "사용 가능",
+  "statusLow": "부족",
+  "statusAttention": "조치 필요",
+  "statusUnknown": "알 수 없음",
+  "groupUnknown": "알 수 없음 {n}",
+  "averageBasedOn": {
+    "other": "평균 잔여 {percent}% · 계정 {n}개 · {time}"
+  },
+  "averageUnknown": "평균 잔여 – · 유효한 수치 없음",
+  "averageCheckedAt": "확인 시각: {at}",
+  "averageCheckedRange": "확인 범위: {from} ~ {to}"
 }

@@ -88,6 +88,7 @@
 | 按使用日期和计费档位核算历史费用、单列缓存读取节省并标注缺少历史价或缓存写入量 | Cockpit Tools | #568 |
 | 跨账号重置时间表，按本地重置时间排列 5 小时和每周额度，标注周额度阻断与待确认项 | ag-usage | #570 |
 | 每天建议周额度分配，以及剩余 token 估算的历史范围、参与周期与排除原因 | Antigravity Usage Monitor（VS Code）、Agy Powertools 用户的反馈 | #572 |
+| 按模型组和 5 小时/每周周期分列可用、偏低、需处理和未知账号数，带平均余量与点击筛选 | AntiGravity Switch | #574 |
 
 用量页的“按模型”本来就按推理强度分开，因为 `agy` 把强度写在模型名里（如 `gemini-4-neon-high`），所以 GravityBox 的“按强度统计”不用另做。
 
@@ -176,8 +177,13 @@
 | 直接竞品 | 2.4.0 已有或可复用 | 原清单 | 本轮补充 | 暂缓或排除 |
 |---|---|---|---|---|
 | AntigravityManager | 按模型和两种周期筛选、排序，显示 AI 点数 | 04 | 34、35 | 不做本地 API 网关，不主动发请求做双模型跑分 |
+<<<<<<< HEAD
 | AntiGravity Switch | 估算周余量、调整概览布局、托盘查额度 | 05、19、22 | 33、37、42 | 不同步其他客户端的登录，不引入账号池 |
 | Cockpit Tools | 项目绑定、账号独立、按对话统计用量、按日期核算历史费用与缓存节省 | 08、23 | 36、38–39 | 不导入登录凭据，不定时唤醒模型 |
+=======
+| AntiGravity Switch | 估算周余量、调整概览布局、托盘查额度、按模型组统计可用账号与未知读数 | 05、19、22 | 37、42 | 不同步其他客户端的登录，不引入账号池 |
+| Cockpit Tools | 项目绑定、账号独立、按对话统计用量 | 08、23 | 36、38–40 | 不导入登录凭据，不定时唤醒模型 |
+>>>>>>> 9258d08 (feat(accounts): count available accounts by model group and separate unknown readings)
 | GravityBox | 隐藏部分身份信息、每 1% 额度的价值、用量图片 | 07、24 | 41、49、50 | 不向官方窗口注入内容。远端用量要先能在本机可靠地识别来源并去重 |
 | ZeroG | 对话置顶和标签、开场白、上下文占用、任务状态 | 11、16、30 | 43–48 | 自动回滚要先确认旧版本能否读取新版数据 |
 
@@ -201,7 +207,6 @@
 
 | 编号 | 发布记录或对应版本的文件 | 竞品已经提供 | 和本项目的差别 |
 |---|---|---|---|
-| 33 | AntiGravity Switch [v4.9.2](https://github.com/anglee0323/agy-switch/releases/tag/v4.9.2)、[v4.10.20](https://github.com/anglee0323/agy-switch/releases/tag/v4.10.20) | 用有效读数计算平均余量，缺数据时单列为未知。v4.10.20 又把低额与不可用分开。 | 概览已有可用总数，账号页能按模型排序。缺少额度读数时，部分账号仍会被归入可用。 |
 | 34 | AntigravityManager [v0.37.0](https://github.com/Draculabo/AntigravityManager/blob/v0.37.0/src/modules/cloud-account/services/cloud-monitor-alerts.service.ts)、[v0.39.0](https://github.com/Draculabo/AntigravityManager/blob/v0.39.0/src/modules/cloud-account/services/cloud-monitor-alerts.service.ts) | 点数和模型额度各有开关和提醒门槛。 | 现在能看到 AI 点数，现有百分比提醒针对模型额度。 |
 | 35 | AntigravityManager [v0.37.0](https://github.com/Draculabo/AntigravityManager/blob/v0.37.0/README.zh-CN.md)、[v0.39.0](https://github.com/Draculabo/AntigravityManager/blob/v0.39.0/README.zh-CN.md) | 在详细账号信息之外提供更省空间的额度布局。 | 概览有简短列表，账号页的详细行占用更多空间。 |
 | 36 | Cockpit Tools [v1.5.5](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.5)、[v1.5.10](https://github.com/jlcodes99/cockpit-tools/releases/tag/v1.5.10) | 账号回收站支持恢复，后续增加搜索和套餐筛选。 | 现在移除账号会删除该账号的登录副本，对话和设置会移到系统回收站。应用内没有按名称查找、恢复这些资料的入口。 |

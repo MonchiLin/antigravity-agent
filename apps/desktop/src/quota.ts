@@ -1,4 +1,4 @@
-import type { Account, Bucket, Quota } from "./backend";
+import type { Account, Bucket, Quota, Settings } from "./backend";
 
 /** The same limit as for the first notification. */
 export const LOW = 0.25;
@@ -60,12 +60,111 @@ export const needsUser = ({ problem }: Account) =>
 export const needsSignIn = ({ problem }: Account) =>
   problem !== null && ["signed_out", "wrong_account"].includes(problem.code);
 
-export type Health = "ready" | "low" | "attention";
+export type Health = "ready" | "low" | "attention" | "unknown";
 
-export function health(account: Account): Health {
+/** Low-quota threshold configured in settings, or the default 25%. */
+export function lowThresholdOf(settings: Pick<Settings, "alertLevels">): number {
+  const top = Math.max(...settings.alertLevels);
+  return top > 0 ? top / 100 : LOW;
+}
+
+export function health(account: Account, lowThreshold = LOW): Health {
   if (needsUser(account)) return "attention";
   const lowest = tightest(account.quota)?.bucket.remaining;
-  return lowest !== undefined && lowest < LOW ? "low" : "ready";
+  if (lowest === undefined) return "unknown";
+  return lowest < lowThreshold ? "low" : "ready";
+}
+
+export type Availability = "available" | "low" | "attention" | "unknown";
+export type ModelWindow = "5h" | "weekly";
+
+export type AccountModelStatus = {
+  status: Availability;
+  /** Valid remaining share (0..1) included in averages, or null when attention/unknown. */
+  remaining: number | null;
+  /** True when a 5-hour bucket is blocked because the same model group's weekly quota is used up. */
+  blocked: boolean;
+  updatedAt: number | null;
+};
+
+export type ModelSummary = {
+  model: string;
+  window: ModelWindow;
+  counts: Record<Availability, string[]>;
+  /** Mean remaining share across accounts with valid readings (never summed percentages). */
+  average: number | null;
+  averageCount: number;
+  oldestAt: number | null;
+  newestAt: number | null;
+};
+
+/** Classifies a single account for a specific model group and quota window.
+ * Expired or missing readings never count as available. */
+export function availabilityOf(
+  account: Account,
+  model: string,
+  window: ModelWindow,
+  lowThreshold = LOW,
+): AccountModelStatus {
+  if (needsUser(account)) {
+    return { status: "attention", remaining: null, blocked: false, updatedAt: null };
+  }
+  if (!account.quota) {
+    return { status: "unknown", remaining: null, blocked: false, updatedAt: null };
+  }
+  const group = account.quota.groups.find((g) => g.name === model);
+  const bucket = group?.buckets.find((b) => b.window === window);
+  if (!bucket || wasReset(bucket)) {
+    return { status: "unknown", remaining: null, blocked: false, updatedAt: null };
+  }
+  if (window === "5h" && isBlocked(account.quota, bucket)) {
+    return { status: "low", remaining: 0, blocked: true, updatedAt: account.quota.updatedAt };
+  }
+  const status: Availability = bucket.remaining < lowThreshold ? "low" : "available";
+  return { status, remaining: bucket.remaining, blocked: false, updatedAt: account.quota.updatedAt };
+}
+
+/** Summarizes active accounts for one model group and one quota window. */
+export function summarizeModel(
+  accounts: Account[],
+  model: string,
+  window: ModelWindow,
+  lowThreshold = LOW,
+): ModelSummary {
+  const counts: Record<Availability, string[]> = {
+    available: [],
+    low: [],
+    attention: [],
+    unknown: [],
+  };
+  let sum = 0;
+  let averageCount = 0;
+  let oldestAt: number | null = null;
+  let newestAt: number | null = null;
+
+  for (const account of accounts) {
+    if (account.paused) continue;
+    const entry = availabilityOf(account, model, window, lowThreshold);
+    counts[entry.status].push(account.id);
+    if (entry.remaining !== null) {
+      sum += entry.remaining;
+      averageCount += 1;
+      if (entry.updatedAt !== null) {
+        oldestAt = oldestAt === null ? entry.updatedAt : Math.min(oldestAt, entry.updatedAt);
+        newestAt = newestAt === null ? entry.updatedAt : Math.max(newestAt, entry.updatedAt);
+      }
+    }
+  }
+
+  return {
+    model,
+    window,
+    counts,
+    average: averageCount > 0 ? sum / averageCount : null,
+    averageCount,
+    oldestAt,
+    newestAt,
+  };
 }
 
 /** What an account had left at the last check, or nothing when it can't be used or all its

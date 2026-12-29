@@ -439,7 +439,10 @@ export function App() {
                 )}
                 {/* Also when the account was removed. */}
                 {(page.name === "accounts" || (page.name === "account" && !account)) && (
-                  <Accounts from={page.name === "accounts" ? page.from : undefined} />
+                  <Accounts
+                    from={page.name === "accounts" ? page.from : undefined}
+                    filter={page.name === "accounts" ? page.filter : undefined}
+                  />
                 )}
               </div>
             </Frame>

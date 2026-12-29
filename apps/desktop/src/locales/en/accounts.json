@@ -199,5 +199,18 @@
   "tokensBasis": "Estimation basis",
   "tokensBasisProjected": "Est. left",
   "excludedTooLittle": "Excluded (< 5% used)",
-  "excludedNoUsage": "Excluded (no local usage)"
+  "excludedNoUsage": "Excluded (no local usage)",
+  "modelAvailability": "Account availability by model",
+  "statusAvailable": "Available",
+  "statusLow": "Low",
+  "statusAttention": "Needs attention",
+  "statusUnknown": "Unknown",
+  "groupUnknown": "{n} unknown",
+  "averageBasedOn": {
+    "one": "Avg {percent}% left · {n} account · {time}",
+    "other": "Avg {percent}% left · {n} accounts · {time}"
+  },
+  "averageUnknown": "Avg – · no current readings",
+  "averageCheckedAt": "Checked {at}",
+  "averageCheckedRange": "Checked between {from} and {to}"
 }
