@@ -613,15 +613,18 @@ pub async fn help_link(app: &Core, id: Option<&str>) -> Result<Option<String>> {
     known(app)
 }
 
-fn plan_is_due(app: &Core, id: &str) -> bool {
+fn plan_due_at(last: Option<u64>, current: u64) -> bool {
     const DAY: u64 = 24 * 60 * 60;
+    last.is_none_or(|at| at > current || current - at >= DAY)
+}
+
+fn plan_is_due(app: &Core, id: &str) -> bool {
     let store = app.store();
     let mut checks = store.plan_checks.lock().unwrap();
-    let due = checks
-        .get(id)
-        .is_none_or(|at| now().saturating_sub(*at) >= DAY);
+    let current = now();
+    let due = plan_due_at(checks.get(id).copied(), current);
     if due {
-        checks.insert(id.to_owned(), now());
+        checks.insert(id.to_owned(), current);
     }
     due
 }
@@ -648,15 +651,38 @@ pub async fn refresh_all(app: &Core) {
     }
 }
 
+/// The latest valid check or attempt time. Timestamps in the future happen when the
+/// computer's clock was set back and say nothing about when the account was last checked.
+fn last_valid(current: u64, checked: u64, tried: u64) -> Option<u64> {
+    [checked, tried]
+        .into_iter()
+        .filter(|&at| at > 0 && at <= current)
+        .max()
+}
+
+fn check_elapsed(current: u64, checked: u64, tried: u64, seconds: u64, strict: bool) -> bool {
+    match last_valid(current, checked, tried) {
+        None => true,
+        Some(last) if strict => current - last > seconds,
+        Some(last) => current - last >= seconds,
+    }
+}
+
 /// Checks accounts one at a time once their last check is old enough.
 /// Whether the numbers of an account are older than the user wants them to be, and nobody
 /// has tried to get new ones. Without automatic checks the user looks after that.
 pub fn is_unsure(app: &Core, account: &Account) -> bool {
     let minutes = app.store().data().settings.refresh_minutes;
     let checked = account.quota.as_ref().map_or(0, |q| q.updated_at);
-    let attempts = app.store().attempts.lock().unwrap();
-    let last = checked.max(attempts.get(&account.id).copied().unwrap_or(0));
-    minutes > 0 && now().saturating_sub(last) > minutes * 60
+    let tried = app
+        .store()
+        .attempts
+        .lock()
+        .unwrap()
+        .get(&account.id)
+        .copied()
+        .unwrap_or(0);
+    minutes > 0 && check_elapsed(now(), checked, tried, minutes * 60, true)
 }
 
 /// Whether agy or the desktop app answered in this home since a time.
@@ -700,6 +726,7 @@ pub async fn refresh_due(app: &Core) {
             .collect();
         let running = store.running.lock().unwrap().clone();
         let data = store.data();
+        let current = now();
         let minutes = data.settings.refresh_minutes;
         let attempts = store.attempts.lock().unwrap();
         // Where agy runs on another system, nothing can be seen of it here.
@@ -708,7 +735,7 @@ pub async fn refresh_due(app: &Core) {
                 p.account_id.as_deref() == Some(a.id.as_str())
                     && remote::place(&p.path).is_some()
                     && p.last_opened_at
-                        .is_some_and(|at| now().saturating_sub(at) < AWAY)
+                        .is_some_and(|at| at <= current && current - at < AWAY)
             })
         };
         data.accounts
@@ -726,7 +753,9 @@ pub async fn refresh_due(app: &Core) {
             .filter(|a| {
                 let checked = a.quota.as_ref().map_or(0, |q| q.updated_at);
                 let tried = attempts.get(&a.id).copied().unwrap_or(0);
-                let last = checked.max(tried);
+                let Some(last) = last_valid(current, checked, tried) else {
+                    return true;
+                };
                 // The last answers may not have been counted yet at the last check.
                 let since = last.saturating_sub(COUNTED);
                 let busy = in_sight
@@ -745,18 +774,62 @@ pub async fn refresh_due(app: &Core) {
                 let reset = a.quota.as_ref().is_some_and(Quota::has_reset);
                 let wait = if reset { wait.min(2) } else { wait };
                 // A task can have used up a good part of the quota since then.
-                let used = |(id, at): &(String, u64)| *id == a.id && *at > last && *at <= now();
+                let used = |(id, at): &(String, u64)| *id == a.id && *at > last && *at <= current;
                 let wait = if ended.iter().any(used) {
                     wait.min(3)
                 } else {
                     wait
                 };
-                now().saturating_sub(last) >= wait * 60
+                current - last >= wait * 60
             })
             .map(|a| a.id.clone())
             .collect()
     };
     for id in due {
         let _ = refresh(app, &id).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{check_elapsed, last_valid, plan_due_at};
+
+    const HOUR: u64 = 60 * 60;
+    const YEAR: u64 = 365 * 24 * HOUR;
+    const NOW: u64 = 1_800_000_000;
+
+    #[test]
+    fn future_checks_are_ignored() {
+        assert_eq!(last_valid(NOW, 0, 0), None);
+        assert_eq!(last_valid(NOW, NOW + 8 * HOUR, 0), None);
+        assert_eq!(last_valid(NOW, NOW + 13 * HOUR, 0), None);
+        assert_eq!(last_valid(NOW, NOW + YEAR, 0), None);
+        assert_eq!(last_valid(NOW, NOW - HOUR, 0), Some(NOW - HOUR));
+    }
+
+    #[test]
+    fn recent_attempt_prevents_immediate_retry_when_quota_timestamp_is_in_future() {
+        let checked = NOW + 8 * HOUR;
+        assert!(check_elapsed(NOW, checked, 0, 15 * 60, false));
+        // After a failed attempt at NOW, the next tick 30s later waits for the retry interval.
+        assert!(!check_elapsed(NOW + 30, checked, NOW, 2 * 60, false));
+        assert!(check_elapsed(NOW + 2 * 60, checked, NOW, 2 * 60, false));
+        // If the clock is set back again so the attempt is also in the future, check again.
+        assert!(check_elapsed(NOW - 60, checked, NOW, 15 * 60, false));
+    }
+
+    #[test]
+    fn unsure_treats_future_check_as_stale() {
+        assert!(check_elapsed(NOW, NOW + 8 * HOUR, 0, 15 * 60, true));
+        assert!(!check_elapsed(NOW, NOW - 15 * 60, 0, 15 * 60, true));
+        assert!(check_elapsed(NOW, NOW - 15 * 60 - 1, 0, 15 * 60, true));
+    }
+
+    #[test]
+    fn plan_check_runs_again_when_last_check_is_in_future() {
+        assert!(plan_due_at(None, NOW));
+        assert!(!plan_due_at(Some(NOW - HOUR), NOW));
+        assert!(plan_due_at(Some(NOW - 24 * HOUR), NOW));
+        assert!(plan_due_at(Some(NOW + 8 * HOUR), NOW));
     }
 }
