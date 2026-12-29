@@ -15,16 +15,17 @@
 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 2026-12-29 | 在 Antigravity 窗口里显示用量，用量回顾 |
 | [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 2026-12-29 | 用量、任务、提示词模板和界面增强 |
 | [quotanerf](https://github.com/Microck/quotanerf) | 2026-12-24 | 比较每 1% 额度能做多少事 |
-| [CodexBar](https://github.com/steipete/CodexBar) | 2026-12-25 | 菜单栏查看几十种服务的额度，按速度预警 |
-| [CC Switch](https://github.com/farion1231/cc-switch) | 2026-12-25 | 供应商、MCP、插件和规则的管理 |
-| [CCManager](https://github.com/kbwo/ccmanager) | 2026-12-24 | 终端里的多会话和 worktree |
+| [CodexBar](https://github.com/steipete/CodexBar) | 2026-12-29 | 菜单栏查看几十种服务的额度，按速度预警 |
+| [CC Switch](https://github.com/farion1231/cc-switch) | 2026-12-29 | 供应商、MCP、插件和规则的管理 |
+| [CCManager](https://github.com/kbwo/ccmanager) | 2026-12-29 | 终端里的多会话、worktree 和快捷键配置 |
+| [Grove](https://github.com/NathanDrake2406/grove) | 2026-12-29 | 比较同一仓库多个 worktree 的改动范围 |
 | [Claude Squad](https://github.com/smtg-ai/claude-squad) | 2026-12-24 | 多个任务各用一个 worktree，查看改动 |
 | [claude-code-viewer](https://github.com/d-kimuson/claude-code-viewer) | 2026-12-24 | 阅读对话记录，已停止维护 |
 | [Orca](https://github.com/stablyai/orca)、[T3 Code](https://github.com/pingdotgg/t3code) | 2026-12-25 | 完整的 agent 工作台 |
 | [ccusage](https://github.com/ryoppippi/ccusage) | 2026-12-24 | 命令行查看用量 |
 | [Splitrail](https://github.com/Piebald-AI/splitrail#local-web-dashboard) | 2026-12-29 | 在本地用量面板上和上一段时间比较，只看了官方说明 |
 | [Happy](https://github.com/slopus/happy) | 2026-12-24 | 用手机继续任务 |
-| [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-25 | 几十种工具的用量，多台设备同步，订阅是否回本 |
+| [Token Monitor](https://github.com/Javis603/token-monitor) | 2026-12-29 | 几十种工具的用量，多台设备同步，订阅是否回本 |
 | [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | 2026-12-29 | 给 Antigravity 界面加功能：速度、上下文、从某条回复分出新对话 |
 | [Emdash](https://github.com/generalaction/emdash) | 2026-12-24 | 多个 agent 各用一个 worktree，接入 Linear 等任务来源 |
 | [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 2026-12-29 | Antigravity 账号切换、额度折算成费用和 token，带终端界面 |
@@ -116,7 +117,7 @@
 
 ## 还没做的想法
 
-2026 年 12 月 29 日对照了 2.4.0 的发版代码。下表列出这次选用的 5 款直接竞品和 9 款专项参考，编号对应[长期改造清单](roadmap.md#长期改造清单)。第三列来自各项目的公开说明，最后一列是根据本项目提出的改法。
+2026 年 12 月 29 日对照了 2.4.0 的发版代码，编号对应[长期改造清单](roadmap.md#长期改造清单)。第一轮的 01–20 来自 5 款直接竞品和 9 款专项参考。下面两张表的第三列来自各项目的公开说明，最后一列是本项目可以做的改进。
 
 ### 直接竞品
 
@@ -145,6 +146,25 @@
 | 14、15 | [antigravity-usage-monitor（yuhuan-dev）](https://github.com/yuhuan-dev/antigravity-usage-monitor) | 可以按首字等待过长或缓存命中率偏低筛选记录，终端支持持续显示用量。 | 已有按模型统计的平均速度和缓存命中率。继续按时段或单次回答查原因。 |
 | 18 | [Antigravity Multi-Account Cockpit](https://github.com/at2008/antigravity-cockpit) | 在编辑器状态栏并排显示两个周期，模型组可以改简称。 | 扩展已在悬停时显示明细。让两个周期的余量直接出现在状态栏。 |
 | 20 | [Antigravity Quota Bar](https://github.com/ONOjas05/antigravity-quota-bar) | Windows 小组件会在全屏时隐藏，展开后能看近七天的走势。 | 已有置顶小窗。演示或看视频时自动收起，退出全屏后恢复。 |
+
+### 第二轮调研
+
+同日又看了相关项目的功能说明和用户反馈，补充 21–32。这里有 5 项参考已有功能，7 项源于用户提议或遇到的问题。后者只说明有人遇到过这个需求，是否已解决以原项目为准。最后一列是对照本项目代码后提出的方案。
+
+| 编号 | 原始出处 | 依据 | 对方的做法或遇到的问题 | 本项目还可以做什么 |
+|---|---|---|---|---|
+| 21 | [CC Switch #6276](https://github.com/farion1231/cc-switch/issues/6276) | 专项参考 · 用户提议 | 用户希望恢复前看清对本机偏好设置的影响，并能保留当前设置。 | 已按名称和路径跳过重复项。预览应同时列出会改变的设置，并允许保留本机偏好。 |
+| 22 | [AntiGravity Switch](https://github.com/anglee0323/agy-switch) | 直接竞品 · 已有功能 | 可设置切换时机、候选账号及排列顺序。 | 已有一套按额度挑选和排除账号的规则。沿用原规则演示结果，不增加轮换策略。 |
+| 23 | [Cockpit Tools #4125](https://github.com/jlcodes99/cockpit-tools/issues/4125) | 直接竞品 · 用户反馈 | 用户反馈切换本机账号后，VS Code 的 Remote-SSH 端仍显示旧账号。 | 已有远端启动时的账号检查。把检查提前到项目页，说明远端的实际状态。 |
+| 24 | [GravityBox](https://github.com/Enzoo404/gravitybox) | 直接竞品 · 已有功能 | 清理指定缓存时优先移到系统废纸篓或回收站，并提供备用撤销方式。 | 借鉴可撤回的操作。终端对话仍交给 `agy` 清理，因此把撤回安排在真正删除之前。 |
+| 25 | [Agy Powertools #857](https://github.com/WhiteBr1ck/agy-powertools/issues/857) | 专项参考 · 用户反馈 | 用户发现扣额延迟时，按当周记录折算的可用量偏高。 | 已有按消耗加权的估算。列出有效记录和历史折算范围，避免把一个估算值当成确定余量。 |
+| 26 | [antigravity-usage-monitor #210](https://github.com/yuhuan-dev/antigravity-usage-monitor/issues/210) | 专项参考 · 用户提议 | 用户希望统计 Orca 在多个独立目录中保存的对话。 | 已能统计这些目录。把合并开关拆开，说明哪些记录被读取、跳过或无法访问。 |
+| 27 | [Token Monitor #2370](https://github.com/Javis603/token-monitor/issues/2370) | 专项参考 · 用户反馈 | 用户发现部分 Hub 对话能查到用量，却没出现在对应项目下。 | 项目统计依赖目录。先验证能否读取稳定的项目编号，无法确认的允许在本地补选项目。 |
+| 28 | [CodexBar #5933](https://github.com/steipete/CodexBar/issues/5933) | 专项参考 · 用户提议 | 用户希望从命令行保存桌面端已有的用量分享图。 | 桌面端已有用量图。给命令行增加同口径的图片输出，保留原 JSON 格式。 |
+| 29 | [Grove](https://github.com/NathanDrake2406/grove) | 专项参考 · 已有功能 | 按共同起点比较不同 worktree 的改动，区分文件和行段重叠。 | 已有逐个查看改动的功能。再比较两个 worktree，先列出都改过的文件，再标出重叠行。 |
+| 30 | [ZeroG](https://github.com/swttttt/ZeroG-AGY-Toolkit) | 直接竞品 · 已有功能 | 能提醒用户流式回复长时间没有输出。 | 在独立任务页利用可读到的活动时间提醒用户，不接入官方客户端的界面。 |
+| 31 | [Agy Powertools #852](https://github.com/WhiteBr1ck/agy-powertools/issues/852) | 专项参考 · 用户提议 | 有人希望切回对话时，可以直接看到离开后新增的消息。 | 在本软件的对话阅读页保留位置，让用户选择跳到新增部分或最新一条。 |
+| 32 | [CCManager](https://github.com/kbwo/ccmanager#customizing-shortcuts) | 专项参考 · 已有功能 | 可在配置界面自定义常用操作的快捷键。 | 已有全局呼出键设置。进一步支持应用内按键和冲突提示。 |
 
 ### 还需要先确认什么
 
