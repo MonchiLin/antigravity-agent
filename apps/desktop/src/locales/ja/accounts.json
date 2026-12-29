@@ -209,5 +209,8 @@
   "creditsZero": "0（残高なし）",
   "creditsUnreadable": "一時的に読み取れません",
   "creditsUnsupported": "このプランでは提供なし",
-  "creditsLastKnown": "前回確認した残高: {amount}"
+  "creditsLastKnown": "前回確認した残高: {amount}",
+  "accountLayout": "アカウント一覧のレイアウト",
+  "layoutDetailed": "詳細",
+  "layoutCompact": "コンパクト"
 }

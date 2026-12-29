@@ -1,6 +1,7 @@
 import { Button, Cell, Checkbox, type Column, Letter, levelOf, Line, List, Menu, Meter } from "@antigravity-agent/ui";
+import { TriangleAlert } from "lucide-react";
 import { type RefObject, useRef } from "react";
-import { type Account, type Bucket } from "../backend";
+import { type Account, type Bucket, type Settings } from "../backend";
 import { describe, duration, moment, oldBecause, useI18n } from "../i18n";
 import { endOf, mainLimits, otherWeek, resetTime } from "../limits";
 import { usePrivate } from "../privacy";
@@ -17,13 +18,17 @@ const roughly = (time: number) =>
   time < HOUR ? time : time < 2 * DAY ? Math.round(time / HOUR) * HOUR : Math.round(time / DAY) * DAY;
 
 /** Accounts with their limits, one line each. */
-export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, reorder, comparison }: {
+export function AccountList({ accounts, chosen, onChoose, full, compact, resetDisplay, picked, onPick, reorder, comparison }: {
   accounts: Account[];
   comparison?: QuotaWindow;
   chosen: string | null;
   onChoose: (id: string) => void;
   /** Two rows of text and a menu, for the page about accounts. */
   full?: boolean;
+  /** Single-line dense layout on the Accounts page. */
+  compact?: boolean;
+  /** Controls visibility of reset countdown text next to quota bars. */
+  resetDisplay?: Settings["resetDisplay"];
   /** While several are being chosen. */
   picked?: ReadonlySet<string>;
   onPick?: (id: string) => void;
@@ -33,50 +38,56 @@ export function AccountList({ accounts, chosen, onChoose, full, picked, onPick, 
   const { t } = useI18n();
   const { state, now, accounts: all } = useShell();
   const period = comparison ?? "both";
+  const dense = !!(full && compact);
+  const effectiveReset = resetDisplay ?? state.settings.resetDisplay;
   const showModel = period !== "both" && new Set(accounts.map((a) => a.quota?.groups[0]?.name).filter(Boolean)).size > 1;
-  const other = accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
+  const other = dense ? undefined : accounts.find((a) => otherWeek(a))?.quota?.groups[1]?.name.split(" ")[0];
   // Numbers from hours ago don't make an account the best one while others have new ones.
   const known = (comparison ? accounts : all).filter((a) => left(a) !== null);
   const current = known.filter((a) => !isOld(a, state.settings.refreshMinutes, now));
   const compared = current.length > 0 ? current : known;
   const first = compared.length > 1 ? compared.sort(byQuota)[0] : undefined;
   // Without a pace yet, the column would only take the room of the meters.
-  const paced = accounts.some((a) => endOf(a, now) || typeof mainLimits(a).week?.pace === "number");
+  const paced = !dense && accounts.some((a) => endOf(a, now) || typeof mainLimits(a).week?.pace === "number");
   const columns: Column[] = [
     ...(picked ? [{ id: "pick", width: "16px" }] : reorder ? [{ id: "grip", width: "16px" }] : []),
-    { id: "name", width: full ? "minmax(72px, 1.5fr)" : "minmax(80px, 1.5fr)" },
+    { id: "name", width: dense ? "minmax(80px, 1.35fr)" : full ? "minmax(72px, 1.5fr)" : "minmax(80px, 1.5fr)" },
     ...(period === "both" ? [
-      { id: "short", width: "minmax(64px, 1.25fr)", title: t("shortLeft"), from: full ? 600 : 440 } as const,
+      { id: "short", width: dense ? "minmax(72px, 1.2fr)" : "minmax(64px, 1.25fr)", title: t("shortLeft"), from: dense ? 440 : full ? 600 : 440 } as const,
     ] : []),
-    { id: "main", width: "minmax(84px, 1.4fr)", title: t(comparison === "5h" ? "shortLeft" : "weekLeft") },
+    { id: "main", width: dense ? "minmax(84px, 1.35fr)" : "minmax(84px, 1.4fr)", title: t(comparison === "5h" ? "shortLeft" : "weekLeft") },
     ...(other ? [{ id: "other", width: "48px", title: other, end: true, from: full ? 760 : 600 } as const] : []),
     ...(paced ? [{ id: "lasts", width: "72px", title: t("lasts"), from: full ? 760 : 600 } as const] : []),
-    ...(state.app ? [{ id: "app", width: "88px", from: full ? 440 : 600 } as const] : []),
+    ...(state.app && !dense ? [{ id: "app", width: "88px", from: full ? 440 : 600 } as const] : []),
     ...(full ? [{ id: "menu", width: "26px" }] : []),
   ];
   return (
-    <List label={t("accounts")} columns={columns} raised={!full} tall={full}>
-      {accounts.map((account, index) => (
-        <AccountLine
-          key={account.id}
-          account={account}
-          period={period}
-          showModel={showModel}
-          first={account.id === first?.id}
-          other={!!other}
-          paced={paced}
-          chosen={chosen === account.id}
-          full={full}
-          picked={picked?.has(account.id)}
-          onOpen={() => (picked ? onPick?.(account.id) : onChoose(account.id))}
-          reorder={reorder?.(account, index)}
-        />
-      ))}
-    </List>
+    <div data-reset-display={effectiveReset}>
+      <List label={t("accounts")} columns={columns} raised={!full} tall={full && !dense}>
+        {accounts.map((account, index) => (
+          <AccountLine
+            key={account.id}
+            account={account}
+            period={period}
+            showModel={showModel}
+            first={account.id === first?.id}
+            other={!!other}
+            paced={paced}
+            chosen={chosen === account.id}
+            full={full}
+            dense={dense}
+            resetDisplay={effectiveReset}
+            picked={picked?.has(account.id)}
+            onOpen={() => (picked ? onPick?.(account.id) : onChoose(account.id))}
+            reorder={reorder?.(account, index)}
+          />
+        ))}
+      </List>
+    </div>
   );
 }
 
-function AccountLine({ account, period, showModel, first, other, paced, chosen, full, picked, onOpen, reorder }: {
+function AccountLine({ account, period, showModel, first, other, paced, chosen, full, dense, resetDisplay, picked, onOpen, reorder }: {
   account: Account;
   period: QuotaWindow;
   showModel: boolean;
@@ -86,6 +97,8 @@ function AccountLine({ account, period, showModel, first, other, paced, chosen, 
   paced: boolean;
   chosen: boolean;
   full: boolean | undefined;
+  dense: boolean;
+  resetDisplay: Settings["resetDisplay"];
   picked: boolean | undefined;
   onOpen: () => void;
   reorder: { onMove: (step: -1 | 1) => void; onDrop: (target: string) => void } | undefined;
@@ -95,7 +108,15 @@ function AccountLine({ account, period, showModel, first, other, paced, chosen, 
   const { now, state, signIn } = useShell();
   const line = useRef<HTMLLIElement>(null);
   const { week, short } = mainLimits(account);
-  const fiveHour = <Left name={t("fiveHour")} bucket={short} blocked={!!short && isBlocked(account.quota, short)} faded={period === "both"} />;
+  const fiveHour = (
+    <Left
+      name={t("fiveHour")}
+      bucket={short}
+      blocked={!!short && isBlocked(account.quota, short)}
+      faded={period === "both"}
+      resetDisplay={resetDisplay}
+    />
+  );
   const rest = otherWeek(account);
   const end = endOf(account, now);
   const stopped = needsUser(account) || account.paused;
@@ -127,7 +148,7 @@ function AccountLine({ account, period, showModel, first, other, paced, chosen, 
       )}
       <Cell>
         <Letter name={account.name} hue={account.color} />
-        {full ? (
+        {full && !dense ? (
           <span className="two-rows">
             <span>
               <strong title={account.name}>{account.name}</strong>
@@ -153,19 +174,25 @@ function AccountLine({ account, period, showModel, first, other, paced, chosen, 
         ) : (
           <>
             <strong title={account.name}>{account.name}</strong>
+            {dense && needsUser(account) && (
+              <span className="compact-alert" title={why} aria-label={why}>
+                <TriangleAlert className="need-icon" data-bad="" />
+              </span>
+            )}
             {old && <Old why={old} />}
-            {first ? <First account={account} /> : plan && <small>{plan}</small>}
+            {first ? <First account={account} /> : !dense && plan && <small>{plan}</small>}
+            {dense && showModel && <small>{account.quota?.groups[0]?.name}</small>}
           </>
         )}
       </Cell>
-      {period === "both" && <Cell from={full ? 600 : 440}>{!stopped && fiveHour}</Cell>}
+      {period === "both" && <Cell from={dense ? 440 : full ? 600 : 440}>{!stopped && fiveHour}</Cell>}
       <Cell>
         {stopped ? (
           <span className={account.paused ? "stopped" : "bad"} title={account.paused ? t("pausedHint") : why}>
             {why}
           </span>
         ) : period === "5h" ? fiveHour : (
-          <Left name={t("weekly")} bucket={week} />
+          <Left name={t("weekly")} bucket={week} resetDisplay={resetDisplay} />
         )}
       </Cell>
       {other && (
@@ -189,7 +216,7 @@ function AccountLine({ account, period, showModel, first, other, paced, chosen, 
             ))}
         </Cell>
       )}
-      {state.app && (
+      {state.app && !dense && (
         <Cell end from={full ? 440 : 600}>
           {account.paused ? null : needsSignIn(account) ? (
             <Button small onClick={() => signIn(account)}>
@@ -236,11 +263,12 @@ function First({ account }: { account: Account }) {
 }
 
 /** A limit in the space of a cell. The reset only shows while there is room. */
-function Left({ name, bucket, blocked, faded }: {
+function Left({ name, bucket, blocked, faded, resetDisplay = "always" }: {
   name: string;
   bucket: Bucket | undefined;
   blocked?: boolean;
   faded?: boolean;
+  resetDisplay?: Settings["resetDisplay"];
 }) {
   const { t, language } = useI18n();
   const { now } = useShell();
@@ -264,7 +292,7 @@ function Left({ name, bucket, blocked, faded }: {
       <b className="value" data-level={levelOf(bucket.remaining)} data-faded={faded || undefined}>
         {percent(bucket.remaining)}
       </b>
-      {reset && <small>{moment(language, reset, now, true)}</small>}
+      {reset && resetDisplay !== "hidden" && <small>{moment(language, reset, now, true)}</small>}
     </span>
   );
 }

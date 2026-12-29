@@ -110,5 +110,10 @@
   "creditsAlerts": "Notificaciones de créditos de IA",
   "creditsAlertsHint": "Notifica una vez cuando el saldo confirmado baja hasta el umbral y se reactiva al superarlo.",
   "creditsThreshold": "Umbral de créditos de IA",
-  "creditsThresholdHint": "Usa las comprobaciones existentes sin enviar solicitudes adicionales al modelo."
+  "creditsThresholdHint": "Usa las comprobaciones existentes sin enviar solicitudes adicionales al modelo.",
+  "resetDisplay": "Cuenta regresiva de restablecimiento",
+  "resetDisplayHint": "Elige si se muestra la hora de restablecimiento junto a las barras de cuota. Siempre sigue visible al pasar el puntero.",
+  "resetDisplayAlways": "Siempre",
+  "resetDisplayHover": "Al pasar el puntero",
+  "resetDisplayHidden": "Oculta"
 }

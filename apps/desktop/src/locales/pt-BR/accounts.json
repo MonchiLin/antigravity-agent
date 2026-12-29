@@ -216,5 +216,8 @@
   "creditsZero": "0 (esgotados)",
   "creditsUnreadable": "Temporariamente ilegível",
   "creditsUnsupported": "Não incluído neste plano",
-  "creditsLastKnown": "Último saldo conhecido: {amount}"
+  "creditsLastKnown": "Último saldo conhecido: {amount}",
+  "accountLayout": "Layout da lista de contas",
+  "layoutDetailed": "Detalhado",
+  "layoutCompact": "Compacto"
 }

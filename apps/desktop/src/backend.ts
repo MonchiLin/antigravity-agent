@@ -193,6 +193,8 @@ export type Settings = {
   /** Names of the groups of models whose quota isn't shown. */
   hiddenModels: string[];
   accountOrder: "manual" | "quota" | "recent";
+  accountLayout: "detailed" | "compact";
+  resetDisplay: "always" | "hover" | "hidden";
   homeLayout: [string, boolean][];
   projectOrder: "manual" | "recent" | "name";
   /** What to do when a project's account is used up. */

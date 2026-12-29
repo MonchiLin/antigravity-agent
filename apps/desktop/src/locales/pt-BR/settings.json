@@ -110,5 +110,10 @@
   "creditsAlerts": "Notificações de créditos de IA",
   "creditsAlertsHint": "Notifica uma vez quando o saldo confirmado fica no limite ou abaixo dele e reativa ao subir acima.",
   "creditsThreshold": "Limite de créditos de IA",
-  "creditsThresholdHint": "Usa as verificações existentes sem enviar solicitações extras ao modelo."
+  "creditsThresholdHint": "Usa as verificações existentes sem enviar solicitações extras ao modelo.",
+  "resetDisplay": "Contagem para renovação",
+  "resetDisplayHint": "Escolha se o horário de renovação aparece ao lado das barras de cota. O horário exato continua na dica.",
+  "resetDisplayAlways": "Sempre",
+  "resetDisplayHover": "Ao passar o mouse",
+  "resetDisplayHidden": "Oculta"
 }

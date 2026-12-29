@@ -386,6 +386,21 @@ pub enum AccountOrder {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum AccountLayout {
+    Detailed,
+    Compact,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ResetDisplay {
+    Always,
+    Hover,
+    Hidden,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ProjectOrder {
     Manual,
     Recent,
@@ -443,6 +458,10 @@ pub struct Settings {
     /// How the window lists accounts and projects. The order the user made by
     /// hand is kept whatever is chosen here.
     pub account_order: AccountOrder,
+    /// Detailed or compact rows on the Accounts page, stored separately from `home_layout`.
+    pub account_layout: AccountLayout,
+    /// When reset countdown labels appear beside quota bars.
+    pub reset_display: ResetDisplay,
     pub project_order: ProjectOrder,
     /// What to do when a project's account is used up.
     pub switch_mode: Mode,
@@ -532,6 +551,8 @@ impl Default for Settings {
             theme: Theme::System,
             hidden_models: Vec::new(),
             account_order: AccountOrder::Manual,
+            account_layout: AccountLayout::Detailed,
+            reset_display: ResetDisplay::Always,
             project_order: ProjectOrder::Manual,
             switch_mode: Mode::Off,
             switch_accounts: Vec::new(),

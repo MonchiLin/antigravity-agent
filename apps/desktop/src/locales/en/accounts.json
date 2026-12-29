@@ -216,5 +216,8 @@
   "creditsZero": "0 (empty)",
   "creditsUnreadable": "Temporarily unreadable",
   "creditsUnsupported": "Not included in this plan",
-  "creditsLastKnown": "Last known balance: {amount}"
+  "creditsLastKnown": "Last known balance: {amount}",
+  "accountLayout": "Account list layout",
+  "layoutDetailed": "Detailed",
+  "layoutCompact": "Compact"
 }

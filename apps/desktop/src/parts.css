@@ -2032,6 +2032,26 @@ p.page-note {
   color: var(--ui-soft);
 }
 
+/* Account list compact alert & reset countdown display modes */
+.compact-alert {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+[data-reset-display="hidden"] .left small {
+  display: none;
+}
+
+[data-reset-display="hover"] .left small {
+  opacity: 0;
+  transition: opacity var(--ui-fast) var(--ui-ease);
+}
+
+[data-reset-display="hover"] .ui-line:is(:hover, :focus-within, [data-chosen]) .left small {
+  opacity: 1;
+}
+
 /* Usage */
 .usage > .numbers {
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));

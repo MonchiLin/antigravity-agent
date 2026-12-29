@@ -110,5 +110,10 @@
   "creditsAlerts": "AI 크레딧 알림",
   "creditsAlertsHint": "확인된 잔액이 기준 이하로 떨어지면 한 번 알리고, 기준을 넘으면 다시 활성화합니다.",
   "creditsThreshold": "AI 크레딧 기준",
-  "creditsThresholdHint": "기존 확인을 재사용하며 추가 모델 요청을 보내지 않습니다."
+  "creditsThresholdHint": "기존 확인을 재사용하며 추가 모델 요청을 보내지 않습니다.",
+  "resetDisplay": "초기화 시간 표시",
+  "resetDisplayHint": "할당량 막대 옆에 초기화 시간을 표시할지 선택합니다. 툴팁에는 항상 표시됩니다.",
+  "resetDisplayAlways": "항상 표시",
+  "resetDisplayHover": "마우스 올릴 때",
+  "resetDisplayHidden": "숨김"
 }
