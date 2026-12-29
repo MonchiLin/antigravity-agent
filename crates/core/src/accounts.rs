@@ -325,6 +325,7 @@ pub async fn remove(app: &Core, id: &str, keep: bool) -> Result<()> {
     let kept = usage::keep_removed(&app.store().root, &numbers);
     app.update(|data| {
         data.accounts.retain(|a| a.id != id);
+        crate::tasks::forget_account(&mut data.unread_tasks, id);
         switch::forget(data, id);
         for project in &mut data.projects {
             if project.account_id.as_deref() == Some(id) {

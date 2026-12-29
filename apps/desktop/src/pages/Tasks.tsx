@@ -1,6 +1,7 @@
 import { Button, Cell, Empty, Group, IconButton, Letter, Line, List, Page, Switch } from "@antigravity-agent/ui";
 import {
   AppWindow,
+  Check,
   CircleAlert,
   CircleCheck,
   CircleSlash,
@@ -11,7 +12,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { useState } from "react";
-import { type Again, backend, type Task } from "../backend";
+import { type Again, backend, type Task, type UnreadTask } from "../backend";
 import { ProblemNote } from "../components/ui";
 import { ago, duration, useI18n } from "../i18n";
 import { usePrivate } from "../privacy";
@@ -22,17 +23,70 @@ import { toolName } from "../tasks";
 /** What agy works on, what waits for the user, and what has ended. */
 export function Tasks() {
   const { t } = useI18n();
-  const { state, save } = useShell();
+  const { accounts, state, save, run } = useShell();
   const { tasks, settings } = state;
+  const unread = state.unreadTasks
+    .filter((item) => accounts.some((a) => a.id === item.accountId))
+    .sort((a, b) => Number(b.failed !== null) - Number(a.failed !== null) || b.endedAt - a.endedAt);
+  const unreadKeys = new Set(unread.map((u) => `${u.accountId} ${u.place} ${u.id}`));
+  const waitingList = tasks.filter((task) => task.state === "waiting");
+  const workingList = tasks.filter((task) => task.state === "working");
+  const endedList = tasks.filter(
+    (task) => task.state === "idle" && !unreadKeys.has(`${task.accountId} ${task.place} ${task.id}`),
+  );
   const parts = [
-    { title: t("tasksWaiting"), need: true, list: tasks.filter((task) => task.state === "waiting") },
-    { title: t("tasksWorking"), need: false, list: tasks.filter((task) => task.state === "working") },
-    { title: t("tasksEnded"), need: false, list: tasks.filter((task) => task.state === "idle") },
+    { title: t("tasksWorking"), need: false, list: workingList },
+    { title: t("tasksEnded"), need: false, list: endedList },
   ].filter(({ list }) => list.length > 0);
+  const empty = waitingList.length === 0 && unread.length === 0 && parts.length === 0 && state.again.length === 0;
   return (
     <Page title={t("tasks")}>
       <Reopen />
-      {parts.length === 0 && state.again.length === 0 && <Empty title={t("tasksNone")}>{t("tasksNoneHint")}</Empty>}
+      {empty && <Empty title={t("tasksNone")}>{t("tasksNoneHint")}</Empty>}
+      {waitingList.length > 0 && (
+        <Group need title={t("tasksWaiting")} count={waitingList.length}>
+          <List
+            tall
+            label={t("tasksWaiting")}
+            columns={[
+              { id: "what", width: "minmax(0, 2fr)" },
+              { id: "account", width: "minmax(0, 1fr)", from: 600 },
+              { id: "time", width: "108px", from: 440 },
+              { id: "show", width: "minmax(118px, auto)", end: true },
+            ]}
+          >
+            {waitingList.map((task) => (
+              <TaskLine key={`${task.accountId} ${task.place} ${task.id}`} task={task} />
+            ))}
+          </List>
+        </Group>
+      )}
+      {unread.length > 0 && (
+        <Group
+          title={t("tasksUnread")}
+          count={unread.length}
+          action={
+            <Button small kind="quiet" onClick={() => run(backend.markAllTasksRead)}>
+              {t("markAllRead")}
+            </Button>
+          }
+        >
+          <List
+            tall
+            label={t("tasksUnread")}
+            columns={[
+              { id: "what", width: "minmax(0, 2fr)" },
+              { id: "account", width: "minmax(0, 1fr)", from: 600 },
+              { id: "time", width: "108px", from: 440 },
+              { id: "mark", width: "36px", end: true },
+            ]}
+          >
+            {unread.map((item) => (
+              <UnreadLine key={`${item.accountId} ${item.place} ${item.id}`} item={item} />
+            ))}
+          </List>
+        </Group>
+      )}
       {parts.map(({ title, need, list }) => (
         <Group key={title} need={need} title={title} count={list.length}>
           <List
@@ -67,6 +121,61 @@ export function Tasks() {
         {settings.stayAwake && state.awake && <ProblemNote problem={state.awake} />}
       </div>
     </Page>
+  );
+}
+
+function UnreadLine({ item }: { item: UnreadTask }) {
+  const { t, language } = useI18n();
+  const shown = usePrivate();
+  const { accounts, state, now, go, run } = useShell();
+  const account = accounts.find((a) => a.id === item.accountId);
+  if (!account) return null;
+  const title = shown(item.title) || t("untitled");
+  const project = item.folder === null ? undefined : projectOf(state.projects, item.folder);
+  const place = item.folder === null ? null : (project?.name ?? folderName(item.folder));
+  const failed = item.failed !== null;
+  const Icon = failed ? CircleAlert : CircleCheck;
+  const open = () => {
+    void backend.markTaskRead(item.accountId, item.place, item.id).catch(() => {});
+    go({ name: "talks", id: item.id, account: item.accountId });
+  };
+  return (
+    <Line name={`${t("showTalk")}: ${title}`} open={open}>
+      <Cell>
+        <Icon data-bad={failed || undefined} className={failed ? "need-icon" : "line-icon"} />
+        <span className="two-rows">
+          <span>
+            <strong title={title}>{title}</strong>
+          </span>
+          <span>
+            {place && (
+              <small className="place" title={shown(item.folder ?? "")}>
+                {place}
+              </small>
+            )}
+            {failed && item.failed && <small title={shown(item.failed)}>{shown(item.failed)}</small>}
+          </span>
+        </span>
+      </Cell>
+      <Cell from={600}>
+        <Letter name={account.name} hue={account.color} />
+        <span title={account.name}>{account.name}</span>
+      </Cell>
+      <Cell soft from={440}>
+        <span className={failed ? "bad" : undefined}>
+          {`${t(failed ? "taskFailed" : "taskDone")} · ${ago(language, item.endedAt, now)}`}
+        </span>
+      </Cell>
+      <Cell end>
+        <IconButton
+          small
+          name={t("markRead")}
+          onClick={() => run(() => backend.markTaskRead(item.accountId, item.place, item.id))}
+        >
+          <Check />
+        </IconButton>
+      </Cell>
+    </Line>
   );
 }
 

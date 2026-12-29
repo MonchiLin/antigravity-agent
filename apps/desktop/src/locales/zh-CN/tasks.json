@@ -25,5 +25,8 @@
   "toolAsk": "向你提问",
   "toolHelper": "子代理",
   "toolTimer": "定时器",
-  "onPhone": "可以在手机上打开 antigravity.google.com 继续"
+  "onPhone": "可以在手机上打开 antigravity.google.com 继续",
+  "tasksUnread": "未读结果",
+  "markRead": "标为已读",
+  "markAllRead": "全部标为已读"
 }

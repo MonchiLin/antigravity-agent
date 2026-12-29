@@ -141,6 +141,18 @@ export function Panel() {
               </List>
             </Group>
           )}
+          {(() => {
+            const unread = state.unreadTasks.filter((u) => accounts.some((a) => a.id === u.accountId));
+            return (
+              unread.length > 0 && (
+                <p className="page-note">
+                  <Button small kind="quiet" onClick={() => act(backend.showWindow)}>
+                    {t("unreadCount", { n: unread.length })}
+                  </Button>
+                </p>
+              )
+            );
+          })()}
           {accounts.length === 0 ? (
             <p className="page-note">{t("noAccounts")}</p>
           ) : (

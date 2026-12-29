@@ -8,7 +8,7 @@ use crate::alerts::{is_past, Alert};
 use crate::messages::Message;
 use crate::switch::Mode;
 use crate::talks::Away;
-use crate::tasks::Task;
+use crate::tasks::{Task, UnreadTask};
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -526,6 +526,8 @@ pub struct Data {
     pub talk_tags: BTreeMap<String, Vec<String>>,
     /// First messages the user saved.
     pub messages: Vec<Message>,
+    /// Completed and failed tasks the user hasn't reviewed yet, kept across restarts.
+    pub unread_tasks: Vec<UnreadTask>,
 }
 
 /// A project that went on with another account.
@@ -616,6 +618,8 @@ pub struct Snapshot {
     pub running: Vec<String>,
     /// Those that wait for the user first, and those that ended last.
     pub tasks: Vec<Task>,
+    /// Completed and failed tasks that haven't been marked read yet.
+    pub unread_tasks: Vec<UnreadTask>,
     /// Conversations that were open in terminals when the computer or this app ended.
     pub again: Vec<Again>,
     /// Why the computer can't be kept from falling asleep.

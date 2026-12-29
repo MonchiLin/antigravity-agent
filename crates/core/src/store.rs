@@ -253,6 +253,7 @@ impl Store {
             away: data.away,
             talk_tags: data.talk_tags,
             messages: data.messages,
+            unread_tasks: data.unread_tasks,
             agy,
             app,
             terminals: terminals::terminals(),

@@ -96,5 +96,10 @@
   "updateSkip": "Pular esta versão",
   "updateInstall": "Instalar",
   "downloading": "Baixando…",
-  "updateProgress": "Baixando… {percent}%"
+  "updateProgress": "Baixando… {percent}%",
+  "unreadCount": {
+    "one": "{n} tarefa não lida",
+    "other": "{n} tarefas não lidas"
+  },
+  "waitingAndUnreadCount": "{waiting} aguardando, {unread} não lidas"
 }

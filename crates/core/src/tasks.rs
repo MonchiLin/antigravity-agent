@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use rusqlite::{Connection, OpenFlags};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
@@ -30,6 +30,61 @@ pub const CANCELED: i64 = 6;
 pub const WAITING: i64 = 9;
 /// Ended tasks that are still listed.
 pub const KEPT: usize = 20;
+/// Unread completed or failed tasks persisted across restarts.
+pub const UNREAD_KEPT: usize = 50;
+
+/// A completed or failed task the user hasn't reviewed yet, persisted across restarts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadTask {
+    pub account_id: String,
+    pub id: String,
+    pub place: Place,
+    pub title: String,
+    pub folder: Option<String>,
+    /// Failure reason when stopped by an error, or None when finished normally.
+    pub failed: Option<String>,
+    /// When it ended, in seconds since 1970.
+    pub ended_at: u64,
+}
+
+/// Inserts a finished or failed task at the front of the unread list, deduplicating by key.
+pub fn record_unread(list: &mut Vec<UnreadTask>, task: &Task) {
+    list.retain(|item| {
+        !(item.account_id == task.account_id && item.place == task.place && item.id == task.id)
+    });
+    list.insert(
+        0,
+        UnreadTask {
+            account_id: task.account_id.clone(),
+            id: task.id.clone(),
+            place: task.place,
+            title: task.title.clone(),
+            folder: task.folder.clone(),
+            failed: task.failed.clone(),
+            ended_at: task.changed.unwrap_or_else(now),
+        },
+    );
+    list.truncate(UNREAD_KEPT);
+}
+
+pub fn mark_read(list: &mut Vec<UnreadTask>, account_id: &str, place: Place, id: &str) -> bool {
+    let before = list.len();
+    list.retain(|item| !(item.account_id == account_id && item.place == place && item.id == id));
+    list.len() != before
+}
+
+pub fn mark_all_read(list: &mut Vec<UnreadTask>) -> bool {
+    if list.is_empty() {
+        return false;
+    }
+    list.clear();
+    true
+}
+
+pub fn forget_account(list: &mut Vec<UnreadTask>, account_id: &str) {
+    list.retain(|item| item.account_id != account_id);
+}
 
 /// Something agy works on or has worked on since this app was started.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -271,6 +326,8 @@ pub fn watch(app: &Core) {
             (accounts, apps, data.settings.task_alerts)
         };
         let mut present: HashSet<Key> = HashSet::new();
+        let mut newly_unread: Vec<Task> = Vec::new();
+        let mut restarted: Vec<Key> = Vec::new();
         for (account, home) in &accounts {
             for place in Place::ALL {
                 let data = home.join(place.data());
@@ -292,10 +349,14 @@ pub fn watch(app: &Core) {
                         Place::App => apps.contains(&account.id),
                     };
                     if seen.working && open() {
+                        let fresh = !active.contains_key(&key);
                         let task = active
                             .entry(key.clone())
                             .or_insert_with(|| begin(&account.id, place, &seen, first));
                         follow(task, &data, seen);
+                        if fresh {
+                            restarted.push(key.clone());
+                        }
                         if alerts && place == Place::Terminal {
                             remind(app, account, task);
                         }
@@ -309,10 +370,10 @@ pub fn watch(app: &Core) {
                             failure(&data, &seen.id).filter(|_| !done.task.canceled && !closed);
                         // It can have waited until the last look.
                         done.task.state = State::Idle;
+                        let completed_or_failed = !done.task.canceled && !closed;
                         if alerts
                             && place == Place::Terminal
-                            && !done.task.canceled
-                            && !closed
+                            && completed_or_failed
                             && !done.old
                             && done.seen.elapsed() >= SHORT
                         {
@@ -322,9 +383,33 @@ pub fn watch(app: &Core) {
                         done.task.open = place == Place::Terminal && !closed;
                         done.task.changed = Some(now());
                         done.task.doing = None;
+                        if completed_or_failed {
+                            newly_unread.push(done.task.clone());
+                        }
                         ended.insert(0, done.task);
                     }
                 }
+            }
+        }
+        if !newly_unread.is_empty() || !restarted.is_empty() {
+            let need_clear = !restarted.is_empty() && {
+                let unread = &app.store().data().unread_tasks;
+                restarted.iter().any(|(a, p, id)| {
+                    unread
+                        .iter()
+                        .any(|u| u.account_id == *a && u.place == *p && u.id == *id)
+                })
+            };
+            if !newly_unread.is_empty() || need_clear {
+                let _ = app.update(|data| {
+                    for (a, p, id) in &restarted {
+                        mark_read(&mut data.unread_tasks, a, *p, id);
+                    }
+                    for task in &newly_unread {
+                        record_unread(&mut data.unread_tasks, task);
+                    }
+                    Ok(())
+                });
             }
         }
         active.retain(|key, _| present.contains(key));
@@ -458,4 +543,64 @@ fn tell(app: &Core, account: &Account, task: &Task) {
         id: task.id.clone(),
     };
     app.host().notify(title, body, goal);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        forget_account, mark_all_read, mark_read, record_unread, Task, UnreadTask, UNREAD_KEPT,
+    };
+    use crate::talks::{Place, State};
+
+    fn sample(account: &str, id: &str, failed: Option<&str>, ended: u64) -> Task {
+        Task {
+            account_id: account.to_owned(),
+            id: id.to_owned(),
+            place: Place::Terminal,
+            title: format!("Task {id}"),
+            folder: None,
+            state: State::Idle,
+            since: ended.saturating_sub(60),
+            changed: Some(ended),
+            doing: None,
+            canceled: false,
+            failed: failed.map(str::to_owned),
+            open: false,
+        }
+    }
+
+    #[test]
+    fn unread_tasks_deduplicate_cap_and_clear() {
+        let mut list: Vec<UnreadTask> = Vec::new();
+        record_unread(&mut list, &sample("a1", "t1", None, 100));
+        record_unread(&mut list, &sample("a1", "t2", Some("boom"), 200));
+        // Recording t1 again moves it to the front without duplicating.
+        record_unread(&mut list, &sample("a1", "t1", None, 300));
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].id, "t1");
+        assert_eq!(list[0].ended_at, 300);
+        assert_eq!(list[1].id, "t2");
+        assert_eq!(list[1].failed.as_deref(), Some("boom"));
+
+        assert!(mark_read(&mut list, "a1", Place::Terminal, "t1"));
+        assert!(!mark_read(&mut list, "a1", Place::Terminal, "t1"));
+        assert_eq!(list.len(), 1);
+
+        record_unread(&mut list, &sample("a2", "t3", None, 400));
+        forget_account(&mut list, "a1");
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].account_id, "a2");
+
+        for i in 0..(UNREAD_KEPT + 10) {
+            record_unread(
+                &mut list,
+                &sample("a2", &format!("n{i}"), None, 500 + i as u64),
+            );
+        }
+        assert_eq!(list.len(), UNREAD_KEPT);
+
+        assert!(mark_all_read(&mut list));
+        assert!(!mark_all_read(&mut list));
+        assert!(list.is_empty());
+    }
 }

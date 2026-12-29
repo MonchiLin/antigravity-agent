@@ -508,6 +508,15 @@ function Reading({ talk, onChanged, onClose }: { talk: Talk; onChanged: () => vo
   const account = accounts.find((a) => a.id === talk.accountId);
   const project = projectOf(state.projects, talk.folder);
 
+  // Clear unread task status whenever the user opens the conversation from any entry point.
+  const isUnread = state.unreadTasks.some(
+    (u) => u.accountId === talk.accountId && u.place === talk.place && u.id === talk.id,
+  );
+  useEffect(() => {
+    if (!isUnread) return;
+    void backend.markTaskRead(talk.accountId, talk.place, talk.id).catch(() => {});
+  }, [isUnread, talk.accountId, talk.place, talk.id]);
+
   // Again whenever something was added to it.
   // biome-ignore lint: the talk itself is a new object after each look
   useEffect(() => {

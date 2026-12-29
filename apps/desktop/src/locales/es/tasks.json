@@ -25,5 +25,8 @@
   "toolAsk": "Te hace una pregunta",
   "toolHelper": "Subagente",
   "toolTimer": "Temporizador",
-  "onPhone": "Se puede continuar en un teléfono en antigravity.google.com"
+  "onPhone": "Se puede continuar en un teléfono en antigravity.google.com",
+  "tasksUnread": "Resultados sin leer",
+  "markRead": "Marcar como leído",
+  "markAllRead": "Marcar todo como leído"
 }
